@@ -537,7 +537,7 @@ fn def06_unidentified_buc_enchant_and_shop_appearance_price() {
     );
     let healing_id = add_inventory_item(
         &mut save,
-        ItemKind::PotionHealing,
+        ItemKind::PotionExtraHealing,
         BucStatus::Uncursed,
         0,
         false,

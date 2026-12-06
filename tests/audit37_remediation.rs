@@ -2,12 +2,16 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use aihack_core::{
-    action::{CommandIntent as C, WishChoice},
-    campaign::Role,
+    action::{CommandIntent as C, DipTarget, WishChoice},
+    campaign::{LearnedSpell, Role, SpellKind, SPELL_MEMORY_TURNS},
     domain::{
         entity::{ActorKind, EntityLocation},
         item::{BucStatus, ItemClass, ItemKind},
@@ -27,6 +31,11 @@ use aihack_runtime::{
     save::{ArtifactStore, SaveDataV1},
     GameSession,
 };
+use aihack_tui::tui::{
+    render_frame, runtime_event_to_candidate, TuiApp, UiClock, UiCommandCandidate, UiRuntimeConfig,
+};
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::{backend::TestBackend, Terminal};
 
 fn start_campaign(seed: u64, role: Role) -> GameSession {
     let mut session = GameSession::try_new(seed).unwrap();
@@ -930,4 +939,421 @@ fn a37_05_p12_v3_non_destructive_upgrade_and_schema_guards() {
     assert!(GameSession::from_save_data(legacy_v4).is_err());
 
     let _ = fs::remove_dir_all(&store_dir);
+}
+
+#[derive(Default)]
+struct TestClock(AtomicU64);
+
+impl UiClock for TestClock {
+    fn now(&self) -> Duration {
+        Duration::from_millis(self.0.load(Ordering::Relaxed))
+    }
+}
+
+fn send_key(
+    app: &mut TuiApp,
+    clock: &TestClock,
+    key: KeyCode,
+    w: u16,
+    h: u16,
+) -> Option<UiCommandCandidate> {
+    clock.0.fetch_add(1000, Ordering::Relaxed);
+    app.release_transition_gesture_on_idle();
+    app.release_transition_gesture_on_idle();
+    let cand = runtime_event_to_candidate(
+        Event::Key(KeyEvent::new_with_kind(
+            key,
+            KeyModifiers::NONE,
+            KeyEventKind::Press,
+        )),
+        w,
+        h,
+        app,
+    )?;
+    assert!(!app.handle_candidate_owned(cand).unwrap());
+    Some(cand)
+}
+
+fn render_text(app: &mut TuiApp, width: u16, height: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| render_frame(frame, app)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut out = String::new();
+    for y in 0..height {
+        for x in 0..width {
+            out.push_str(buf[(x, y)].symbol());
+        }
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn a38_dbg_f007_container_take_does_not_merge_into_unpaid_stack() {
+    let main2 = LevelId::main(2);
+    let mut save = start_campaign(42, Role::Knight).to_save_data();
+    save.world.gold = 500;
+    let (unpaid_scroll, scroll_pos) =
+        find_unpaid_on_level(&save, main2, Some(ItemKind::ScrollIdentify));
+    let (_other_unpaid, other_pos) = find_unpaid_on_level(&save, main2, Some(ItemKind::ArmorCloak));
+    let sack = add_inventory_item(&mut save, ItemKind::Sack, BucStatus::Uncursed, 0);
+    let paid_scroll =
+        add_inventory_item(&mut save, ItemKind::ScrollIdentify, BucStatus::Uncursed, 0);
+    teleport_player(&mut save, main2, other_pos);
+    let mut sess = GameSession::from_save_data(save).unwrap();
+
+    // Put paid ScrollIdentify into Sack, then pick up another unpaid ware and unpaid ScrollIdentify.
+    assert!(
+        sess.submit(C::ContainerPut {
+            container: sack,
+            item: paid_scroll,
+        })
+        .accepted
+    );
+    assert!(sess.submit(C::Pickup).accepted);
+    let other_debt = sess.world().shop_debt;
+    assert!(other_debt > 0);
+
+    let mut s2 = sess.to_save_data();
+    teleport_player(&mut s2, main2, scroll_pos);
+    sess = GameSession::from_save_data(s2).unwrap();
+    assert!(sess.submit(C::Pickup).accepted);
+    let total_debt = sess.world().shop_debt;
+    let scroll_unit_price = total_debt - other_debt;
+    assert!(scroll_unit_price > 0);
+    assert_eq!(sess.world().shop_debts, vec![(main2, total_debt)]);
+
+    // Taking the paid ScrollIdentify from the Sack must NOT merge into the unpaid inventory stack.
+    let take_out = sess.submit(C::ContainerTake {
+        container: sack,
+        item: paid_scroll,
+    });
+    assert!(take_out.accepted, "{:?}", take_out.events);
+
+    assert!(sess.world().inventory.contains(unpaid_scroll));
+    assert!(sess.world().inventory.contains(paid_scroll));
+    assert_ne!(
+        sess.world().inventory.letter_for(unpaid_scroll),
+        sess.world().inventory.letter_for(paid_scroll),
+        "paid ScrollIdentify taken from container must occupy a separate slot from unpaid stack"
+    );
+    let unpaid_ent = sess.world().entities().get(unpaid_scroll).unwrap();
+    let paid_ent = sess.world().entities().get(paid_scroll).unwrap();
+    assert_eq!(unpaid_ent.item_quantity(), Some(1));
+    assert_eq!(unpaid_ent.item_unpaid(), Some(true));
+    assert_eq!(paid_ent.item_quantity(), Some(1));
+    assert_eq!(paid_ent.item_unpaid(), Some(false));
+
+    // Dropping the unpaid ScrollIdentify in the shop deducts only 1 unit price and preserves other_debt.
+    assert!(
+        sess.submit(C::Drop {
+            item: unpaid_scroll
+        })
+        .accepted
+    );
+    assert_eq!(sess.world().shop_debt, other_debt);
+    assert_eq!(sess.world().shop_debts, vec![(main2, other_debt)]);
+    assert_eq!(
+        sess.world()
+            .entities()
+            .get(paid_scroll)
+            .unwrap()
+            .item_unpaid(),
+        Some(false)
+    );
+}
+
+#[test]
+fn a38_dbg_f008_dip_in_place_transform_clears_unpaid_and_preserves_debt() {
+    let store_dir = temp_store_dir("a38_dbg_f008");
+    let store = ArtifactStore::open(&store_dir).unwrap();
+    let main2 = LevelId::main(2);
+    let mines1 = LevelId::new(BranchId::Mines, 1);
+
+    // 1. Wash unpaid ScrollEnchantArmor into ScrollBlank via PotionWater.
+    let mut wash_save = start_campaign(42, Role::Knight).to_save_data();
+    wash_save.world.gold = 500;
+    let (unpaid_scroll, scroll_pos) =
+        find_unpaid_on_level(&wash_save, mines1, Some(ItemKind::ScrollEnchantArmor));
+    let water = add_inventory_item(
+        &mut wash_save,
+        ItemKind::PotionWater,
+        BucStatus::Uncursed,
+        0,
+    );
+    teleport_player(&mut wash_save, mines1, scroll_pos);
+    let mut wash_sess = GameSession::from_save_data(wash_save).unwrap();
+    assert!(wash_sess.submit(C::Pickup).accepted);
+    let scroll_debt = wash_sess.world().shop_debt;
+    assert!(scroll_debt > 0);
+    assert_eq!(wash_sess.world().shop_debts, vec![(mines1, scroll_debt)]);
+
+    let wash_out = wash_sess.submit(C::Dip {
+        item: unpaid_scroll,
+        target: DipTarget::Item(water),
+    });
+    assert!(wash_out.accepted, "{:?}", wash_out.events);
+    let washed_ent = wash_sess.world().entities().get(unpaid_scroll).unwrap();
+    assert_eq!(washed_ent.item().unwrap().0, ItemKind::ScrollBlank);
+    assert_eq!(washed_ent.item_unpaid(), Some(false));
+    assert_eq!(washed_ent.item_unpaid_level(), None);
+    assert_eq!(wash_sess.world().shop_debt, scroll_debt);
+    assert_eq!(wash_sess.world().shop_debts, vec![(mines1, scroll_debt)]);
+
+    store
+        .save_session(&wash_sess, Path::new("washed_scroll.json"))
+        .unwrap();
+    let mut washed_reloaded = store.load_session(Path::new("washed_scroll.json")).unwrap();
+    assert_eq!(
+        wash_sess.snapshot().stable_hash(),
+        washed_reloaded.snapshot().stable_hash()
+    );
+    // Dropping the washed ScrollBlank in the shop must not refund or alter shop_debts.
+    assert!(
+        washed_reloaded
+            .submit(C::Drop {
+                item: unpaid_scroll
+            })
+            .accepted
+    );
+    assert_eq!(washed_reloaded.world().shop_debt, scroll_debt);
+    assert_eq!(
+        washed_reloaded.world().shop_debts,
+        vec![(mines1, scroll_debt)]
+    );
+
+    // 2. Dip unpaid PotionHealing into paid PotionHealing -> PotionExtraHealing.
+    let mut alch_save = start_campaign(42, Role::Knight).to_save_data();
+    alch_save.world.gold = 500;
+    let (_cloak_id, cloak_pos) =
+        find_unpaid_on_level(&alch_save, main2, Some(ItemKind::ArmorCloak));
+    let (_, shop_tile_pos) =
+        find_unpaid_on_level(&alch_save, main2, Some(ItemKind::ScrollIdentify));
+    let unpaid_heal = alch_save
+        .world
+        .entities
+        .spawn_item(
+            ItemKind::PotionHealing,
+            EntityLocation::OnMap {
+                level: main2,
+                pos: shop_tile_pos,
+            },
+        )
+        .unwrap();
+    alch_save.world.entities.set_item_unpaid(unpaid_heal, true);
+    let paid_heal = add_inventory_item(
+        &mut alch_save,
+        ItemKind::PotionHealing,
+        BucStatus::Uncursed,
+        0,
+    );
+    teleport_player(&mut alch_save, main2, cloak_pos);
+    let mut alch_sess = GameSession::from_save_data(alch_save).unwrap();
+    assert!(alch_sess.submit(C::Pickup).accepted);
+    let cloak_debt = alch_sess.world().shop_debt;
+    assert!(cloak_debt > 0);
+
+    let mut s2 = alch_sess.to_save_data();
+    teleport_player(&mut s2, main2, shop_tile_pos);
+    alch_sess = GameSession::from_save_data(s2).unwrap();
+    // Pick up items at shop_tile_pos until unpaid_heal is in inventory.
+    while !alch_sess.world().inventory.contains(unpaid_heal) {
+        assert!(alch_sess.submit(C::Pickup).accepted);
+    }
+    let pre_dip_debt = alch_sess.world().shop_debt;
+    assert!(pre_dip_debt > cloak_debt);
+    assert_eq!(alch_sess.world().shop_debts, vec![(main2, pre_dip_debt)]);
+
+    let dip_out = alch_sess.submit(C::Dip {
+        item: unpaid_heal,
+        target: DipTarget::Item(paid_heal),
+    });
+    assert!(dip_out.accepted, "{:?}", dip_out.events);
+    let mixed_ent = alch_sess.world().entities().get(unpaid_heal).unwrap();
+    assert_eq!(mixed_ent.item().unwrap().0, ItemKind::PotionExtraHealing);
+    assert_eq!(mixed_ent.item_unpaid(), Some(false));
+    assert_eq!(mixed_ent.item_unpaid_level(), None);
+    assert_eq!(alch_sess.world().shop_debt, pre_dip_debt);
+    assert_eq!(alch_sess.world().shop_debts, vec![(main2, pre_dip_debt)]);
+
+    store
+        .save_session(&alch_sess, Path::new("mixed_potion.json"))
+        .unwrap();
+    let mut alch_reloaded = store.load_session(Path::new("mixed_potion.json")).unwrap();
+    assert_eq!(
+        alch_sess.snapshot().stable_hash(),
+        alch_reloaded.snapshot().stable_hash()
+    );
+    // Dropping PotionExtraHealing in the shop must NOT grant a 100g refund against other wares.
+    assert!(alch_reloaded.submit(C::Drop { item: unpaid_heal }).accepted);
+    assert_eq!(alch_reloaded.world().shop_debt, pre_dip_debt);
+    assert_eq!(
+        alch_reloaded.world().shop_debts,
+        vec![(main2, pre_dip_debt)]
+    );
+
+    let _ = fs::remove_dir_all(&store_dir);
+}
+
+#[test]
+fn a38_dbg_f009_snapshot_hash_tracks_learned_spells_and_omits_on_legacy_v1() {
+    // 1. Two valid SaveV4 states differing only in learned_spells set must hash distinctly and diverge on Cast.
+    let mut base = start_campaign(42, Role::Wizard).to_save_data();
+    assert!(!Role::Wizard.knows_spell(SpellKind::Heal));
+    assert!(base.world.mp >= SpellKind::Heal.mana_cost());
+    base.world.learned_spells.clear();
+
+    let mut with_spell = base.clone();
+    with_spell.world.learned_spells.push(LearnedSpell {
+        spell: SpellKind::Heal,
+        learned_at_turn: base.turn,
+    });
+
+    let mut sess_none = GameSession::from_save_data(base).unwrap();
+    let mut sess_known = GameSession::from_save_data(with_spell).unwrap();
+    assert_ne!(
+        sess_none.snapshot().stable_hash(),
+        sess_known.snapshot().stable_hash(),
+        "learned_spells difference must change GameSnapshot::stable_hash()"
+    );
+    let cast_none = sess_none.submit(C::Cast {
+        spell: SpellKind::Heal,
+        direction: None,
+    });
+    let cast_known = sess_known.submit(C::Cast {
+        spell: SpellKind::Heal,
+        direction: None,
+    });
+    assert!(!cast_none.accepted);
+    assert!(cast_known.accepted, "{:?}", cast_known.events);
+
+    // 2. Two valid SaveV4 states differing only in learned_at_turn across SPELL_MEMORY_TURNS boundary.
+    let mut expired_save = start_campaign(42, Role::Wizard).to_save_data();
+    expired_save.turn = SPELL_MEMORY_TURNS;
+    expired_save.world.learned_spells = vec![LearnedSpell {
+        spell: SpellKind::Heal,
+        learned_at_turn: 0,
+    }];
+    let mut fresh_save = expired_save.clone();
+    fresh_save.world.learned_spells = vec![LearnedSpell {
+        spell: SpellKind::Heal,
+        learned_at_turn: 1,
+    }];
+
+    let mut sess_expired = GameSession::from_save_data(expired_save).unwrap();
+    let mut sess_fresh = GameSession::from_save_data(fresh_save).unwrap();
+    assert_ne!(
+        sess_expired.snapshot().stable_hash(),
+        sess_fresh.snapshot().stable_hash(),
+        "learned_at_turn difference must change GameSnapshot::stable_hash()"
+    );
+    assert!(
+        !sess_expired
+            .submit(C::Cast {
+                spell: SpellKind::Heal,
+                direction: None,
+            })
+            .accepted
+    );
+    assert!(
+        sess_fresh
+            .submit(C::Cast {
+                spell: SpellKind::Heal,
+                direction: None,
+            })
+            .accepted
+    );
+
+    // 3. Legacy V1 snapshot JSON omits learned_spells so R9 hashes remain bit-identical.
+    let legacy = GameSession::try_new_for_playing(42).unwrap();
+    let legacy_snap_json = serde_json::to_string(&legacy.snapshot()).unwrap();
+    assert!(
+        !legacy_snap_json.contains("learned_spells"),
+        "Legacy V1 snapshot must omit empty learned_spells: {legacy_snap_json}"
+    );
+}
+
+#[test]
+fn a38_imp_f007_tui_shop_menu_shows_current_level_debt() {
+    let main2 = LevelId::main(2);
+    let mines1 = LevelId::new(BranchId::Mines, 1);
+
+    let mut save = start_campaign(42, Role::Knight).to_save_data();
+    save.world.gold = 500;
+    let (_m2_item, m2_pos) = find_unpaid_on_level(&save, main2, Some(ItemKind::ArmorCloak));
+    let (_mi_item, mi_pos) =
+        find_unpaid_on_level(&save, mines1, Some(ItemKind::ScrollEnchantArmor));
+
+    teleport_player(&mut save, main2, m2_pos);
+    let mut sess = GameSession::from_save_data(save).unwrap();
+    assert!(sess.submit(C::Pickup).accepted);
+    let main2_debt = sess.world().shop_debt;
+    assert!(main2_debt > 0);
+
+    let mut s2 = sess.to_save_data();
+    teleport_player(&mut s2, mines1, mi_pos);
+    sess = GameSession::from_save_data(s2).unwrap();
+    assert!(sess.submit(C::Pickup).accepted);
+    let total_debt = sess.world().shop_debt;
+    let mines1_debt = total_debt - main2_debt;
+    assert!(mines1_debt > 0);
+
+    let obs = sess.observation();
+    assert_eq!(obs.player.shop_debt, total_debt);
+    assert_eq!(obs.player.current_shop_debt, mines1_debt);
+
+    // Multi-shop debt on Mines 1: '$' menu displays current shop debt plus total clarification.
+    let multi_save = sess.to_save_data();
+    let clock = Arc::new(TestClock::default());
+    let mut app = TuiApp::new_with_llm_enabled_and_clock(
+        sess,
+        UiRuntimeConfig::default(),
+        false,
+        clock.clone(),
+    );
+    send_key(&mut app, &clock, KeyCode::Char('$'), 80, 24);
+    let multi_text = render_text(&mut app, 80, 24);
+    let expected_multi = format!("Pay shop debt ({mines1_debt}g; total {total_debt}g)");
+    assert!(
+        multi_text.contains(&expected_multi),
+        "expected `{expected_multi}` in '$' menu:\n{multi_text}"
+    );
+    let misleading_total = format!("Pay shop debt ({total_debt}g)");
+    assert!(
+        !multi_text.contains(&misleading_total),
+        "must not claim total debt `{misleading_total}` as single-shop payment:\n{multi_text}"
+    );
+
+    // Paying on Mines 1 via TUI settles only Mines 1; returning to Main 2 shows single-shop label without '; total'.
+    send_key(&mut app, &clock, KeyCode::Char('P'), 80, 24);
+    assert_eq!(app.observation().player.shop_debt, main2_debt);
+    assert_eq!(app.observation().player.current_shop_debt, 0);
+
+    let mut settled_sess = GameSession::from_save_data(multi_save).unwrap();
+    assert!(settled_sess.submit(C::Pay).accepted);
+    let mut after_pay = settled_sess.to_save_data();
+    assert_eq!(after_pay.world.shop_debt, main2_debt);
+    teleport_player(&mut after_pay, main2, m2_pos);
+    let single_sess = GameSession::from_save_data(after_pay).unwrap();
+    let single_obs = single_sess.observation();
+    assert_eq!(single_obs.player.current_shop_debt, main2_debt);
+    assert_eq!(single_obs.player.shop_debt, main2_debt);
+
+    let mut single_app = TuiApp::new_with_llm_enabled_and_clock(
+        single_sess,
+        UiRuntimeConfig::default(),
+        false,
+        clock.clone(),
+    );
+    send_key(&mut single_app, &clock, KeyCode::Char('$'), 80, 24);
+    let single_text = render_text(&mut single_app, 80, 24);
+    let expected_single = format!("Pay shop debt ({main2_debt}g)");
+    assert!(
+        single_text.contains(&expected_single),
+        "expected `{expected_single}` in single-shop '$' menu:\n{single_text}"
+    );
+    assert!(
+        !single_text.contains("; total "),
+        "single-shop debt should not show '; total':\n{single_text}"
+    );
 }

@@ -187,6 +187,8 @@ pub struct GameSnapshot {
     pub shop_debt: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shop_debts: Vec<(LevelId, u32)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub learned_spells: Vec<aihack_core::campaign::LearnedSpell>,
 }
 
 impl GameSnapshot {
@@ -344,6 +346,7 @@ impl GameSnapshot {
             generated_artifacts: world.generated_artifacts.clone(),
             shop_debt: world.shop_debt,
             shop_debts: world.shop_debts.clone(),
+            learned_spells: world.learned_spells.clone(),
         }
     }
 

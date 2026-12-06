@@ -272,10 +272,14 @@ pub(super) fn action_menu(
     }
     if key == '$' {
         if commands.contains(&C::Pay) {
+            let current = observation.player.current_shop_debt;
+            let total = observation.player.shop_debt;
             entries.push(Entry {
                 key: 'P',
-                label: if observation.player.shop_debt > 0 {
-                    format!("Pay shop debt ({}g)", observation.player.shop_debt)
+                label: if current > 0 && total > current {
+                    format!("Pay shop debt ({current}g; total {total}g)")
+                } else if current > 0 {
+                    format!("Pay shop debt ({current}g)")
                 } else {
                     "Pay / Donate".into()
                 },

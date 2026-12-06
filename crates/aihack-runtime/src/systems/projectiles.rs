@@ -444,9 +444,7 @@ pub fn zap_wand(
         .state_mut()
         .entities
         .set_item_charges(item, Some(charges_after));
-    if world.campaign.is_some()
-        && !matches!(wand_kind, ItemKind::WandMagicMissile | ItemKind::WandFire)
-    {
+    if world.campaign.is_some() {
         world.identify_item_kind(wand_kind);
     }
 

@@ -380,3 +380,50 @@ P1–P6 캠페인 위에 제단·마나(MP)/주문, 시드별 미식별 외형·
 - **소코반(`Sokoban 1..4`) 퍼즐 필수 게이팅 (`A37-04`)**:
   - `Sokoban 1..4` 중앙 회랑 `x = 42`(`y = 8..=12`)에 수직 벽 장벽을 두고 모든 `Trap(Pit)` 타일을 `x = 42`에 배치한다. `Sokoban` 분기 내 미충전 `Pit`/`HiddenTrap(Pit)` 위로의 직접 도보 이동은 거부되며, 바위를 밀어 구덩이를 `Floor`로 메워야 `StairsDown`/`Sokoban 4` 보상으로 진행할 수 있다.
 - **문서 정합성 (`A37-07`)**: `BUILD_GUIDE.md` 스키마 안내 및 `spec.md` 고지 기간 정합성을 현행판에 맞춘다.
+
+## Stage 7.6 (`Role-Starting-Gear`): 13직업 고유 시작 소지품 및 Turn-0 운반 한도 불변조건 (`ADR-P13-03`, 2026-12-06)
+
+`DESIGN_DECISIONS.md` `ADR-P13-03`에 따라 기존 P1~P10 캠페인 시작 시 모든 13직업에 동일하게 앞 5슬롯(`a..e`: `Dagger`, `FoodRation`, `WandMagicMissile`, `ScrollReveal`, `Rock`)을 부여하고 역할별 2~3개만 덧붙이던 방식을 폐지하고, 각 직업 정체성·무기 숙련도·시전 실패율(비금속 방어구)·운반 한도에 맞춘 **13직업 고유 시작 소지품**을 부여한다. 레거시 2층 모드(`initial_world`, `campaign == None`, V1 세이브 및 R9 causal 해시), `items.toml`/`monsters.toml` 정의, 캠페인 시작 골드(`50`), 그리고 Turn-0 미장착(`AC: 10`, Option A) 계약은 그대로 보존한다.
+
+### 13직업 시작 소지품 계약 (`bootstrap::campaign_world_with_build`)
+- **스택 수량화**: 중복 소모품/투척물(`FoodRation`, `FoodLembasWafer`, `Rock`)은 별도 슬롯으로 복제하지 않고 단일 슬롯의 `quantity`(`> 1`, `SaveV4` stackable 규칙 준수)로 초기화한다.
+- **초기 장착 및 BUC/인챈트 인지**: Turn 0에서는 모든 시작 장비가 미장착 상태(`AC: 10`, 장착은 기존 `Wield`/`Wear`/`PutOn` 사용)이며, 모든 시작 아이템에 `buc_known = true`, `enchant_known = true`를 부여한다. `Priest`의 `PotionWater`는 성수(`BucStatus::Blessed`)로 지급한다.
+- **Turn-0 운반 한도 불변조건**: 모든 유효 `(Role, Race)` 조합에서 시작 `carried_weight() <= carrying_capacity()` (`60 + Str * 5`)가 성립해야 하며, Turn 0 이동이 과중량으로 차단되지 않아야 한다(기존 `Barbarian` 212/150–160, `Wizard` 119/95–110, `Elf Priest` 112/110 과중량 봉쇄 해소).
+
+| Role | 최소 한도 (종족) | 시작 소지품 (`a..` 순, 수량/BUC) | 시작 무게 | 여유 |
+| --- | --- | --- | --- | --- |
+| `Knight` | 140 (`Human`) | `LongSword`(40), `ArmorLeather`(15), `ArmorShield`(25), `FoodRation`(20), `PotionHealing`(20) | 120 | 20 |
+| `Scout` | 115 (`Elf`/`Gnome`) | `ShortSword`(15), `Dagger`(10), `ArmorBoots`(10), `ScrollReveal`(5), `FoodRation` ×2(40), `Rock` ×2(20) | 100 | 15 |
+| `Mage` | 100 (`Elf`/`Gnome`) | `Dagger`(10), `WandMagicMissile`(7), `WandSleep`(7), `ArmorCloak`(10), `ScrollCharging`(5), `ScrollReveal`(5), `PotionHealing`(20), `FoodLembasWafer`(5) | 69 | 31 |
+| `Cleric` | 115 (`Elf`) | `Mace`(20), `ArmorShield`(25), `PotionExtraHealing`(20), `ScrollIdentify`(5), `ScrollRemoveCurse`(5), `FoodRation`(20) | 95 | 20 |
+| `Valkyrie` | 145 (`Human`) | `LongSword`(40), `Dagger`(10), `ArmorShield`(25), `FoodRation`(20), `PotionHealing`(20) | 115 | 30 |
+| `Wizard` | 95 (`Elf`/`Gnome`) | `Quarterstaff`(40), `ArmorCloak`(10), `WandMagicMissile`(7), `ScrollIdentify`(5), `RingSearching`(3), `FoodLembasWafer` ×2(10) | 75 | 20 |
+| `Rogue` | 120 (`Human`) | `ShortSword`(15), `Dagger`(10), `ArmorLeather`(15), `LockPick`(4), `Sack`(15), `PotionInvisibility`(20), `FoodRation`(20) | 99 | 21 |
+| `Priest` | 110 (`Elf`) | `Mace`(20), `ArmorCloak`(10), `PotionWater` (`Blessed`, 20), `PotionExtraHealing`(20), `ScrollRemoveCurse`(5), `FoodRation`(20) | 95 | 15 |
+| `Samurai` | 135 (`Human`) | `Katana`(40), `ShortSword`(15), `ArmorLeather`(15), `PotionSpeed`(20), `FoodRation`(20) | 110 | 25 |
+| `Barbarian` | 150 (`Human`) | `BattleAxe`(120), `ArmorLeather`(15), `FoodLembasWafer`(5) | 140 | 10 |
+| `Ranger` | 120 (`Elf`/`Gnome`) | `ElvenDagger`(10), `Spear`(30), `Rock` ×3(30), `ArmorCloak`(10), `FoodLembasWafer` ×2(10), `ScrollReveal`(5) | 95 | 25 |
+| `Monk` | 125 (`Human`) | `ArmorCloak`(10), `ArmorGloves`(10), `PotionHealing`(20), `PotionSpeed`(20), `FoodRation`(20), `ScrollIdentify`(5), `Blindfold`(2) | 87 | 38 |
+| `Archeologist` | 115 (`Gnome`) | `PickAxe`(35), `Dagger`(10), `OilLamp`(20), `Sack`(15), `ArmorLeather`(15), `ScrollIdentify`(5), `FoodLembasWafer`(5) | 105 | 10 |
+
+## Stage 7.7 (`Audit-38-Fix`): 미결제 스택·연금술 정합 · 주문 스냅샷 · 9단계 아이템 감정 · TUI 상점 채무/README V4 · 텔레포트/레벨업 경계 (`ADR-P13-04`, 2026-12-06)
+
+`docs/audit/audit_report_38.md` 및 `DESIGN_DECISIONS.md` `ADR-P13-04`에 따른 시정 계약이다(Stage 7.6 `ADR-P13-03` 13직업 시작 소지품, 레거시 V1/R9 해시, `SEC-F002`/`MAJ-03` 마스킹 및 `Cargo.lock` 불변 보존):
+
+- **미결제 스택 격리 & `#dip` 제자리 변환 (`DBG-F007`, `DBG-F008`)**:
+  - `containers.rs::container_take`에서 유료 아이템을 꺼낼 때 인벤토리의 기존 `unpaid == true` 스택을 병합 대상에서 제외(`existing.item_unpaid() != Some(true)`)하여 별도 슬롯(또는 기존 유료 스택)에 수납한다.
+  - `dip.rs::spawn_or_replace_single`이 수량 1 미결제 아이템을 다른 `ItemKind`로 제자리 변환(연금술·물 세척/희석)할 때 `unpaid = false`, `unpaid_level = None`으로 정리하고 원산지 상점 채무 `shop_debts[origin]`과 총 `shop_debt`는 유지한다.
+- **`GameSnapshot` 습득 주문 투영 (`DBG-F009`)**:
+  - `GameSnapshot`에 `#[serde(default, skip_serializing_if = "Vec::is_empty")] pub learned_spells: Vec<LearnedSpell>`을 포함해 습득 주문 집합이나 `learned_at_turn`이 다른 캠페인 상태가 반드시 서로 다른 `stable_hash()`를 생성하도록 보장한다(레거시 V1 JSON 생략·R9 해시 불변).
+- **9단계 아이템 감정 카테고리 분리 (`DBG-F010`, `XPF-F003`)**:
+  - `ItemKind::requires_kind_identification()`(`has_randomized_appearance()`)로 외형 풀 마법 품목 84종(물약 12·두루마리 8·반지 12·부적 6·마법서 28·완드 18; `WandMagicMissile`/`WandFire`에 `appearance: true` 및 `items.toml` `unidentified_pool = "wand"` 편입)과 비풀 일반 품목 46종(무기·방어구·식량·시체·도구·보석·`AmuletAscension`·`PotionWater`·`ScrollBlank`)을 구분한다.
+  - `world.rs::is_item_identified`는 `!kind.requires_kind_identification() || self.identified_items.contains(&kind)`를 반환하고, `observation.rs`는 `entity.item_artifact_id().is_some()`인 고유 아티팩트도 `identified = true`로 투영하며 바닥 `appearance`를 아티팩트에서 제외한다.
+  - `projectiles.rs`는 `WandMagicMissile`/`WandFire` 포함 18종 완드 전체를 자프 시 자동 식별한다.
+  - `bootstrap.rs::campaign_world_with_build`는 캠페인 시작 소지품 중 `requires_kind_identification()` 품목을 `state.identified_items`에 중복 없이 사전 등록한다(레거시 `initial_world()` 불변).
+  - 5개 감정 경로(`Identify` 합법 목록, `ScrollIdentify`, `IdentifySpell`, 사제/오라클 유료 감정, 분수 물의 요정)는 고유 아티팩트 제외 후 미감정 풀 마법 품목을 최우선 대상으로 선택하며, 던전 전리품 일반 장비의 미감정 `buc_known`/`enchant_known` 은닉과 미감정 마법 품목의 `SEC-F002`/`MAJ-03` 마스킹을 100% 유지한다.
+- **`README.md` 5개 언어 `V4` 동기화 & TUI `$` 현재 상점 채무 표시 (`IMP-F007`)**:
+  - `README.md` 5개 언어의 저장 스키마 표기를 `SAVE_SCHEMA_VERSION_V4 = 4`로 통일한다.
+  - `PlayerObservation`에 optional `current_shop_debt: u32`(`skip_serializing_if = "is_zero_u32"`, `npc::shop_debt_on(world, world.current_level)`)를 노출하고, TUI `$` 상점 메뉴의 `Pay` 항목이 현재 층 상점 결제액을 표시(다상점 채무 시 총채무 병기)한다.
+- **`ScrollLevelTeleport` 상점/소코반 가드 & Turn>0 `PotionGainLevel` 경계 (`SEC-F005`)**:
+  - `items.rs` `ScrollLevelTeleport`는 `BranchId::Sokoban`에서 층 건너뛰기를 차단(두루마리 소비 + 안내 메시지)하고, 층 이동 직전 `npc::check_shop_theft_on_move_or_stairs(world, true)`를 호출해 미결제 채무 이탈 시 상점주인을 적대화한다.
+  - `campaign.rs`의 Turn>0 `PotionGainLevel` 세이브 검증은 실제 소비(`Consumed`) `PotionGainLevel` 근거를 요구하도록 경계를 강화한다.

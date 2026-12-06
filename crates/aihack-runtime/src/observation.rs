@@ -251,6 +251,7 @@ fn player_observation(world: &GameWorld) -> PlayerObservation {
         blindfolded: world.campaign.is_some()
             && crate::systems::tools::is_player_blindfolded(world),
         shop_debt: world.shop_debt,
+        current_shop_debt: crate::systems::npc::shop_debt_on(world, world.current_level),
     }
 }
 
@@ -320,11 +321,11 @@ fn visible_entities(seed: u64, world: &GameWorld) -> Vec<EntityObservation> {
             }
             if let Some((kind, _, EntityLocation::OnMap { level, pos }, _, _)) = entity.item() {
                 if level == world.current_level() && visible.contains(&pos) {
-                    let appearance = (world.campaign.is_some() && !world.is_item_identified(kind))
-                        .then(|| {
-                            crate::appearance::appearance_for_kind(seed, kind).map(str::to_owned)
-                        })
-                        .flatten();
+                    let appearance = (world.campaign.is_some()
+                        && entity.item_artifact_id().is_none()
+                        && !world.is_item_identified(kind))
+                    .then(|| crate::appearance::appearance_for_kind(seed, kind).map(str::to_owned))
+                    .flatten();
                     let (glyph, name, color) = if world.campaign.is_some() {
                         let name = crate::appearance::display_name_for_world_item(
                             seed, world, entity.id, kind,
@@ -380,7 +381,7 @@ fn inventory_observations(seed: u64, world: &GameWorld) -> Vec<ItemObservation> 
             {
                 return None;
             }
-            let identified = world.is_item_identified(kind);
+            let identified = entity.item_artifact_id().is_some() || world.is_item_identified(kind);
             let (buc_known, enchant_known) = if world.campaign.is_some() {
                 (
                     entity.item_buc_known().unwrap_or(false),
@@ -507,7 +508,7 @@ fn container_observations(seed: u64, world: &GameWorld) -> Vec<ContainerItemObse
             let Some((kind, _, _, _, _)) = child.item() else {
                 continue;
             };
-            let identified = world.is_item_identified(kind);
+            let identified = child.item_artifact_id().is_some() || world.is_item_identified(kind);
             let buc_known = child.item_buc_known().unwrap_or(false);
             let enchant_known = child.item_enchant_known().unwrap_or(false);
             let buc = if buc_known {
@@ -1219,24 +1220,52 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
         {
             continue;
         }
-        for entry in &world.inventory.entries {
-            if entry.item == scroll_entry.item {
-                continue;
-            }
-            if let Some(entity) = world.entities.get(entry.item) {
-                let Some((kind, _, _, _, _)) = entity.item() else {
+        if world.campaign.is_none() {
+            for entry in &world.inventory.entries {
+                if entry.item == scroll_entry.item {
                     continue;
-                };
-                let needs_identify = world.campaign.is_none()
-                    || !world.is_item_identified(kind)
-                    || !entity.item_buc_known().unwrap_or(false)
-                    || !entity.item_enchant_known().unwrap_or(false);
-                if needs_identify {
+                }
+                if world
+                    .entities
+                    .get(entry.item)
+                    .and_then(|entity| entity.item())
+                    .is_some()
+                {
                     actions.push(CommandIntent::Identify {
                         scroll: scroll_entry.item,
                         target: entry.item,
                     });
                 }
+            }
+        } else {
+            let mut unappraised = Vec::new();
+            for entry in &world.inventory.entries {
+                if entry.item == scroll_entry.item {
+                    continue;
+                }
+                if let Some(entity) = world.entities.get(entry.item) {
+                    let Some((kind, _, _, _, _)) = entity.item() else {
+                        continue;
+                    };
+                    let unidentified_kind =
+                        entity.item_artifact_id().is_none() && !world.is_item_identified(kind);
+                    let unknown_appraisal = !entity.item_buc_known().unwrap_or(false)
+                        || !entity.item_enchant_known().unwrap_or(false);
+                    if unidentified_kind {
+                        actions.push(CommandIntent::Identify {
+                            scroll: scroll_entry.item,
+                            target: entry.item,
+                        });
+                    } else if unknown_appraisal {
+                        unappraised.push(entry.item);
+                    }
+                }
+            }
+            for target in unappraised {
+                actions.push(CommandIntent::Identify {
+                    scroll: scroll_entry.item,
+                    target,
+                });
             }
         }
     }

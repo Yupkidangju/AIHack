@@ -507,10 +507,11 @@ pub fn cast_at(
                 .iter()
                 .map(|e| e.item)
                 .find(|id| {
-                    world
-                        .entities
-                        .item_data(*id)
-                        .is_some_and(|d| !world.is_item_identified(d.kind))
+                    world.entities.get(*id).is_some_and(|e| {
+                        e.item_artifact_id().is_none()
+                            && e.item()
+                                .is_some_and(|(kind, _, _, _, _)| !world.is_item_identified(kind))
+                    })
                 })
                 .or_else(|| {
                     world.inventory.entries.iter().map(|e| e.item).find(|id| {

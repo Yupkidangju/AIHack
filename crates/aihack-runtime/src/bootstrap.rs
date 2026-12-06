@@ -173,6 +173,117 @@ fn resolve_unoccupied_floor_item_pos(
     resolve_safe_floor_pos(&level.map, preferred)
 }
 
+fn starting_kit_for_role(
+    role: aihack_core::campaign::Role,
+) -> &'static [(ItemKind, u16, aihack_core::domain::item::BucStatus)] {
+    use aihack_core::{campaign::Role, domain::item::BucStatus};
+    match role {
+        Role::Knight => &[
+            (ItemKind::LongSword, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorLeather, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorShield, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+            (ItemKind::PotionHealing, 1, BucStatus::Uncursed),
+        ],
+        Role::Scout => &[
+            (ItemKind::ShortSword, 1, BucStatus::Uncursed),
+            (ItemKind::Dagger, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorBoots, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollReveal, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 2, BucStatus::Uncursed),
+            (ItemKind::Rock, 2, BucStatus::Uncursed),
+        ],
+        Role::Mage => &[
+            (ItemKind::Dagger, 1, BucStatus::Uncursed),
+            (ItemKind::WandMagicMissile, 1, BucStatus::Uncursed),
+            (ItemKind::WandSleep, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorCloak, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollCharging, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollReveal, 1, BucStatus::Uncursed),
+            (ItemKind::PotionHealing, 1, BucStatus::Uncursed),
+            (ItemKind::FoodLembasWafer, 1, BucStatus::Uncursed),
+        ],
+        Role::Cleric => &[
+            (ItemKind::Mace, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorShield, 1, BucStatus::Uncursed),
+            (ItemKind::PotionExtraHealing, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollIdentify, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollRemoveCurse, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+        ],
+        Role::Valkyrie => &[
+            (ItemKind::LongSword, 1, BucStatus::Uncursed),
+            (ItemKind::Dagger, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorShield, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+            (ItemKind::PotionHealing, 1, BucStatus::Uncursed),
+        ],
+        Role::Wizard => &[
+            (ItemKind::Quarterstaff, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorCloak, 1, BucStatus::Uncursed),
+            (ItemKind::WandMagicMissile, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollIdentify, 1, BucStatus::Uncursed),
+            (ItemKind::RingSearching, 1, BucStatus::Uncursed),
+            (ItemKind::FoodLembasWafer, 2, BucStatus::Uncursed),
+        ],
+        Role::Rogue => &[
+            (ItemKind::ShortSword, 1, BucStatus::Uncursed),
+            (ItemKind::Dagger, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorLeather, 1, BucStatus::Uncursed),
+            (ItemKind::LockPick, 1, BucStatus::Uncursed),
+            (ItemKind::Sack, 1, BucStatus::Uncursed),
+            (ItemKind::PotionInvisibility, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+        ],
+        Role::Priest => &[
+            (ItemKind::Mace, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorCloak, 1, BucStatus::Uncursed),
+            (ItemKind::PotionWater, 1, BucStatus::Blessed),
+            (ItemKind::PotionExtraHealing, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollRemoveCurse, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+        ],
+        Role::Samurai => &[
+            (ItemKind::Katana, 1, BucStatus::Uncursed),
+            (ItemKind::ShortSword, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorLeather, 1, BucStatus::Uncursed),
+            (ItemKind::PotionSpeed, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+        ],
+        Role::Barbarian => &[
+            (ItemKind::BattleAxe, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorLeather, 1, BucStatus::Uncursed),
+            (ItemKind::FoodLembasWafer, 1, BucStatus::Uncursed),
+        ],
+        Role::Ranger => &[
+            (ItemKind::ElvenDagger, 1, BucStatus::Uncursed),
+            (ItemKind::Spear, 1, BucStatus::Uncursed),
+            (ItemKind::Rock, 3, BucStatus::Uncursed),
+            (ItemKind::ArmorCloak, 1, BucStatus::Uncursed),
+            (ItemKind::FoodLembasWafer, 2, BucStatus::Uncursed),
+            (ItemKind::ScrollReveal, 1, BucStatus::Uncursed),
+        ],
+        Role::Monk => &[
+            (ItemKind::ArmorCloak, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorGloves, 1, BucStatus::Uncursed),
+            (ItemKind::PotionHealing, 1, BucStatus::Uncursed),
+            (ItemKind::PotionSpeed, 1, BucStatus::Uncursed),
+            (ItemKind::FoodRation, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollIdentify, 1, BucStatus::Uncursed),
+            (ItemKind::Blindfold, 1, BucStatus::Uncursed),
+        ],
+        Role::Archeologist => &[
+            (ItemKind::PickAxe, 1, BucStatus::Uncursed),
+            (ItemKind::Dagger, 1, BucStatus::Uncursed),
+            (ItemKind::OilLamp, 1, BucStatus::Uncursed),
+            (ItemKind::Sack, 1, BucStatus::Uncursed),
+            (ItemKind::ArmorLeather, 1, BucStatus::Uncursed),
+            (ItemKind::ScrollIdentify, 1, BucStatus::Uncursed),
+            (ItemKind::FoodLembasWafer, 1, BucStatus::Uncursed),
+        ],
+    }
+}
+
 pub(crate) fn campaign_world_with_build(
     registry: &ContentRegistry,
     seed: u64,
@@ -180,10 +291,7 @@ pub(crate) fn campaign_world_with_build(
     race: aihack_core::campaign::Race,
     alignment: aihack_core::campaign::Alignment,
 ) -> Result<WorldState<EntityStore>, ContentError> {
-    use aihack_core::{
-        campaign::{CampaignState, Role},
-        ids::LevelId,
-    };
+    use aihack_core::{campaign::CampaignState, ids::LevelId};
     if !role.is_valid_combo(race, alignment) {
         return Err(ContentError::Parse {
             file: "campaign build".to_owned(),
@@ -211,71 +319,7 @@ pub(crate) fn campaign_world_with_build(
     }
     let (amulet, _) = install_p13_branch_levels(&mut state, registry, seed, role, alignment, true)?;
     let amulet = amulet.expect("Gehennom 4 was generated");
-    let extras = match role {
-        Role::Knight => vec![ItemKind::ArmorLeather, ItemKind::PotionHealing],
-        Role::Scout => vec![ItemKind::FoodRation, ItemKind::FoodRation],
-        Role::Mage => vec![
-            ItemKind::WandMagicMissile,
-            ItemKind::PotionHealing,
-            ItemKind::PotionHealing,
-        ],
-        Role::Cleric => vec![
-            ItemKind::Mace,
-            ItemKind::PotionExtraHealing,
-            ItemKind::ScrollIdentify,
-        ],
-        Role::Valkyrie => vec![
-            ItemKind::LongSword,
-            ItemKind::ArmorShield,
-            ItemKind::PotionHealing,
-        ],
-        Role::Wizard => vec![
-            ItemKind::Quarterstaff,
-            ItemKind::WandMagicMissile,
-            ItemKind::PotionHealing,
-        ],
-        Role::Rogue => vec![
-            ItemKind::ShortSword,
-            ItemKind::LockPick,
-            ItemKind::PotionInvisibility,
-        ],
-        Role::Priest => vec![
-            ItemKind::Mace,
-            ItemKind::PotionWater,
-            ItemKind::PotionExtraHealing,
-        ],
-        Role::Samurai => vec![
-            ItemKind::Katana,
-            ItemKind::ArmorLeather,
-            ItemKind::PotionSpeed,
-        ],
-        Role::Barbarian => vec![
-            ItemKind::BattleAxe,
-            ItemKind::FoodRation,
-            ItemKind::PotionHealing,
-        ],
-        Role::Ranger => vec![ItemKind::Rock, ItemKind::Rock, ItemKind::ArmorCloak],
-        Role::Monk => vec![
-            ItemKind::FoodRation,
-            ItemKind::PotionHealing,
-            ItemKind::PotionSpeed,
-        ],
-        Role::Archeologist => vec![
-            ItemKind::PickAxe,
-            ItemKind::ArmorLeather,
-            ItemKind::ScrollIdentify,
-        ],
-    };
-    for kind in [
-        ItemKind::Dagger,
-        ItemKind::FoodRation,
-        ItemKind::WandMagicMissile,
-        ItemKind::ScrollReveal,
-        ItemKind::Rock,
-    ]
-    .into_iter()
-    .chain(extras)
-    {
+    for &(kind, quantity, buc) in starting_kit_for_role(role) {
         let item = spawn_item(
             &mut state.entities,
             registry,
@@ -289,9 +333,20 @@ pub(crate) fn campaign_world_with_build(
             .add_existing_with_next_letter(item)
             .expect("campaign starts with fewer than 52 items");
         state.entities.set_item_letter(item, letter);
+        if quantity > 1 {
+            debug_assert!(kind.is_stackable(), "{kind:?} must be stackable");
+            state.entities.set_item_quantity(item, quantity);
+        }
+        if buc != aihack_core::domain::item::BucStatus::Uncursed {
+            state.entities.set_item_buc(item, buc);
+        }
         state.entities.set_item_buc_known(item, true);
         state.entities.set_item_enchant_known(item, true);
+        if kind.requires_kind_identification() && !state.identified_items.contains(&kind) {
+            state.identified_items.push(kind);
+        }
     }
+    state.identified_items.sort_by_key(|kind| *kind as u16);
     let campaign = CampaignState::new_custom(role, race, alignment, amulet).map_err(|message| {
         ContentError::Parse {
             file: "campaign build".to_owned(),

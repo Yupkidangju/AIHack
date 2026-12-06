@@ -576,14 +576,20 @@ fn p6b_shop_tile_economy_catalog_and_tamper_rejection() {
         .unwrap()
         .hp = 1;
     let mut camp_kill_sess = GameSession::from_save_data(camp_kill_save).unwrap();
-    let dagger = camp_kill_sess
+    let starter_weapon = camp_kill_sess
         .observation()
         .inventory
         .iter()
-        .find(|i| i.kind == ItemKind::Dagger)
+        .find(|i| i.kind == ItemKind::LongSword)
         .unwrap()
         .item;
-    assert!(camp_kill_sess.submit(C::Wield { item: dagger }).accepted);
+    assert!(
+        camp_kill_sess
+            .submit(C::Wield {
+                item: starter_weapon
+            })
+            .accepted
+    );
     let gold_before = camp_kill_sess.observation().player.gold;
     let is_ant_alive = |sess: &GameSession| {
         sess.world()

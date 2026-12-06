@@ -627,6 +627,8 @@ fn spawn_or_replace_single(
     } else {
         let entities = &mut world.state_mut().entities;
         entities.set_item_kind_and_data(source_item, new_kind, new_data);
+        entities.set_item_unpaid(source_item, false);
+        entities.set_item_unpaid_level(source_item, None);
         entities.set_item_buc(source_item, new_buc);
         entities.set_item_enchantment(source_item, new_enchant);
         entities.set_item_erosion(source_item, 0);

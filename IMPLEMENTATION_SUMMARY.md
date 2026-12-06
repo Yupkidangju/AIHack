@@ -19,6 +19,13 @@ P1–P3 당시 로컬 검증은 전체 491 tests, fmt/clippy/release PASS를 기
 
 플레이 시정 근거는 `docs/multi_audit/2/final_audit_report_2.md`다. P0 기록은 `docs/multi_audit/2/remediation.md`, 후속 P1–P4 계약·검증은 `docs/campaign_spec.md`와 `docs/campaign_implementation.md`에 있다. TUI-only 메뉴는 concrete submit을 사용한다. Enter의 legacy run과 V1 저장은 보존하고 campaign만 V2 save를 쓴다. 아래 release 감사 권위와 이 플레이 기능 작업은 별개다.
 
+### Stage 7.3 (Phase 2 IMP-F008 & Audit 38 시정, `ADR-P13-03`/`ADR-P13-04`) (2026-12-06)
+
+Phase 2 `IMP-F008`(`ADR-P13-03`, `Stage 7.6`) 13직업 고유 시작 소지품 개편(미커밋 8개 파일: `bootstrap.rs` `starting_kit_for_role`, stackable 수량화, `Priest` 성수, Turn-0 운반 한도 불변조건, Phase 2 검증 105 스위트 **589 PASS**)을 보존한 상태에서 `docs/audit/audit_report_38.md`의 잔여 6건(`DBG-F007`..`DBG-F010`, `XPF-F003`, `IMP-F007`, `SEC-F005`)과 `2026-12-06` 고지 정렬을 반영했다:
+- 상점/연금술 채무 정합 & 스냅샷 주문 투영(`DBG-F007`, `DBG-F008`, `DBG-F009`): `containers.rs::container_take` 미결제 스택 병합 차단, `dip.rs::spawn_or_replace_single` 제자리 변환 시 `unpaid`/`unpaid_level` 정리(`shop_debts[origin]` 보존), `snapshot.rs` `GameSnapshot::learned_spells`(`skip_serializing_if = "Vec::is_empty"`) 투영으로 레거시 V1/R9 해시를 보존하며 해시 완전성을 닫았다.
+- 9단계 아이템 감정 체계 & TUI/README/보안 경계(`DBG-F010`, `XPF-F003`, `IMP-F007`, `SEC-F005`): `ItemKind::requires_kind_identification()`, `WandMagicMissile`/`WandFire` 외형 풀 편입·자프 자동 식별(`items.toml` LF SHA-256 `0131f95df9337d6b7802240f6f36e34b4ea75c39d79eceff95ac9296623811d9`, `content_hash()` `"ff431c962a7c5861"`), `world.rs::is_item_identified` 비풀 자동 식별, `observation.rs` 아티팩트 식별 및 `PlayerObservation.current_shop_debt`, `bootstrap.rs` 시작 마법 소지품 사전 식별(레거시 `initial_world()` 불변), 5개 감정 경로 미감정 마법 품목 우선화(`SEC-F002`/`MAJ-03` 은닉 유지), `README.md` 5개 언어 `SAVE_SCHEMA_VERSION_V4 = 4` 동기화 및 TUI `$` 현재 상점 채무 표시, `ScrollLevelTeleport` 상점 절도 적대화·소코반 차단, `campaign.rs` Turn>0 `PotionGainLevel` 소비 근거 강화 및 `AIHACK-MODIFICATIONS-2026-12-06-01`(`2025-05-20..2026-12-06`) 13개 파일 원자 정렬을 적용했다.
+- 검증: 8개 게이트 전원 EXIT 0 (`fmt`, `clippy -D warnings`, `cargo audit --no-fetch`, `cargo deny`, Git Bash `r7_checkpoint.sh`·`r8_checkpoint.sh`, `cargo test` **106개 스위트(유효 101, 빈 5) / 599 PASS / 0 FAIL / 0 ignored** [`audit37_remediation` 10/10, `audit38_remediation` 6/6, `long_run` 7/7 R9 해시 불변], `cargo build --release --locked`).
+
 ### Stage 7.2 (Audit 37 시정, `ADR-P13-02`) (2026-11-28)
 
 `docs/audit/audit_report_37.md`의 7건(`A37-01`~`A37-07`)을 시정하고 연계 문서·회귀 테스트를 동기화했다:

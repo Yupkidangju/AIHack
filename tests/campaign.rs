@@ -286,7 +286,7 @@ fn walk(session: &mut GameSession, target: aihack_core::position::Pos) {
             if let Some(ration) = observation
                 .inventory
                 .iter()
-                .find(|i| i.kind == ItemKind::FoodRation)
+                .find(|i| matches!(i.kind, ItemKind::FoodRation | ItemKind::FoodLembasWafer))
             {
                 assert!(session.submit(C::Eat { item: ration.item }).accepted);
                 continue;
@@ -329,12 +329,25 @@ fn walk(session: &mut GameSession, target: aihack_core::position::Pos) {
             let item = observation
                 .inventory
                 .iter()
-                .find(|i| i.kind == ItemKind::Rock || i.kind == ItemKind::FoodRation)
+                .find(|i| {
+                    matches!(
+                        i.kind,
+                        ItemKind::Rock | ItemKind::FoodRation | ItemKind::FoodLembasWafer
+                    )
+                })
+                .or_else(|| {
+                    observation
+                        .inventory
+                        .iter()
+                        .find(|i| i.kind != ItemKind::AmuletAscension && i.equipped_slot.is_none())
+                })
                 .unwrap();
             assert!(session.submit(C::Drop { item: item.item }).accepted);
             continue;
         }
-        if observation.player.hp * 4 < observation.player.max_hp * 3 {
+        let needs_heal = observation.player.hp * 4 < observation.player.max_hp * 3
+            || (observation.player.hp < observation.player.max_hp && observation.player.hp <= 22);
+        if needs_heal {
             for heal_spell in [SpellKind::ExtraHealing, SpellKind::Heal] {
                 let heal_cmd = C::Cast {
                     spell: heal_spell,
@@ -347,6 +360,32 @@ fn walk(session: &mut GameSession, target: aihack_core::position::Pos) {
             }
             if let Some(item) = healing {
                 assert!(session.submit(C::Quaff { item: item.item }).accepted);
+                continue 'walk_step;
+            }
+        }
+        let has_spent_attack_wand = observation.inventory.iter().any(|i| {
+            matches!(i.kind, ItemKind::WandMagicMissile | ItemKind::WandFire)
+                && session
+                    .world()
+                    .entities()
+                    .get(i.item)
+                    .and_then(|e| e.item())
+                    .and_then(|(_, _, _, _, ch)| ch)
+                    == Some(0)
+        });
+        if has_spent_attack_wand {
+            if let Some(charge_scroll) = observation
+                .inventory
+                .iter()
+                .find(|i| i.kind == ItemKind::ScrollCharging)
+            {
+                assert!(
+                    session
+                        .submit(C::Read {
+                            item: charge_scroll.item
+                        })
+                        .accepted
+                );
                 continue 'walk_step;
             }
         }
@@ -507,21 +546,23 @@ fn tour(seed: u64, role: Role) -> GameSession {
         run_state::RunState,
     };
     let mut session = start(seed, role);
-    let dagger = session
+    if let Some(weapon) = session
         .observation()
         .inventory
         .iter()
-        .find(|i| i.kind == ItemKind::Dagger)
-        .unwrap()
-        .item;
-    assert!(session.submit(C::Wield { item: dagger }).accepted);
-    if let Some(armor) = session
-        .observation()
-        .inventory
-        .iter()
-        .find(|i| i.kind == ItemKind::ArmorLeather)
+        .find(|i| i.item_class == Some(aihack_core::domain::item::ItemClass::Weapon))
         .map(|i| i.item)
     {
+        assert!(session.submit(C::Wield { item: weapon }).accepted);
+    }
+    let starter_armor: Vec<_> = session
+        .observation()
+        .inventory
+        .iter()
+        .filter(|i| i.item_class == Some(aihack_core::domain::item::ItemClass::Armor))
+        .map(|i| i.item)
+        .collect();
+    for armor in starter_armor {
         assert!(session.submit(C::Wear { item: armor }).accepted);
     }
     for depth in 1..=6 {
@@ -1068,4 +1109,106 @@ fn campaign_teleport_uses_generated_landing_and_remains_loadable() {
         session.world().levels.stairs_up_pos(landed).unwrap()
     );
     GameSession::from_save_data(session.to_save_data()).unwrap();
+}
+
+#[test]
+fn all_13_roles_and_valid_races_start_distinct_unencumbered_and_preserve_legacy() {
+    use aihack_core::domain::item::{BucStatus, ItemKind};
+    use std::collections::BTreeSet;
+
+    let mut seen_kits: BTreeSet<Vec<(u16, u16, u8)>> = BTreeSet::new();
+    for role in Role::ALL {
+        let default_session = start(42, role);
+        let default_obs = default_session.observation();
+        assert_eq!(default_obs.player.ac, 10, "{role:?} must start AC 10");
+        assert_eq!(default_obs.player.gold, 50, "{role:?} must start 50 gold");
+        assert!(
+            default_obs
+                .inventory
+                .iter()
+                .all(|i| i.equipped_slot.is_none() && i.buc_known && i.enchant_known),
+            "{role:?} starter items must be unequipped with known BUC/enchant"
+        );
+        if role == Role::Priest {
+            assert!(
+                default_obs
+                    .inventory
+                    .iter()
+                    .any(|i| i.kind == ItemKind::PotionWater && i.buc == BucStatus::Blessed),
+                "Priest must start with blessed holy water"
+            );
+        }
+        let kit_sig: Vec<(u16, u16, u8)> = default_obs
+            .inventory
+            .iter()
+            .map(|i| {
+                let buc_code = match i.buc {
+                    BucStatus::Blessed => 0,
+                    BucStatus::Uncursed => 1,
+                    BucStatus::Cursed => 2,
+                };
+                (i.kind as u16, i.quantity, buc_code)
+            })
+            .collect();
+        assert!(
+            seen_kits.insert(kit_sig),
+            "{role:?} must have a unique starting kit distinct from all other roles"
+        );
+
+        for &race in role.allowed_races() {
+            let alignment = role.default_alignment();
+            let mut session = GameSession::try_new(42).unwrap();
+            assert!(session.submit(C::Wait).accepted);
+            let started = session.submit(C::StartCampaignWithBuild {
+                role,
+                race,
+                alignment,
+            });
+            assert!(
+                started.accepted,
+                "{role:?}/{race:?}/{alignment:?}: {:?}",
+                started.events
+            );
+            let carried = session.world().carried_weight();
+            let capacity = session.world().carrying_capacity();
+            assert!(
+                carried <= capacity,
+                "{role:?} ({race:?}) starts overburdened: {carried}/{capacity}"
+            );
+            let first_move = session
+                .observation()
+                .legal_actions
+                .into_iter()
+                .find(|cmd| matches!(cmd, C::Move(_)))
+                .unwrap_or_else(|| {
+                    panic!("{role:?} ({race:?}) has no legal Turn-0 Move ({carried}/{capacity})")
+                });
+            let moved = session.submit(first_move);
+            assert!(
+                moved.accepted,
+                "{role:?} ({race:?}) Turn-0 Move failed: {:?}",
+                moved.events
+            );
+            GameSession::from_save_data(session.to_save_data()).unwrap();
+        }
+    }
+    assert_eq!(seen_kits.len(), 13);
+
+    // Legacy 2-floor Adventurer initial_world() must remain completely unchanged.
+    let legacy = GameSession::try_new_for_playing(42).unwrap();
+    let legacy_obs = legacy.observation();
+    assert!(legacy_obs.campaign.is_none());
+    assert_eq!(legacy_obs.player.gold, 0);
+    assert_eq!(legacy.world().carrying_capacity(), 80);
+    let legacy_kinds: Vec<ItemKind> = legacy_obs.inventory.iter().map(|i| i.kind).collect();
+    assert_eq!(
+        legacy_kinds,
+        vec![
+            ItemKind::Dagger,
+            ItemKind::FoodRation,
+            ItemKind::WandMagicMissile,
+            ItemKind::ScrollReveal,
+            ItemKind::Rock,
+        ]
+    );
 }

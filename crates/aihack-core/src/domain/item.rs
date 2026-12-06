@@ -64,6 +64,10 @@ macro_rules! define_item_kinds {
                 }
             }
 
+            pub const fn requires_kind_identification(self) -> bool {
+                self.has_randomized_appearance()
+            }
+
             pub const fn is_legacy_v1_allowed(self) -> bool {
                 match self {
                     $(Self::$variant => $v1,)*
@@ -82,8 +86,8 @@ define_item_kinds! {
     PotionHealing => { id: "item.potion.healing", stackable: true, appearance: true, v1: true },
     PotionExtraHealing => { id: "item.potion.extra_healing", stackable: true, appearance: true, v1: true },
     PotionCure => { id: "item.potion.cure", stackable: true, appearance: true, v1: true },
-    WandMagicMissile => { id: "item.wand.magic_missile", stackable: false, appearance: false, v1: true },
-    WandFire => { id: "item.wand.fire", stackable: false, appearance: false, v1: true },
+    WandMagicMissile => { id: "item.wand.magic_missile", stackable: false, appearance: true, v1: true },
+    WandFire => { id: "item.wand.fire", stackable: false, appearance: true, v1: true },
     ScrollReveal => { id: "item.scroll.reveal", stackable: true, appearance: true, v1: true },
     ScrollIdentify => { id: "item.scroll.identify", stackable: true, appearance: true, v1: true },
     ScrollLevelTeleport => { id: "item.scroll.teleport", stackable: true, appearance: true, v1: true },

@@ -66,10 +66,27 @@ pub fn drink_from_tile(world: &mut GameWorld, rng: &mut GameRng) -> Result<Vec<G
                     }])
                 }
                 3 => {
-                    let unidentified = world.inventory.entries.iter().find_map(|entry| {
-                        let kind = world.entities.get(entry.item)?.item()?.0;
-                        (!world.is_item_identified(kind)).then_some((entry.item, kind))
-                    });
+                    let unidentified = world
+                        .inventory
+                        .entries
+                        .iter()
+                        .find_map(|entry| {
+                            let entity = world.entities.get(entry.item)?;
+                            if entity.item_artifact_id().is_some() {
+                                return None;
+                            }
+                            let kind = entity.item()?.0;
+                            (!world.is_item_identified(kind)).then_some((entry.item, kind))
+                        })
+                        .or_else(|| {
+                            world.inventory.entries.iter().find_map(|entry| {
+                                let entity = world.entities.get(entry.item)?;
+                                let kind = entity.item()?.0;
+                                let unappraised = !entity.item_buc_known().unwrap_or(false)
+                                    || !entity.item_enchant_known().unwrap_or(false);
+                                unappraised.then_some((entry.item, kind))
+                            })
+                        });
                     if let Some((item_id, kind)) = unidentified {
                         world.identify_item_kind(kind);
                         let entities = &mut world.state_mut().entities;

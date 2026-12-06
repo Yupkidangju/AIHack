@@ -123,6 +123,8 @@ pub struct PlayerObservation {
     pub blindfolded: bool,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub shop_debt: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub current_shop_debt: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

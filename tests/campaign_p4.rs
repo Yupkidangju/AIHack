@@ -399,7 +399,7 @@ fn campaign_traps_pit_dart_bear_paralysis_reveal_and_death_cause() {
     assert!(s_bear.submit(C::Move(Direction::East)).accepted);
 
     // 4. ScrollReveal은 캠페인 층의 숨겨진 함정을 일괄 공개한다.
-    let mut s_rev = move_player_cleanly(
+    let mut s_rev_save = move_player_cleanly(
         &base,
         LevelId::main(3),
         Pos {
@@ -407,14 +407,28 @@ fn campaign_traps_pit_dart_bear_paralysis_reveal_and_death_cause() {
             y: bear_pos.y,
         },
         mines_level(2),
-    );
-    let scroll_reveal = s_rev
-        .observation()
+    )
+    .to_save_data();
+    let scroll_reveal = s_rev_save
+        .world
+        .entities
+        .spawn_item(
+            ItemKind::ScrollReveal,
+            EntityLocation::Inventory {
+                owner: s_rev_save.world.player_id,
+            },
+        )
+        .unwrap();
+    let letter = s_rev_save
+        .world
         .inventory
-        .iter()
-        .find(|i| i.kind == ItemKind::ScrollReveal)
-        .unwrap()
-        .item;
+        .add_existing_with_next_letter(scroll_reveal)
+        .unwrap();
+    s_rev_save
+        .world
+        .entities
+        .set_item_letter(scroll_reveal, letter);
+    let mut s_rev = GameSession::from_save_data(s_rev_save).unwrap();
     assert!(
         s_rev
             .submit(C::Read {
@@ -584,7 +598,7 @@ fn cleric_starting_kit_stats_and_xp_growth() {
     assert_eq!(stats.hp, 24);
     assert_eq!(stats.hit_bonus, 3);
     assert_eq!(stats.damage_bonus, 1);
-    assert_eq!(session.world().carried_weight(), 97);
+    assert_eq!(session.world().carried_weight(), 95);
     assert_eq!(session.world().carrying_capacity(), 120);
 
     let inv_kinds: Vec<ItemKind> = session
@@ -594,14 +608,12 @@ fn cleric_starting_kit_stats_and_xp_growth() {
         .map(|entry| entry.kind)
         .collect();
     for expected in [
-        ItemKind::Dagger,
-        ItemKind::FoodRation,
-        ItemKind::WandMagicMissile,
-        ItemKind::ScrollReveal,
-        ItemKind::Rock,
         ItemKind::Mace,
+        ItemKind::ArmorShield,
         ItemKind::PotionExtraHealing,
         ItemKind::ScrollIdentify,
+        ItemKind::ScrollRemoveCurse,
+        ItemKind::FoodRation,
     ] {
         assert!(inv_kinds.contains(&expected), "missing {expected:?}");
     }
@@ -834,15 +846,21 @@ fn p4_items_monsters_scroll_charging_and_bump_attack_on_trap() {
 
     // 4. ArmorChainMail 착용(AC -3) / 저장·복원 / 해제(Drop -> AC 0)
     let mut s_armor = move_player_cleanly(&cleric, cm_lvl, cm_pos, mines_level(1));
-    // 무게 여유 확보를 위해 기본 식량/바위를 먼저 내려둔다.
-    let rock = s_armor
+    // 무게 여유 확보를 위해 기본 방패를 먼저 내려둔다.
+    let starter_shield = s_armor
         .observation()
         .inventory
         .iter()
-        .find(|i| i.kind == ItemKind::Rock)
+        .find(|i| i.kind == ItemKind::ArmorShield)
         .unwrap()
         .item;
-    assert!(s_armor.submit(C::Drop { item: rock }).accepted);
+    assert!(
+        s_armor
+            .submit(C::Drop {
+                item: starter_shield
+            })
+            .accepted
+    );
     assert!(s_armor.submit(C::Pickup).accepted);
     assert!(
         s_armor
@@ -917,15 +935,29 @@ fn p4_items_monsters_scroll_charging_and_bump_attack_on_trap() {
     assert!(s_heal.observation().player.hp <= 24);
 
     // 6. ScrollCharging으로 소진된 WandMagicMissile 충전 및 상한 유지 + 저장·복원
-    let mut s_charge = move_player_cleanly(&cleric, ch_lvl, ch_pos, mines_level(1));
-    assert!(s_charge.submit(C::Pickup).accepted);
-    let wand_id = s_charge
-        .observation()
+    let mut s_charge_save =
+        move_player_cleanly(&cleric, ch_lvl, ch_pos, mines_level(1)).to_save_data();
+    let wand_id = s_charge_save
+        .world
+        .entities
+        .spawn_item(
+            ItemKind::WandMagicMissile,
+            EntityLocation::Inventory {
+                owner: s_charge_save.world.player_id,
+            },
+        )
+        .unwrap();
+    let wand_letter = s_charge_save
+        .world
         .inventory
-        .iter()
-        .find(|i| i.kind == ItemKind::WandMagicMissile)
-        .unwrap()
-        .item;
+        .add_existing_with_next_letter(wand_id)
+        .unwrap();
+    s_charge_save
+        .world
+        .entities
+        .set_item_letter(wand_id, wand_letter);
+    let mut s_charge = GameSession::from_save_data(s_charge_save).unwrap();
+    assert!(s_charge.submit(C::Pickup).accepted);
     let max_charges = s_charge
         .world()
         .entities

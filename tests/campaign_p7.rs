@@ -199,7 +199,9 @@ fn p7a_altar_placement_validation_offer_and_altar_pray() {
                 .entities
                 .get(e.item)
                 .and_then(|item| item.item())
-                .is_some_and(|(kind, _, _, _, _)| kind == ItemKind::FoodRation)
+                .is_some_and(|(kind, _, _, _, _)| {
+                    matches!(kind, ItemKind::FoodRation | ItemKind::FoodLembasWafer)
+                })
         })
         .unwrap()
         .item;
@@ -318,7 +320,11 @@ fn p7a_altar_placement_validation_offer_and_altar_pray() {
     assert!(sess
         .world()
         .is_item_identified(ItemKind::PotionExtraHealing));
-    assert_eq!(sess.world().mp, (mp_before + 2).min(sess.world().max_mp));
+    let regen_tick = i16::from(sess.turn().is_multiple_of(5));
+    assert_eq!(
+        sess.world().mp,
+        (mp_before + 2 + regen_tick).min(sess.world().max_mp)
+    );
     assert_eq!(
         sess.world().prayer_cooldown,
         cd_before.saturating_sub(5).saturating_sub(1)
@@ -724,9 +730,11 @@ fn p7b_seeded_appearance_and_campaign_auto_identification() {
     park_all_monsters_on(&mut save, mines_level(2));
     save.world.identified_items = vec![
         ItemKind::Dagger,
-        ItemKind::FoodRation,
         ItemKind::WandMagicMissile,
-        ItemKind::Rock,
+        ItemKind::WandSleep,
+        ItemKind::ArmorCloak,
+        ItemKind::ScrollCharging,
+        ItemKind::FoodLembasWafer,
     ];
     let id_scroll = add_inventory_item(&mut save, ItemKind::ScrollIdentify, BucStatus::Uncursed, 0);
     let ring_id = add_inventory_item(&mut save, ItemKind::RingProtection, BucStatus::Uncursed, 0);
@@ -933,21 +941,7 @@ fn p7b_item_stacking_weight_value_and_save_validation() {
 
     // Throw splits 1 Rock from a stacked Rock slot.
     let mut throw_save = sess.to_save_data();
-    let rock_id = throw_save
-        .world
-        .entities
-        .entities()
-        .iter()
-        .find_map(|e| {
-            let (kind, _, loc, _, _) = e.item()?;
-            (kind == ItemKind::Rock
-                && loc
-                    == (EntityLocation::Inventory {
-                        owner: throw_save.world.player_id,
-                    }))
-            .then_some(e.id)
-        })
-        .unwrap();
+    let rock_id = add_inventory_item(&mut throw_save, ItemKind::Rock, BucStatus::Uncursed, 0);
     throw_save.world.entities.set_item_quantity(rock_id, 4);
     let mut throw_sess = GameSession::from_save_data(throw_save).unwrap();
     let throw_out = throw_sess.submit(C::Throw {

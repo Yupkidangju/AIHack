@@ -227,9 +227,9 @@ pub(crate) fn validate(world: &SavedWorldV1, turn: Option<u64>) -> Result<(), St
     };
     let used_gain_level = world.identified_items.contains(&ItemKind::PotionGainLevel)
         && world.entities.entities().iter().any(|entity| {
-            entity
-                .item()
-                .is_some_and(|(kind, _, _, _, _)| kind == ItemKind::PotionGainLevel)
+            entity.item().is_some_and(|(kind, _, loc, _, _)| {
+                kind == ItemKind::PotionGainLevel && matches!(loc, EntityLocation::Consumed)
+            })
         });
     let stats = world
         .entities

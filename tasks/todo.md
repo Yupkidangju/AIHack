@@ -135,3 +135,9 @@
 - [x] A37-sokoban-loot: 소코반 `x = 42` 필수 퍼즐 게이팅(`A37-04`) 및 `Gehennom 1` `WandWishing` 확정 배치 + 28마법서/17완드 분기 공급(`A37-03`).
 - [x] A37-compat: `SAVE_SCHEMA_VERSION_V4 = 4` 및 미수정 P12 `V3` 비파괴 메모리 내 업그레이드(`A37-05`).
 - [x] A37-verify: `tests/audit37_remediation.rs`, Audit 37 CLI 대조 재검증(원본 SHA-256 불변), 8개 게이트 전부 EXIT 0 및 마감 문서 동기화.
+
+# Stage 7.3 (Phase 2 IMP-F008 & Audit 38 시정) 체크리스트 (2026-12-06)
+
+- [x] Phase 2 (`IMP-F008`): `ADR-P13-03`, `Stage 7.6`, `bootstrap.rs` 13직업 고유 시작 소지품·스택 수량화·Turn-0 운반 한도 불변조건(8개 파일, 105 스위트 589 PASS).
+- [x] A38-doc-notice: `DESIGN_DECISIONS.md`(`ADR-P13-04`), `docs/campaign_spec.md`(`Stage 7.7`), `README.md` 5개 언어 `SAVE_SCHEMA_VERSION_V4 = 4`(`IMP-F007`), `docs/campaign_implementation.md`(`Stage 7.2`·`7.3`), `IMPLEMENTATION_SUMMARY.md`, `tasks/{plan,todo}.md`, `AIHACK-MODIFICATIONS-2026-12-06-01`(`2025-05-20..2026-12-06`) 13개 파일 원자 정렬.
+- [x] A38-code-verify: `DBG-F007`..`DBG-F010`/`XPF-F003`/`IMP-F007`(TUI `$` 메뉴)/`SEC-F005` 구현(`items.toml` LF SHA-256 `0131f95df9337d6b7802240f6f36e34b4ea75c39d79eceff95ac9296623811d9`, `content_hash()` `"ff431c962a7c5861"`) 및 독립 검증자(`@verifier`) 8개 전체 게이트 EXIT 0 확인(**106개 스위트(유효 101, 빈 5), 599 PASS / 0 FAIL / 0 ignored**).

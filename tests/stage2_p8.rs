@@ -817,6 +817,20 @@ fn p8b_resistances_telepathy_and_all_seven_status_timers() {
     let mut save = base.to_save_data();
     park_all_monsters_on(&mut save, LevelId::main(6));
     save.world.campaign.as_mut().unwrap().attributes.str_ = 25;
+    let starter_ids: Vec<_> = save
+        .world
+        .inventory
+        .entries
+        .iter()
+        .map(|entry| entry.item)
+        .collect();
+    for id in starter_ids {
+        save.world.inventory.remove(id);
+        save.world
+            .entities
+            .set_item_location(id, EntityLocation::Consumed);
+        save.world.entities.clear_item_letter(id);
+    }
     let far_pos = save
         .world
         .levels

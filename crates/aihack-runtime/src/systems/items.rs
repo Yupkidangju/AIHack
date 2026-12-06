@@ -833,11 +833,12 @@ pub fn read_at(
                     .map(|entry| entry.item)
                     .find(|candidate| {
                         *candidate != item
-                            && world
-                                .entities
-                                .get(*candidate)
-                                .and_then(|entity| entity.item())
-                                .is_some_and(|(kind, _, _, _, _)| !world.is_item_identified(kind))
+                            && world.entities.get(*candidate).is_some_and(|entity| {
+                                entity.item_artifact_id().is_none()
+                                    && entity.item().is_some_and(|(kind, _, _, _, _)| {
+                                        !world.is_item_identified(kind)
+                                    })
+                            })
                     })
             } else {
                 None
@@ -871,14 +872,20 @@ pub fn read_at(
         }
         ConsumableEffect::LevelTeleport => {
             if world.campaign.is_some() {
+                let from = world.current_level();
                 if crate::campaign::has_amulet(world) {
                     events.push(GameEvent::Message {
                         priority: MessagePriority::Warning,
                         text: "A mysterious force prevents you from teleporting with the Amulet!"
                             .to_string(),
                     });
+                } else if from.branch == aihack_core::ids::BranchId::Sokoban {
+                    events.push(GameEvent::Message {
+                        priority: MessagePriority::Warning,
+                        text: "A mysterious force prevents you from teleporting in Sokoban!"
+                            .to_string(),
+                    });
                 } else {
-                    let from = world.current_level();
                     let mut candidates: Vec<_> = world
                         .levels
                         .levels
@@ -913,6 +920,9 @@ pub fn read_at(
                             .stairs_up_pos(to_level)
                             .or_else(|| world.levels.stairs_down_pos(to_level))
                             .ok_or("teleport landing is missing")?;
+                        events.extend(crate::systems::npc::check_shop_theft_on_move_or_stairs(
+                            world, true,
+                        ));
                         world.set_player_location(to_level, to_pos);
                         if controlled {
                             events.push(GameEvent::Message {

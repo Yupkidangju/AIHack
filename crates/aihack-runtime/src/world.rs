@@ -221,7 +221,7 @@ impl GameWorld {
     }
 
     pub fn is_item_identified(&self, kind: ItemKind) -> bool {
-        self.identified_items.contains(&kind)
+        !kind.requires_kind_identification() || self.identified_items.contains(&kind)
     }
 
     pub fn gold(&self) -> u32 {

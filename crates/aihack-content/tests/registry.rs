@@ -8,5 +8,5 @@ fn content_crate_owns_the_embedded_registry_contract() {
     assert!(registry.item("item.weapon.dagger").is_some());
     assert!(registry.monster("monster.jackal").is_some());
     assert!(registry.level("main:1").is_some());
-    assert_eq!(registry.content_hash(), "d4166bdceb5398dd");
+    assert_eq!(registry.content_hash(), "ff431c962a7c5861");
 }

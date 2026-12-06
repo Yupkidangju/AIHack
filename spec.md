@@ -11,16 +11,18 @@
 목표 버전: 0.3.0
 현재 코드 기준: Cargo package 0.3.0, report 30 technical successor SHA `ed02dbff3911194e1c4aaaf9b989e5bd41c1b80a`의 [Actions `32733235414`](https://github.com/Yupkidangju/AIHack/actions/runs/32733235414) clean same-SHA Ubuntu/Windows actual bundle Verified.
 Report 31 implementation-summary lifecycle finding과 FIN-F012는 successor `8c042d48df57621e23a9c2a3406cc6fa68bea0af`의 [Actions `32741917348`](https://github.com/Yupkidangju/AIHack/actions/runs/32741917348) 및 Report 32 독립 재감사에서 종결됐다.
-현재 독립 감사 권위는 `docs/audit/audit_report_32.md`다. `MODIFICATIONS.md` 고지 기간(`2025-05-20..2026-11-28`)은 현 `HEAD`(`2026-11-28`)와 일치하나, R32-DBG-F001/FIN-F015 후속 및 이후 미커밋 스테이지·시정 작업의 새 final same-SHA 양 OS evidence와 후속 독립 PASS 및 별도 게시 승인 전까지 PROGRAM/PUBLICATION HOLD를 유지한다.
+현재 독립 감사 권위는 `docs/audit/audit_report_32.md`다. `MODIFICATIONS.md` 고지 기간(`2025-05-20..2026-12-06`)은 현 `HEAD` 및 `2026-12-06` candidate를 포괄하나, R32-DBG-F001/FIN-F015 후속 및 이후 미커밋 스테이지·시정 작업의 새 final same-SHA 양 OS evidence와 후속 독립 PASS 및 별도 게시 승인 전까지 PROGRAM/PUBLICATION HOLD를 유지한다.
 기준 문서: `AI_IMPLEMENTATION_DOC_STANDARD.md`
 
 ## 1. 문서 운영 규칙
 
-### Stage 7 (P13) 풀 엔드게임 및 시정 기준 (`P13`, `ADR-P13-01`/`ADR-P13-02`, 2026-11-28)
+### Stage 7 (P13) 풀 엔드게임 및 시정 기준 (`P13`, `ADR-P13-01`~`ADR-P13-04`, 2026-11-28..2026-12-06)
 
-`DESIGN_DECISIONS.md` (`ADR-P13-01`, `ADR-P13-02`) 및 `docs/campaign_spec.md` `## Stage 7 (P13)` ~ `## Stage 7.5 (Audit-37-Fix)` 계약을 따른다:
-- **24층 브랜치 토폴로지 & 소코반 필수 퍼즐**: `Main 1..6`, `Mines 1..2`, `Sokoban 1..4`(`x = 42` 벽 장벽 + 구덩이 메우기 필수, 직접 도보 통과 차단), `Quest 1..3`(13직업 고유 유물), `Gehennom 1..4`(`AmuletAscension` 수호 + `Gehennom 1` 희귀 `WandWishing` + 28마법서/17완드 분기 순회 공급), `Planes 1..5`(원소 포탈 및 아스트랄 3고위 제단 진정한 승천).
-- **상점별 채무 원장 & 결정론 스냅샷**: `WorldState::shop_debts: Vec<(LevelId, u32)>`로 상점 층별 외상 잔액을 추적하고, 소비(`Consumed`)/타 상점 드롭 시 `unpaid`/`unpaid_level`을 정리하되 원산지 상점 채무는 유지한다. `EntitySnapshot::unpaid_level`·`GameSnapshot::shop_debts`를 스냅샷 해시에 포함한다(레거시 V1/R9 해시 불변).
+`DESIGN_DECISIONS.md` (`ADR-P13-01`~`ADR-P13-04`) 및 `docs/campaign_spec.md` `## Stage 7 (P13)` ~ `## Stage 7.7 (Audit-38-Fix)` 계약을 따른다:
+- **24층 브랜치 토폴로지 & 소코반 필수 퍼즐**: `Main 1..6`, `Mines 1..2`, `Sokoban 1..4`(`x = 42` 벽 장벽 + 구덩이 메우기 필수, 직접 도보 통과 차단, `ScrollLevelTeleport` 소코반 층 건너뛰기 차단), `Quest 1..3`(13직업 고유 유물), `Gehennom 1..4`(`AmuletAscension` 수호 + `Gehennom 1` 희귀 `WandWishing` + 28마법서/17완드 분기 순회 공급), `Planes 1..5`(원소 포탈 및 아스트랄 3고위 제단 진정한 승천).
+- **13직업 고유 시작 소지품 & Turn-0 운반 한도 (`Stage 7.6`, `ADR-P13-03`)**: 공통 5슬롯을 폐지하고 13직업 고유 키트·stackable 수량화·`Priest` 성수·전 유효 `(Role, Race)` Turn-0 `carried_weight <= carrying_capacity` 및 미장착(`AC: 10`) 계약을 강제한다(레거시 `initial_world()` 불변).
+- **상점별 채무 원장 · 결정론 스냅샷 · Audit 38 시정 (`Stage 7.5`/`7.7`, `ADR-P13-02`/`ADR-P13-04`)**: `WorldState::shop_debts: Vec<(LevelId, u32)>`로 상점 층별 외상 잔액을 추적하고, 소비(`Consumed`)/타 상점 드롭/`#dip` 제자리 변환 시 `unpaid`/`unpaid_level`을 정리하되 원산지 상점 채무는 유지하며, `container_take`의 미결제 스택 병합을 차단하고 `ScrollLevelTeleport` 상점 이탈 절도 검사를 적용한다. `EntitySnapshot::unpaid_level`·`GameSnapshot::{shop_debts, learned_spells}`를 스냅샷 해시에 포함한다(레거시 V1/R9 해시 불변).
+- **아이템 종류 감정 분리 & TUI/저장 경계 (`ADR-P13-04`)**: `ItemKind::requires_kind_identification()`으로 외형 풀 84종 마법 품목(`WandMagicMissile`/`WandFire` 포함)과 비풀 일반 품목/고유 아티팩트를 구분하고 캠페인 시작 마법 소지품을 사전 식별한다(`SEC-F002`/`MAJ-03` 마스킹 및 BUC/인챈트 은닉 보존). `PlayerObservation.current_shop_debt`로 TUI `$` 메뉴에 현재 상점 결제액을 노출하며, `campaign.rs` Turn>0 `PotionGainLevel` 검증은 실제 소비(`Consumed`) 근거를 요구한다.
 - **저장 스키마 `V4` 및 P12 `V3` 비파괴 업그레이드**: 현행 P13 24층 저장은 `SAVE_SCHEMA_VERSION_V4 = 4`를 기록하며, 미수정 P8–P12 8층 `V3`(`!Victory`) 세이브만 디스크 원본 수정 없이 메모리에서 `V4`로 업그레이드·검증한다.
 
 ### Stage 6 (P12) 마법 체계 심화 및 대규모 도감 기준 (`P12`, 2026-11-28)
@@ -95,7 +97,7 @@ P1–P3 첫 캠페인 위에 생성 던전의 문/비밀문/다종 함정(`Pit`/
 - 완료 표시는 `audit_roadmap.md`의 명령과 산출물 증거가 모두 통과한 뒤에만 변경한다.
 - 현재 구현과 목표 구현을 같은 문장에서 완료로 표현하지 않는다.
 - active 문서 구간은 현재 감사 보고서를 정확히 한 번 가리켜야 한다. predecessor를 현재 권위로 표현하거나 이미 Verified된 predecessor의 구현·로컬 gate·CI를 다음 단계 또는 pending으로 다시 여는 문장은 report 번호에서 파생하는 공통 negative gate로 거부한다. 역사 문맥은 명시적으로 구분된 historical 구간에서만 허용한다.
-- release candidate는 exact final commit의 `%cs`를 사용하며, bundled `MODIFICATIONS.md`의 단일 canonical Gregorian period가 그 날짜를 포함해야 한다. current release Notice ID는 `AIHACK-MODIFICATIONS-2026-11-28-01`, covered period는 `2025-05-20..2026-11-28`다. 이 증거가 stale하면 전체 test에서 actual bundle보다 먼저 실패하고 양 verifier도 staging 승격 전에 fail-closed한다.
+- release candidate는 exact final commit의 `%cs`를 사용하며, bundled `MODIFICATIONS.md`의 단일 canonical Gregorian period가 그 날짜를 포함해야 한다. current release Notice ID는 `AIHACK-MODIFICATIONS-2026-12-06-01`, covered period는 `2025-05-20..2026-12-06`다. 이 증거가 stale하면 전체 test에서 actual bundle보다 먼저 실패하고 양 verifier도 staging 승격 전에 fail-closed한다.
 - `legacy_nethack_port_reference/`의 코드, 데이터, 문자열을 출처 기록 없이 복사하지 않는다.
 - UI와 LLM은 `GameSession` 또는 `GameWorld`의 내부 상태를 직접 변경하지 않는다.
 - LLM 출력은 신뢰하지 않으며, 현재 turn과 snapshot hash를 재검증한다.

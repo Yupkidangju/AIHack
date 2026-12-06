@@ -1,5 +1,9 @@
 # AIHack Provenance and License Gate
 
+## Stage 7.3 (Audit 38 시정) 콘텐츠 동기화 기록 (2026-12-06)
+
+`docs/audit/audit_report_38.md` (`DBG-F010`, `XPF-F003`) 시정에 따라 `crates/aihack-content/src/data/items.toml`의 `item.wand.magic_missile`과 `item.wand.fire`에 `unidentified_pool="wand"`를 추가해 18종 전체 완드의 미식별 외형 풀을 일치시켰다. 기존 아이템 id·기본 스탯과 `monsters.toml`·`main_1.toml`·`main_2.toml`은 변경하지 않았으며 NetHack 원본 텍스트나 `legacy_nethack_port_reference/` 자산을 복사하지 않았다. LF `items.toml` SHA256은 `b41be10c0062df65bfd4ca868217a906f2276dc59335698f212d70c975cd493f`에서 `0131f95df9337d6b7802240f6f36e34b4ea75c39d79eceff95ac9296623811d9`로 갱신된다. 아래 소유자 승인 기록(`AIHACK-OWNER-2026-07-20-NGPL-01`)의 일자·주체를 새 승인으로 대체하지 않으며 외부 release/게시 승인은 별개다.
+
 ## Stage 7.1 (Audit 36 시정) 콘텐츠 동기화 기록 (2026-11-28)
 
 `docs/audit/audit_report_36.md` (`IMP-F003`, `DBG-F005`) 시정에 따라 `crates/aihack-content/build.rs` TOML 주석/이스케이프/필수 키 검증을 보강하고 `crates/aihack-content/src/data/monsters.toml`의 고유 NPC·보스·사기사 11종(`monster.shopkeeper`, `monster.temple_priest`, `monster.oracle`, `monster.watchman`, `monster.wizard_of_yendor`, `monster.high_priest_moloch`, `monster.orcus`, `monster.quest_nemesis`, `monster.rider_death`, `monster.rider_pestilence`, `monster.rider_famine`) `ai_flags`에 `"npc"`를 추가해 변이/매혹 대상으로부터 격리했다. 기존 몬스터 id·기본 스탯과 `items.toml`·`main_1.toml`·`main_2.toml`은 변경하지 않았으며 NetHack 원본 텍스트나 `legacy_nethack_port_reference/` 자산을 복사하지 않았다. LF `monsters.toml` SHA256은 `cb0ba686f0aff7e861f545e099c90455355f2cfa0f50eb624e1bc565859e8c30`에서 `a01b37d5206117792a95a7d116663959452f4af9dd7af3b41559fb81acbb6c97`로 갱신된다. 아래 소유자 승인 기록(`AIHACK-OWNER-2026-07-20-NGPL-01`)의 일자·주체를 새 승인으로 대체하지 않으며 외부 release/게시 승인은 별개다.

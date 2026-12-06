@@ -490,14 +490,27 @@ pub fn pay(seed: u64, world: &mut GameWorld, rng: &mut GameRng) -> Result<Vec<Ga
 fn find_first_unidentified_inventory_item(
     world: &GameWorld,
 ) -> Option<(EntityId, aihack_core::domain::item::ItemKind)> {
-    world.inventory.entries.iter().find_map(|entry| {
-        let entity = world.entities.get(entry.item)?;
-        let (kind, _, _, _, _) = entity.item()?;
-        let needs = !world.is_item_identified(kind)
-            || !entity.item_buc_known().unwrap_or(false)
-            || !entity.item_enchant_known().unwrap_or(false);
-        needs.then_some((entry.item, kind))
-    })
+    world
+        .inventory
+        .entries
+        .iter()
+        .find_map(|entry| {
+            let entity = world.entities.get(entry.item)?;
+            if entity.item_artifact_id().is_some() {
+                return None;
+            }
+            let (kind, _, _, _, _) = entity.item()?;
+            (!world.is_item_identified(kind)).then_some((entry.item, kind))
+        })
+        .or_else(|| {
+            world.inventory.entries.iter().find_map(|entry| {
+                let entity = world.entities.get(entry.item)?;
+                let (kind, _, _, _, _) = entity.item()?;
+                let unappraised = !entity.item_buc_known().unwrap_or(false)
+                    || !entity.item_enchant_known().unwrap_or(false);
+                unappraised.then_some((entry.item, kind))
+            })
+        })
 }
 
 pub fn can_chat_in_direction(world: &GameWorld, direction: Direction) -> bool {

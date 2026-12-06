@@ -12,6 +12,58 @@
 
 Accepted는 계획 승인을 뜻하며 구현 완료를 뜻하지 않는다. 아카이브의 과거 결정과 충돌하면 이 파일과 `spec.md`를 적용한다.
 
+## ADR-P13-04: Audit 38 시정 — 미결제 스택·연금술 채무 정합 · 스냅샷 주문 투영 · 9단계 아이템 감정 체계 · README V4/TUI 상점 채무 · ScrollLevelTeleport 및 PotionGainLevel 경계 (Accepted)
+
+- **Decision Date**: 2026-12-06
+- **Context**: `docs/audit/audit_report_38.md` 독립 3-Pass 재감사(기준선 `a48441f` + Phase 2 `IMP-F008` 미커밋 8개 파일)에서 6건의 잔여 차단/경미 결함(Major 4건 `DBG-F007`..`DBG-F010`, Minor 2건 `IMP-F007`·`SEC-F005`) 및 교차 패스 충돌 1건(`XPF-F003`)이 확인됐다:
+  1. `DBG-F007`: `containers.rs::container_take`가 컨테이너에서 유료 스택 가능 아이템을 꺼낼 때 인벤토리의 기존 `unpaid == true` 스택을 제외하지 않아 유료 아이템이 미결제 스택에 병합되고, 상점 내 드롭 시 초과 환불로 타 상품 채무를 소거할 수 있었다.
+  2. `DBG-F008`: `dip.rs::spawn_or_replace_single`이 수량 1 미결제 물약/두루마리를 제자리 변환(`PotionHealing -> PotionExtraHealing`, `ScrollEnchantArmor -> ScrollBlank` 등)할 때 `unpaid`/`unpaid_level`을 정리하지 않아 변환 후 가격 기준으로 채무가 왜곡됐다.
+  3. `DBG-F009`: `GameSnapshot`이 영속 캠페인 상태 `WorldState::learned_spells`를 누락해 습득 주문 집합이나 `learned_at_turn`이 달라 후속 `Cast` 결과가 분기하는 두 상태가 동일한 `stable_hash()`를 생성했다.
+  4. `DBG-F010` + `XPF-F003`: `world.rs::is_item_identified`가 비풀(non-pooled) 일반 품목(무기·방어구·식량·도구·보석·시체·`AmuletAscension`·`PotionWater`·`ScrollBlank`)까지 `identified_items.contains(&kind)`로 판정하고, `bootstrap.rs`가 캠페인 시작 마법 소지품을 사전 식별하지 않으며, `WandMagicMissile`/`WandFire`만 외형 풀 및 자프 자동 식별에서 제외되고, `observation.rs`가 퀘스트 아티팩트를 `identified = true`로 취급하지 않아 전 품목에 `" ?"`/`[? item]`이 표시되고 5개 감정 시스템이 일반 장비에 자원을 낭비했다. 동시에 `SEC-F002`/`MAJ-03`의 미식별 마법 품목 및 BUC/인챈트 은닉 계약과 레거시 V1/R9 해시를 100% 보존해야 한다.
+  5. `IMP-F007`: `README.md` 5개 언어 안내가 여전히 `SAVE_SCHEMA_VERSION_V3 = 3`을 표기하며, TUI `$` 상점 메뉴(`play_menu.rs`)가 현재 층 결제액(`shop_debt_on`) 대신 전역 총채무(`player.shop_debt`)를 표시했다.
+  6. `SEC-F005`: `items.rs` `ScrollLevelTeleport`가 상점 층 이탈 시 `npc::check_shop_theft_on_move_or_stairs(world, true)`를 호출하지 않고 `Sokoban` 층 건너뛰기도 허용하며, `campaign.rs` Turn>0 `PotionGainLevel` 세이브 검증이 소비 근거 없이 월드 내 미소비 엔티티 존재 여부만으로 상한을 완화했다.
+- **Decision**:
+  1. **미결제 스택 격리 및 `#dip` 제자리 변환 수명주기 (`DBG-F007`, `DBG-F008`)**:
+     - `crates/aihack-runtime/src/systems/containers.rs::container_take`의 `stack_target` 조건에 `&& existing.item_unpaid() != Some(true)`를 추가해 유료 아이템이 미결제 스택에 병합되지 않도록 격리한다.
+     - `crates/aihack-runtime/src/systems/dip.rs::spawn_or_replace_single`이 `source_item`을 다른 `ItemKind`로 제자리 변환할 때 `set_item_unpaid(source_item, false)` 및 `set_item_unpaid_level(source_item, None)`을 호출해 `A37-01` 소비 수명주기와 일치시키되 원산지 상점 채무 `shop_debts[origin]`과 `shop_debt`는 그대로 보존한다.
+  2. **`GameSnapshot` 주문 목록 투영 (`DBG-F009`)**:
+     - `crates/aihack-runtime/src/snapshot.rs`의 `GameSnapshot`에 `#[serde(default, skip_serializing_if = "Vec::is_empty")] pub learned_spells: Vec<aihack_core::campaign::LearnedSpell>`을 추가하고 `from_world`에서 `world.learned_spells.clone()`을 대입한다. 레거시 V1은 `learned_spells`가 항상 비어 있으므로 JSON 직렬화 생략을 통해 V1/R9 골든 해시를 비트 단위로 보존한다.
+  3. **종류 감정 카테고리 분리 및 9단계 시정 (`DBG-F010`, `XPF-F003`)**:
+     - `ItemKind::requires_kind_identification(self) -> bool` (`self.has_randomized_appearance()`)를 도입하고, `WandMagicMissile`·`WandFire`를 `appearance: true` 및 `items.toml` `unidentified_pool = "wand"`(18완드 전체 ↔ 18외형 풀)로 편입하며 `docs/provenance/r7-content.sha256`·`PROVENANCE.md`·content golden hash를 동기화한다.
+     - `world.rs::is_item_identified`를 `!kind.requires_kind_identification() || self.identified_items.contains(&kind)`로 정의하고(`world.identified_items` `Vec`와 레거시 V1/R9 해시 불변), `observation.rs`는 `entity.item_artifact_id().is_some() || world.is_item_identified(kind)` 및 바닥 `appearance` 아티팩트 가드를 적용한다.
+     - `projectiles.rs`의 `WandMagicMissile`/`WandFire` 자프 자동 식별 제외를 제거해 18종 완드 모두 자프 시 자동 식별되도록 통일한다.
+     - `bootstrap.rs::campaign_world_with_build`는 캠페인 시작 소지품 중 `kind.requires_kind_identification()` 품목만 `state.identified_items`에 중복 없이 사전 등록한다(레거시 `initial_world()` 불변).
+     - 5개 감정 경로(`observation.rs` `Identify` 합법 목록, `items.rs` `ScrollIdentify`, `spells.rs` `IdentifySpell`, `npc.rs` 사제/오라클 감정, `terrain.rs` 분수 물의 요정)는 `entity.item_artifact_id().is_none()` 가드와 함께 미감정 풀 마법 품목을 최우선 대상으로 삼고, 일반 장비의 미감정 BUC/인챈트(`buc_known`/`enchant_known == false`) 은닉과 84종 마법 품목의 `SEC-F002`/`MAJ-03` 마스킹을 100% 유지한다.
+  4. **`README.md` 5개 언어 `V4` 동기화 및 TUI `$` 현재 상점 채무 노출 (`IMP-F007`)**:
+     - `README.md` 5개 언어(한/영/일/번/간)의 `SAVE_SCHEMA_VERSION_V3 = 3` 표기를 `SAVE_SCHEMA_VERSION_V4 = 4`로 동기화한다(`tests/r8_documentation.rs` `audit_report_32.md` 단일 권위 구간 보존).
+     - `PlayerObservation`에 `#[serde(default, skip_serializing_if = "is_zero_u32")] pub current_shop_debt: u32`를 추가하고 `observation.rs`에서 `npc::shop_debt_on(world, world.current_level)`을 채우며, `apps/aihack-tui/src/tui/play_menu.rs` `$` 메뉴는 현재 상점 결제액을 명확히 표시하고 다상점 채무 시 총채무를 병기한다.
+  5. **`ScrollLevelTeleport` 상점/소코반 가드 및 Turn>0 `PotionGainLevel` 소비 근거 강화 (`SEC-F005`)**:
+     - `items.rs` `ScrollLevelTeleport`에서 `from.branch == BranchId::Sokoban` 층 건너뛰기를 차단(두루마리 소비 + 안내 메시지)하고, 층 이동 직전 `npc::check_shop_theft_on_move_or_stairs(world, true)`를 호출해 계단 이탈과 동일한 상점 절도 적대화 일관성을 보장한다.
+     - `campaign.rs`의 Turn>0 `PotionGainLevel` 세이브 검증은 월드 내 미소비 존재 여부가 아니라 실제 소비(`Consumed`) `PotionGainLevel` 근거를 확인하도록 경계를 강화한다.
+- **Alternatives Considered**:
+  - `items.toml` 불변을 유지하고 `WandMagicMissile`/`WandFire`만 비외형 예외로 남기는 안 → `WandFire` 평문 노출과 `SEC-F002` 각인 가드 간 모순(`RC-3`)이 남고 18칸 `WAND_APPEARANCES` 풀 설계와 어긋나므로, `items.toml`에 `unidentified_pool = "wand"`를 추가하고 provenance/LF SHA-256을 원자 동기화하는 권장안을 채택한다.
+  - 일반 장비에 대해 Turn 0부터 `identified_items` 벡터에 46종을 사전 삽입하는 안 → 레거시 V1 `SavedWorldV1`/`GameSnapshot` 및 R9 골든 해시가 변경되므로, `is_item_identified` 판정에서 `!kind.requires_kind_identification()`으로 무변이 처리하는 방식을 채택한다.
+- **Outcome**: 상점 채무 우회 경로 2건·스냅샷 주문 해시 누락·전 품목 미감정 오표시 및 감정 낭비·README V3 잔존·TUI 다상점 채무 오표시·`ScrollLevelTeleport`/Turn>0 `PotionGainLevel` 경계가 일괄 해소되면서 `ADR-P13-03` 13직업 시작 키트, `SEC-F002`/`MAJ-03` 은닉, 레거시 V1/R9 해시가 모두 보존된다.
+
+## ADR-P13-03: 13직업 고유 시작 소지품 개편 · 스택 수량화 · Turn-0 운반 한도 불변조건 (Accepted)
+
+- **Decision Date**: 2026-12-06
+- **Context**: `crates/aihack-runtime/src/bootstrap.rs::campaign_world_with_build`는 모든 13직업에 동일한 5종 기본 소지품(`a..e`: `Dagger`, `FoodRation`, `WandMagicMissile`, `ScrollReveal`, `Rock`, 무게 52)을 먼저 배치하고 역할별 `extras` 2~3종만 덧붙이고 있었다. 이로 인해 (1) `60x24` 최소 TUI Inspect 패널(5행)에서 전 직업의 시작 소지품이 완전히 동일하게 보이고, (2) `Mage`/`Wizard`는 `WandMagicMissile` 2개 중복·`Scout`/`Ranger`/`Monk`는 미병합 중복 슬롯을 가지며 `Barbarian`/`Monk`에 완드·단검이 강제되고, (3) `carried_weight > carrying_capacity (60 + Str * 5)` 규칙으로 **`Barbarian`(212/150–160), `Wizard`(119/95–110), `Elf Priest`(112/110)가 Turn 0부터 이동 불가(과중량 봉쇄)** 상태에 놓이는 결함이 확인됐다.
+- **Decision**:
+  1. **공통 5종 폐지 및 13직업 고유 시작 소지품 (`bootstrap.rs` 단일 변경)**:
+     - `items.toml`의 기존 `ItemKind`만 사용하여 13직업 각각에 고유한 시작 소지품 목록(`docs/campaign_spec.md` `## Stage 7.6` 표)을 배치한다. 직업 고유 주무기·방어구·도구를 앞 슬롯(`a..`)에 배치해 `60x24` 화면에서도 직업 개성이 즉시 드러나게 한다.
+     - `Knight`는 `LongSword`(40), `ArmorLeather`(15), `ArmorShield`(25, 목재), `FoodRation`(20), `PotionHealing`(20) (무게 120/140)을 사용해 고유 주문 `Heal`의 비금속 0% 실패율과 `ArmorLeather` 계약을 유지한다.
+     - `Priest`의 `PotionWater`는 성수(`BucStatus::Blessed`)로 지급한다.
+     - `Scout`(`FoodRation x2`, `Rock x2`), `Wizard`(`FoodLembasWafer x2`), `Ranger`(`Rock x3`, `FoodLembasWafer x2`)의 중복 stackable 소지품은 별도 슬롯 복제 대신 단일 슬롯 `quantity > 1`로 초기화한다(`SaveV4` 스택 규칙 준수).
+  2. **Turn-0 운반 한도 불변조건**:
+     - 모든 유효 `(Role, Race)` 조합에서 시작 `carried_weight() <= carrying_capacity()` 및 Turn 0 이동 가능성을 회귀 테스트로 강제한다.
+  3. **Turn-0 미장착 정책(Option A) 및 범위 격리**:
+     - Turn 0 시작 시 장비 미장착(`AC: 10`), 시작 골드(`50`), 시작 소지품 `buc_known = true`/`enchant_known = true`, 레거시 2층 모드 `initial_world()`(`campaign == None`, V1 세이브, R9 해시), `items.toml`/`monsters.toml` 및 `world.rs` 감정 로직은 변경하지 않는다.
+- **Alternatives Considered**:
+  - 시작 무기와 방어구를 Turn 0에서 자동 장착(Option B)하는 안 → 기존 `AC: 10` 계약, 캐릭터 생성 화면 프리뷰(`AC: 10`), 다수의 방어구 장착/AC 테스트(`stage1_fixes`, `stage2_p8`, `campaign_p6`)를 연쇄 변경해야 하므로 이번 단계에서는 Option A(미장착 유지)를 채택한다.
+  - `items.toml`에서 `BattleAxe` 무게(120)를 하향하는 안 → 콘텐츠 해시와 `PROVENANCE.md`/`r7-content.sha256` 변경이 수반되므로 기존 `items.toml`을 불변으로 유지하고 `Barbarian` 시작 키트를 `BattleAxe`(120) + `ArmorLeather`(15) + `FoodLembasWafer`(5) = 140/150으로 구성한다.
+- **Outcome**: 13직업 모두가 서로 구별되는 NetHack식 시작 소지품을 보유하며, `Barbarian`·`Wizard`·`Elf Priest`를 포함한 모든 유효 `(Role, Race)` 조합이 Turn 0 과중량 봉쇄 없이 즉시 탐험을 시작할 수 있다.
+
 ## ADR-P13-02: Audit 37 시정 — 상점별 채무 원장 · 스냅샷 해시 완전성 · SaveV4 및 P12 V3 비파괴 승격 · 소원 완드/도감 공급 · 소코반 퍼즐 강제 게이팅 (Accepted)
 
 - **Decision Date**: 2026-11-28
