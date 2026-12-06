@@ -321,6 +321,10 @@ impl HeadlessPolicy {
 
 fn survival_candidates<C: GameClient + ?Sized>(session: &C) -> Vec<CommandIntent> {
     let observation = session.observation();
+    survival_candidates_for_observation(&observation)
+}
+
+fn survival_candidates_for_observation(observation: &Observation) -> Vec<CommandIntent> {
     let kind_known = |item: &aihack_ai_contract::observation::ItemObservation| {
         observation.campaign.is_none() || item.identified || item.appearance.is_none()
     };
@@ -439,7 +443,7 @@ fn survival_candidates<C: GameClient + ?Sized>(session: &C) -> Vec<CommandIntent
     }
 
     if observation.campaign.is_some()
-        && observation.player.shop_debt > 0
+        && observation.player.current_shop_debt > 0
         && observation.legal_actions.contains(&CommandIntent::Pay)
     {
         return vec![CommandIntent::Pay];
@@ -472,7 +476,7 @@ fn survival_candidates<C: GameClient + ?Sized>(session: &C) -> Vec<CommandIntent
     }
 
     for direction in priority_directions() {
-        if visible_hostile_in_direction(&observation, direction, 5) {
+        if visible_hostile_in_direction(observation, direction, 5) {
             let command = CommandIntent::Cast {
                 spell: SpellKind::ForceBolt,
                 direction: Some(direction),
@@ -618,4 +622,52 @@ const fn priority_directions() -> [Direction; 8] {
         Direction::SouthWest,
         Direction::NorthWest,
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aihack_ai_contract::Role;
+    use aihack_runtime::GameSession;
+
+    #[test]
+    fn dbg_f011_survival_pay_branch_uses_current_shop_debt_not_global_debt() {
+        let mut session = GameSession::try_new(42).unwrap();
+        assert!(session.submit(CommandIntent::Wait).accepted);
+        assert!(
+            session
+                .submit(CommandIntent::StartCampaign { role: Role::Knight })
+                .accepted
+        );
+
+        let base = session.observation();
+
+        // Debt exists on another shop floor (global shop_debt > 0), but current floor has 0 debt
+        // while Pay is legal (e.g., adjacent to TemplePriest or Oracle): must NOT trigger shop Pay.
+        let mut other_floor_debt = base.clone();
+        other_floor_debt.player.shop_debt = 80;
+        other_floor_debt.player.current_shop_debt = 0;
+        if !other_floor_debt.legal_actions.contains(&CommandIntent::Pay) {
+            other_floor_debt.legal_actions.push(CommandIntent::Pay);
+        }
+        assert_ne!(
+            survival_candidates_for_observation(&other_floor_debt),
+            vec![CommandIntent::Pay]
+        );
+
+        // Debt exists on the current shop floor (current_shop_debt > 0) and Pay is legal: must Pay.
+        let mut current_floor_debt = base;
+        current_floor_debt.player.shop_debt = 160;
+        current_floor_debt.player.current_shop_debt = 80;
+        if !current_floor_debt
+            .legal_actions
+            .contains(&CommandIntent::Pay)
+        {
+            current_floor_debt.legal_actions.push(CommandIntent::Pay);
+        }
+        assert_eq!(
+            survival_candidates_for_observation(&current_floor_debt),
+            vec![CommandIntent::Pay]
+        );
+    }
 }

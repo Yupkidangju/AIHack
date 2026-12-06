@@ -934,7 +934,7 @@ R9-1은 semantic delta/witness 테스트 기반, R9-2는 음식·영양·시체,
 
 ## 20. 캠페인 확장 기준 (`Stage 1` ~ `Stage 7 / P13`)
 
-- 캠페인 모드(`campaign.is_some()`, `SAVE_SCHEMA_VERSION_V3 = 3`)의 세부 계약은 `docs/campaign_spec.md`와 `DESIGN_DECISIONS.md` (`ADR-P7-01` ~ `ADR-P13-01`)을 따른다.
+- 캠페인 모드(`campaign.is_some()`, `SAVE_SCHEMA_VERSION_V4 = 4`)의 세부 계약은 `docs/campaign_spec.md`와 `DESIGN_DECISIONS.md` (`ADR-P7-01` ~ `ADR-P13-04`)을 따른다.
 - `Stage 5 (P11, ADR-P11-01)`은 캠페인 전용 반려동물(펫) 동반·길들이기·성장·진화·저주 회피·상점 절도·층간 동반, 실제 NPC(`Shopkeeper`, `TemplePriest`, `Oracle`, `Watchman`)·바닥 진열 상품·`shop_debt` 채무 정산(`Chat`/`Pay`)·도둑질 적대화, 고급 몬스터 AI(문 열기·아이템 줍기/장착/사용/사망 드롭·금화/아이템 훔치기+텔레포트·금속 부식·분열·소환·실명 방어 시선 공격·파벌전)를 추가한다.
 - `Stage 6 (P12, ADR-P12-01)`은 `build.rs` 정적 카탈로그 + 선언적 매크로 단일 테이블, `ItemClass::Spellbook` 학습/20,000턴 감퇴/실패율/7학파 28종 `SpellKind`, 18종 `WandEffect`·`CommandIntent::Wish`·변이, 12종 `RingEffect`·6종 `AmuletEffect`(`LifeSaving`/`Reflection`/`MagicalBreathing`/`Unchanging`)·5종 확장 저항(`REFLECTION`/`MAGIC_RESISTANCE`/`CONFLICT`/`TELEPORT_CONTROL`/`SEARCHING`), 130종 아이템·85종 몬스터 대규모 도감을 추가한다.
 - `Stage 7 (P13, ADR-P13-01)`은 24층 던전 토폴로지(`Main 1..6`, `Mines 1..2`, `Sokoban 1..4`, `Quest 1..3`, `Gehennom 1..4`, `Planes 1..5`), `TileKind::{Boulder, MagicPortal}`, 소코반 바위/구덩이 퍼즐, 13직업 고유 퀘스트 아티팩트(`ARTIFACTS` 19종), 게헤놈 성소 `AmuletAscension` 이관·`WizardOfYendor` 탈출 추격·95종 몬스터 도감, 4원소계+아스트랄계 3성향 고위 제단 봉헌 진정한 승천(`RunState::Victory`), 그리고 `LlmObservationView` 32,768B 이내 구조화 캠페인 요약을 추가한다.
