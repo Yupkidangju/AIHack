@@ -37,6 +37,10 @@ pub fn project_event_with_config(
         GameEvent::ItemThrown { .. } | GameEvent::WandZapped { .. } => {
             UiEffectKind::ProjectileTrail
         }
+        // 캠페인 관측에는 잔량을 지운 발사 메시지만 전달된다.
+        GameEvent::Message { text, .. } if text.starts_with("/ zap ") => {
+            UiEffectKind::ProjectileTrail
+        }
         GameEvent::ScrollRead { .. } => UiEffectKind::ScrollPulse,
         _ => UiEffectKind::Info,
     };

@@ -1,0 +1,68 @@
+name: Desktop contract
+on: workflow_call
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@75be91dd2711b583df57c31d0873b4145c89f1d9
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check product boundaries
+        shell: pwsh
+        run: ./scripts/check-p7.ps1
+      - run: cargo build --release --locked -p aihack-tui
+      - run: cargo build --release --locked -p aihack-headless
+      - name: Build embedded UI
+        working-directory: apps/aihack-desktop
+        shell: pwsh
+        run: |
+          node --version
+          npm ci
+          if ($LASTEXITCODE) { exit 1 }
+          npm run typecheck
+          if ($LASTEXITCODE) { exit 1 }
+          npm run build
+      - name: Desktop format
+        run: cargo fmt --manifest-path apps/aihack-desktop/src-tauri/Cargo.toml --all -- --check
+      - name: Desktop commands and permissions
+        run: cargo test --manifest-path apps/aihack-desktop/src-tauri/Cargo.toml --locked
+      - name: Desktop Clippy
+        run: cargo clippy --manifest-path apps/aihack-desktop/src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Build portable executable
+        working-directory: apps/aihack-desktop
+        run: npm run tauri build -- --no-bundle -- --locked
+      - name: Test Windows WebView2
+        working-directory: apps/aihack-desktop
+        run: npm run test:e2e
+      - name: Check shared saves
+        shell: pwsh
+        run: ./scripts/check-p9.ps1 -EngineTarget target -DesktopTarget apps/aihack-desktop/src-tauri/target
+      - name: Verify package contracts
+        run: python -B scripts/test_products.py
+      - name: Package the checked out commit
+        run: python -B scripts/package_products.py
+      - name: Exercise extracted Windows binaries
+        shell: pwsh
+        run: |
+          $dir = "target/v04/P10/aihack-0.4.0-" + $env:GITHUB_SHA.Substring(0,16)
+          python -B scripts/check_candidate.py --commit $env:GITHUB_SHA --archive "$dir/aihack-0.4.0-source.zip"
+          if ($LASTEXITCODE) { exit 1 }
+          python -B scripts/check_portable.py $dir
+      - name: Retain verified CI evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-products-${{ github.sha }}
+          path: target/v04/P10/aihack-0.4.0-*/
+          if-no-files-found: error

@@ -50,15 +50,21 @@ start_tui() {
         "env AIHACK_LLM_ENABLED=true AIHACK_LLM_ENDPOINT=http://127.0.0.1:$port/v1 AIHACK_LLM_MODEL=r6-fixture AIHACK_LLM_NARRATIVE_TIMEOUT_MS=$narrative_timeout AIHACK_LLM_DECISION_TIMEOUT_MS=$decision_timeout '$ROOT/target/debug/aihack' --seed 42; printf '%s\n' \"\$?\" > '$exit_file'; exec bash"
     sleep 0.12
     tmux send-keys -t "$ACTIVE_SESSION" Enter
-    sleep 0.06
-    tmux send-keys -t "$ACTIVE_SESSION" Enter
-    sleep 0.06
+    wait_for_text "$ACTIVE_SESSION" "Character Creation"
+    sleep 0.65
+    tmux send-keys -t "$ACTIVE_SESSION" 0
+    wait_for_text "$ACTIVE_SESSION" "COMMANDS"
+    sleep 0.65
 }
 
 finish_case() {
     local name=$1
     local exit_file="$TMP_DIR/$name.exit"
-    tmux send-keys -t "$ACTIVE_SESSION" q
+    sleep 0.65
+    tmux send-keys -t "$ACTIVE_SESSION" Q
+    wait_for_text "$ACTIVE_SESSION" "Quit this run?"
+    sleep 0.65
+    tmux send-keys -t "$ACTIVE_SESSION" y
     for _ in $(seq 1 100); do
         [[ -s "$exit_file" ]] && break
         sleep 0.01

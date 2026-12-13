@@ -104,6 +104,38 @@ fn high_contrast_theme_is_consumed_by_the_actual_panel_renderer() {
 }
 
 #[test]
+fn keypad_navigation_is_scoped_to_play_and_direction_prompts() {
+    let app = TuiApp::new(GameSession::new_for_playing(42), UiRuntimeConfig::default());
+    let obs = app.observation();
+    let prompt = RunState::AwaitingDirection {
+        action: aihack_ai_contract::DirectionalAction::Open,
+    };
+    let resolve = |code, state: &RunState| runtime_key_to_candidate(code, state, &obs);
+    for (nav, digit, letter) in [
+        (KeyCode::Home, '7', 'y'),
+        (KeyCode::Up, '8', 'k'),
+        (KeyCode::PageUp, '9', 'u'),
+        (KeyCode::Left, '4', 'h'),
+        (KeyCode::Right, '6', 'l'),
+        (KeyCode::End, '1', 'b'),
+        (KeyCode::Down, '2', 'j'),
+        (KeyCode::PageDown, '3', 'n'),
+    ] {
+        for state in [&RunState::Playing, &prompt] {
+            let expected = resolve(KeyCode::Char(letter), state);
+            assert_eq!(resolve(nav, state), expected, "{nav:?}");
+            assert_eq!(resolve(KeyCode::Char(digit), state), expected, "{digit}");
+        }
+        assert_eq!(resolve(nav, &RunState::CharacterCreation), None);
+    }
+    assert_eq!(resolve(KeyCode::Char('5'), &prompt), None);
+    assert_eq!(
+        resolve(KeyCode::Char('5'), &RunState::Playing),
+        Some(UiCommandCandidate::Command(CommandIntent::Wait))
+    );
+}
+
+#[test]
 fn runtime_keys_are_state_aware_for_load_cancel_more_and_inventory_letters() {
     let title = GameSession::try_new(42).unwrap();
     assert_eq!(
@@ -593,11 +625,15 @@ fn f9_press_uses_the_actual_dispatch_and_handler_without_changing_core_revision(
 fn visible_debug_panel_consumes_mouse_while_hidden_panel_preserves_map_hit_testing() {
     let mut app = TuiApp::new(GameSession::new_for_playing(42), UiRuntimeConfig::default());
     let layout = compute_layout(80, 24);
+    let camera = app.viewport_for_observation(layout);
+    let (x, y) = camera
+        .world_to_terminal(camera.player_pos, layout.map)
+        .unwrap();
     let event = || {
         Event::Mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
-            column: layout.map.x + layout.map.width / 2 + 1,
-            row: layout.map.y + layout.map.height / 2,
+            column: x + 1,
+            row: y,
             modifiers: KeyModifiers::NONE,
         })
     };

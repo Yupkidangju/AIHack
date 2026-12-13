@@ -1,6 +1,6 @@
 [package]
 name = "aihack-headless"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.94"
 license = "NGPL"
@@ -14,9 +14,9 @@ name = "aihack-headless"
 path = "src/main.rs"
 
 [dependencies]
-aihack-ai-contract = { path = "../../crates/aihack-ai-contract", version = "0.3.0" }
-aihack-runtime = { path = "../../crates/aihack-runtime", version = "0.3.0" }
+aihack-ai-contract = { path = "../../crates/aihack-ai-contract", version = "0.4.0" }
+aihack-runtime = { path = "../../crates/aihack-runtime", version = "0.4.0" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 thiserror = "1"

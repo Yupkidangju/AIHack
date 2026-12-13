@@ -11,8 +11,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $OwnerApprovalId = 'AIHACK-OWNER-2026-07-20-NGPL-01'
-$ModificationNoticeId = 'AIHACK-MODIFICATIONS-2026-12-06-01'
-$ArchiveName = 'aihack-0.3.0-source.zip'
+$ModificationNoticeId = 'AIHACK-MODIFICATIONS-2026-12-13-01'
+$ArchiveName = 'aihack-0.4.0-source.zip'
 $ChecksumNames = @(
     'aihack.exe',
     'aihack-headless.exe',
@@ -233,7 +233,7 @@ foreach ($entry in $archiveEntries) {
 
 $ExpectedMetadata = @{
     product = 'AIHack'
-    version = '0.3.0'
+    version = '0.4.0'
     commit = $ExpectedCommit
     candidate_date = $ExpectedCandidateDate
     source_license = 'NGPL'
@@ -312,4 +312,4 @@ foreach ($name in $ChecksumNames) {
     }
 }
 
-Write-Output "PASS Windows release bundle: version=0.3.0 commit=$ExpectedCommit"
+Write-Output "PASS Windows release bundle: version=0.4.0 commit=$ExpectedCommit"

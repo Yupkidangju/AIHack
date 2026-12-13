@@ -1,5 +1,5 @@
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -16,7 +16,11 @@ use crossterm::{
 use ratatui::{backend::CrosstermBackend, layout::Rect, Terminal};
 
 use aihack_ai_contract::{ClientRevision, Observation, RunState};
-use aihack_runtime::{save::ArtifactStore, GameClient, GameError, GameSession};
+use aihack_runtime::{
+    adapter::SessionAdapter,
+    save::{ArtifactStore, SlotError, SlotId, Slots},
+    GameClient, GameError, GameSession,
+};
 
 use crate::llm::{
     config::{validate_user_text, LlmRequestKind, LocalLlmConfig},
@@ -161,6 +165,8 @@ fn logical_key_codes_match(left: KeyCode, right: KeyCode) -> bool {
 #[derive(Debug, Default)]
 struct TransitionGestureGate {
     blocked: Option<KeyGesture>,
+    // idle은 Press 전용 단말의 차단만 해제한다. 명시적 Repeat에는 Playing에서 시작한 키가 필요하다.
+    playing_press: Option<KeyGesture>,
     consecutive_idle_polls: u8,
     blocked_until: Option<Duration>,
 }
@@ -171,6 +177,18 @@ pub fn terminal_size_supported(width: u16, height: u16) -> bool {
 
 /// TUI adapter가 저장·새 run과 runtime 조회에 사용하는 경계다.
 pub trait TuiClient: GameClient {
+    fn into_ui(self) -> Box<dyn TuiClient>
+    where
+        Self: Sized + 'static,
+    {
+        Box::new(self)
+    }
+    fn save_quick(&self, slots: &Slots) -> Result<(), GameError> {
+        self.save_to_store(slots.store(), Path::new("quick-save.json"))
+    }
+    fn load_quick(&mut self, slots: &Slots) -> Result<(), GameError> {
+        self.load_from_store(slots.store(), Path::new("quick-save.json"))
+    }
     fn save_to_store(&self, store: &ArtifactStore, path: &Path) -> Result<(), GameError>;
     fn load_from_store(&mut self, store: &ArtifactStore, path: &Path) -> Result<(), GameError>;
     fn start_new_run(&mut self) -> Result<(), GameError>;
@@ -179,6 +197,9 @@ pub trait TuiClient: GameClient {
 }
 
 impl TuiClient for GameSession {
+    fn into_ui(self) -> Box<dyn TuiClient> {
+        Box::new(SessionAdapter::from(self))
+    }
     fn save_to_store(&self, store: &ArtifactStore, path: &Path) -> Result<(), GameError> {
         store.save_session(self, path)
     }
@@ -203,20 +224,53 @@ impl TuiClient for GameSession {
     }
 }
 
+fn slot_error(e: SlotError) -> GameError {
+    GameError::Io(format!("slot: {e:?}"))
+}
+
+impl TuiClient for SessionAdapter {
+    fn save_quick(&self, slots: &Slots) -> Result<(), GameError> {
+        let version = slots.known(SlotId::Quick).map_err(slot_error)?;
+        self.save(slots, SlotId::Quick, version.as_deref())
+            .map(|_| ())
+            .map_err(slot_error)
+    }
+    fn load_quick(&mut self, slots: &Slots) -> Result<(), GameError> {
+        *self = slots.load_latest(SlotId::Quick).map_err(slot_error)?.into();
+        Ok(())
+    }
+    fn save_to_store(&self, store: &ArtifactStore, path: &Path) -> Result<(), GameError> {
+        self.save_to_store(store, path)
+    }
+    fn load_from_store(&mut self, store: &ArtifactStore, path: &Path) -> Result<(), GameError> {
+        *self = store.load_session(path)?.into();
+        Ok(())
+    }
+    fn start_new_run(&mut self) -> Result<(), GameError> {
+        *self = Self::new(self.seed().wrapping_add(1))?;
+        Ok(())
+    }
+    fn back_to_title(&mut self) -> Result<(), GameError> {
+        *self = Self::new(self.seed())?;
+        Ok(())
+    }
+    fn kill_count(&self) -> u32 {
+        self.kill_count()
+    }
+}
+
 struct TuiStorage {
     _directory: Option<tempfile::TempDir>,
-    store: ArtifactStore,
-    quick_save: PathBuf,
+    slots: Slots,
 }
 
 impl TuiStorage {
     fn ephemeral() -> Result<Self, GameError> {
         let directory = tempfile::tempdir().map_err(|error| GameError::Io(error.to_string()))?;
-        let store = ArtifactStore::open(directory.path())?;
+        let slots = Slots::open(directory.path())?;
         Ok(Self {
             _directory: Some(directory),
-            store,
-            quick_save: PathBuf::from("quick-save.json"),
+            slots,
         })
     }
 }
@@ -253,6 +307,7 @@ pub struct TuiApp {
     /// 턴이 진행될 때만 새 라벨을 수집한다.
     pub last_label_update_turn: u64,
     transition_gesture: TransitionGestureGate,
+    input_notice: Option<&'static str>,
     creation_role: Option<aihack_ai_contract::Role>,
     creation_race: aihack_ai_contract::Race,
     creation_alignment: aihack_ai_contract::Alignment,
@@ -263,8 +318,7 @@ impl TuiApp {
     pub fn with_save_directory(mut self, directory: &Path) -> Result<Self, GameError> {
         self.storage = Some(TuiStorage {
             _directory: None,
-            store: ArtifactStore::open(directory)?,
-            quick_save: PathBuf::from("quick-save.json"),
+            slots: Slots::open(directory)?,
         });
         self.overlay = UiOverlay::None;
         Ok(self)
@@ -302,7 +356,7 @@ impl TuiApp {
             }
         };
         Self {
-            client: Box::new(client),
+            client: client.into_ui(),
             menu: None,
             storage,
             overlay,
@@ -331,6 +385,7 @@ impl TuiApp {
             active_labels: Vec::new(),
             last_label_update_turn: 0,
             transition_gesture: TransitionGestureGate::default(),
+            input_notice: None,
             creation_role: None,
             creation_race: aihack_ai_contract::Race::Human,
             creation_alignment: aihack_ai_contract::Alignment::Lawful,
@@ -546,8 +601,7 @@ impl TuiApp {
             .storage
             .as_ref()
             .ok_or_else(|| GameError::Io("TUI quick-save storage unavailable".to_string()))?;
-        self.client
-            .save_to_store(&storage.store, &storage.quick_save)
+        self.client.save_quick(&storage.slots)
     }
 
     pub fn quick_load(&mut self) -> Result<(), GameError> {
@@ -555,8 +609,7 @@ impl TuiApp {
             .storage
             .as_ref()
             .ok_or_else(|| GameError::Io("TUI quick-load storage unavailable".to_string()))?;
-        self.client
-            .load_from_store(&storage.store, &storage.quick_save)?;
+        self.client.load_quick(&storage.slots)?;
         self.reset_transients();
         Ok(())
     }
@@ -666,6 +719,7 @@ impl TuiApp {
     }
 
     fn reset_transients(&mut self) {
+        self.input_notice = None;
         self.menu = None;
         if let Some(outstanding) = self.outstanding_llm_request.take() {
             if self.ignored_request_ids.len() == 16 {
@@ -721,12 +775,31 @@ impl TuiApp {
     }
 
     pub fn viewport_for_observation(&self, layout: TuiLayout) -> Viewport {
-        let observation = self.observation();
-        let origin = crate::core::Pos {
-            x: observation.player_pos.x - layout.map.width as i16 / 2,
-            y: observation.player_pos.y - layout.map.height as i16 / 2,
-        };
-        Viewport::from_rect(origin, observation.player_pos, layout.map)
+        Viewport::for_observation(&self.observation(), layout.map)
+    }
+
+    // 키보드 필터와 마우스 적중 검사 전에 호출되므로 선택 상태를 변경하지 않는다.
+    fn creation_candidate(&self, role: aihack_ai_contract::Role) -> UiCommandCandidate {
+        use aihack_ai_contract::CommandIntent;
+        if self.creation_role.is_some() {
+            let race = if role.allowed_races().contains(&self.creation_race) {
+                self.creation_race
+            } else {
+                role.default_race()
+            };
+            let alignment = if role.allowed_alignments().contains(&self.creation_alignment) {
+                self.creation_alignment
+            } else {
+                role.default_alignment()
+            };
+            UiCommandCandidate::Command(CommandIntent::StartCampaignWithBuild {
+                role,
+                race,
+                alignment,
+            })
+        } else {
+            UiCommandCandidate::Command(CommandIntent::StartCampaign { role })
+        }
     }
 
     fn inventory_intent_for_letter(
@@ -819,10 +892,67 @@ impl TuiApp {
         self.focused_panel = ORDER[next];
     }
 
+    // 키·마우스·검증된 AI 제안을 같은 표시·라벨·거절 경로로 처리한다.
+    fn submit_ui_command(&mut self, intent: aihack_ai_contract::CommandIntent) -> bool {
+        let outcome = self.client.submit(intent);
+        if intent == aihack_ai_contract::CommandIntent::ShowInventory && outcome.accepted {
+            self.overlay = UiOverlay::Inventory;
+            self.menu = Some(play_menu::inventory_menu(&self.observation()));
+            self.focused_panel = UiPanel::Inventory;
+        } else {
+            self.overlay = UiOverlay::None;
+            self.menu = None;
+            if !outcome.accepted {
+                // 엔진 오류의 내부 좌표와 숨은 타일 이름은 로그에 전달하지 않는다.
+                self.input_notice = Some("Action rejected. No turn spent.");
+            }
+        }
+        // 턴이 진행된 경우에만 새 자동 라벨을 수집한다.
+        if outcome.turn_advanced {
+            let observation = self.observation();
+            let current_time_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis() as u64;
+            self.active_labels = labels::collect_auto_labels(&observation, current_time_ms);
+            if intent == aihack_ai_contract::CommandIntent::Search
+                && observation.player.hp * 10 > observation.player.max_hp * 3
+                && observation
+                    .last_events
+                    .iter()
+                    .rev()
+                    .take_while(|e| !matches!(e, aihack_ai_contract::GameEvent::TurnStarted { .. }))
+                    .all(|e| {
+                        matches!(
+                            e,
+                            aihack_ai_contract::GameEvent::EntityMoved { .. }
+                                | aihack_ai_contract::GameEvent::AttackResolved { hit: false, .. }
+                        )
+                    })
+            {
+                self.input_notice = Some("Search complete. Nothing new found.");
+            }
+        }
+        outcome.accepted
+    }
+
     pub fn handle_candidate_owned(
         &mut self,
         candidate: UiCommandCandidate,
     ) -> Result<bool, GameError> {
+        if !matches!(
+            candidate,
+            UiCommandCandidate::Inspect(_)
+                | UiCommandCandidate::Focus(_)
+                | UiCommandCandidate::FocusNext
+                | UiCommandCandidate::FocusPrevious
+        ) {
+            self.input_notice = None;
+        }
+        // 마우스로 열거나 확정한 모달도 이전 이동의 반복을 이어받지 않는다.
+        if !self.candidate_is_repeat_safe(&candidate) {
+            self.transition_gesture.playing_press = None;
+        }
         if matches!(
             candidate,
             UiCommandCandidate::Save
@@ -884,19 +1014,22 @@ impl TuiApp {
                 Ok(false)
             }
             UiCommandCandidate::OpenCommands => {
-                self.menu = Some(play_menu::commands_menu(&self.observation()));
+                self.menu = Some(play_menu::commands_menu(
+                    &self.observation(),
+                    self.llm_enabled,
+                ));
                 Ok(false)
             }
             UiCommandCandidate::ShowMessages => {
-                let entries = self
-                    .observation()
+                let obs = self.observation();
+                let entries = obs
                     .last_events
                     .iter()
                     .rev()
                     .enumerate()
                     .map(|(i, event)| play_menu::Entry {
                         key: char::from(b'0' + i as u8),
-                        label: render_panels::event_line(event),
+                        label: render_panels::event_line(event, obs.player.entity),
                         candidate: UiCommandCandidate::CloseOverlay,
                     })
                     .collect();
@@ -905,30 +1038,7 @@ impl TuiApp {
             }
             UiCommandCandidate::ConfirmQuit => Ok(true),
             UiCommandCandidate::Command(intent) => {
-                let outcome = self.client.submit(intent);
-                if intent == aihack_ai_contract::CommandIntent::ShowInventory && outcome.accepted {
-                    self.overlay = UiOverlay::Inventory;
-                    self.menu = Some(play_menu::inventory_menu(&self.observation()));
-                    self.focused_panel = UiPanel::Inventory;
-                } else if outcome.accepted {
-                    self.overlay = UiOverlay::None;
-                    self.menu = None;
-                }
-                // 턴이 진행된 경우에만 새 자동 라벨을 수집한다.
-                if outcome.turn_advanced {
-                    let observation = self.observation();
-                    let current_time_ms = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_millis() as u64;
-                    let new_labels = labels::collect_auto_labels(&observation, current_time_ms);
-                    // 만료된 라벨 제거 후 새 라벨 추가
-                    labels::filter_expired_labels(&mut self.active_labels, current_time_ms);
-                    self.active_labels.extend(new_labels);
-                    // 우선순위 정렬 후 최대 3개 유지
-                    self.active_labels.sort_by_key(|l| l.kind.priority());
-                    self.active_labels.truncate(3);
-                }
+                self.submit_ui_command(intent);
                 Ok(false)
             }
             UiCommandCandidate::Inspect(pos) => {
@@ -965,7 +1075,7 @@ impl TuiApp {
                 ) {
                     return Ok(true);
                 }
-                self.menu = Some(play_menu::PlayMenu::new(
+                self.menu = Some(play_menu::PlayMenu::confirmation(
                     "Quit this run?",
                     vec![
                         play_menu::Entry {
@@ -1011,24 +1121,13 @@ impl TuiApp {
             UiCommandCandidate::CreationCycleRole(forward) => {
                 use aihack_ai_contract::Role;
                 let len = Role::ALL.len();
-                let next = match self.creation_role {
-                    None => {
-                        if forward {
-                            Role::ALL[0]
-                        } else {
-                            Role::ALL[len - 1]
-                        }
-                    }
-                    Some(curr) => {
-                        let idx = Role::ALL.iter().position(|r| *r == curr).unwrap_or(0);
-                        let next_idx = if forward {
-                            (idx + 1) % len
-                        } else {
-                            (idx + len - 1) % len
-                        };
-                        Role::ALL[next_idx]
-                    }
-                };
+                let curr = self.creation_role.unwrap_or(Role::Knight);
+                let idx = Role::ALL.iter().position(|r| *r == curr).unwrap_or(0);
+                let next = Role::ALL[if forward {
+                    (idx + 1) % len
+                } else {
+                    (idx + len - 1) % len
+                }];
                 self.creation_role = Some(next);
                 if !next.allowed_races().contains(&self.creation_race) {
                     self.creation_race = next.default_race();
@@ -1064,9 +1163,7 @@ impl TuiApp {
             }
             UiCommandCandidate::InventoryLetter(letter) => {
                 if let Some(intent) = self.inventory_intent_for_letter(letter) {
-                    let outcome = self.client.submit(intent);
-                    if outcome.accepted {
-                        self.overlay = UiOverlay::None;
+                    if self.submit_ui_command(intent) {
                         self.focused_panel = UiPanel::Map;
                     }
                 }
@@ -1154,10 +1251,9 @@ impl TuiApp {
                     return Ok(false);
                 }
                 if let aihack_ai_contract::ActionIntent::Command(command) = validated.action() {
-                    let outcome = self.client.submit(command);
-                    if let Some((suggestion, accepted)) = self.latest_decision.as_mut() {
-                        *accepted = Some(outcome.accepted);
-                        let _ = suggestion;
+                    let applied = self.submit_ui_command(command);
+                    if let Some((_, accepted)) = self.latest_decision.as_mut() {
+                        *accepted = Some(applied);
                     }
                 }
                 Ok(false)
@@ -1199,7 +1295,15 @@ impl TuiApp {
         key: &KeyEvent,
         candidate: Option<UiCommandCandidate>,
     ) -> Option<UiCommandCandidate> {
+        let continues_play = self
+            .transition_gesture
+            .playing_press
+            .as_ref()
+            .is_some_and(|press| press.matches(key));
         if key.kind == KeyEventKind::Release {
+            if continues_play {
+                self.transition_gesture.playing_press = None;
+            }
             return None;
         }
 
@@ -1207,27 +1311,49 @@ impl TuiApp {
             .as_ref()
             .is_some_and(|candidate| self.candidate_is_repeat_safe(candidate));
         if let Some(blocked) = self.transition_gesture.blocked.as_ref() {
-            if blocked.matches(key) || !candidate_repeat_safe {
+            let followup = key.kind == KeyEventKind::Press
+                && candidate.is_some()
+                && self
+                    .menu
+                    .as_ref()
+                    .is_some_and(play_menu::PlayMenu::allows_followup);
+            if blocked.matches(key) || (!candidate_repeat_safe && !followup) {
                 self.transition_gesture.consecutive_idle_polls = 0;
                 self.transition_gesture.blocked_until =
                     Some(self.clock.now() + TRANSITION_GESTURE_QUIET_WINDOW);
                 return None;
             }
-            self.transition_gesture.blocked = None;
-            self.transition_gesture.consecutive_idle_polls = 0;
-            self.transition_gesture.blocked_until = None;
+        }
+        // 포커스는 진행 중인 이동의 출처나 직전 선택 키 보호를 바꾸지 않는다.
+        if matches!(
+            candidate,
+            Some(
+                UiCommandCandidate::FocusNext
+                    | UiCommandCandidate::FocusPrevious
+                    | UiCommandCandidate::Focus(_)
+            )
+        ) {
+            return candidate;
         }
 
         let candidate = candidate?;
-        let repeat_safe = self.candidate_is_repeat_safe(&candidate);
-        if key.kind == KeyEventKind::Repeat && !repeat_safe {
-            return None;
+        let playing_command =
+            candidate_repeat_safe && matches!(candidate, UiCommandCandidate::Command(_));
+        if key.kind == KeyEventKind::Repeat {
+            return (candidate_repeat_safe && (!playing_command || continues_play))
+                .then_some(candidate);
         }
-        if key.kind == KeyEventKind::Press && !repeat_safe {
+        if !candidate_repeat_safe {
+            self.transition_gesture.playing_press = None;
             self.transition_gesture.blocked = Some(KeyGesture::from_event(key));
             self.transition_gesture.consecutive_idle_polls = 0;
             self.transition_gesture.blocked_until =
                 Some(self.clock.now() + TRANSITION_GESTURE_QUIET_WINDOW);
+        } else {
+            self.transition_gesture = TransitionGestureGate {
+                playing_press: playing_command.then(|| KeyGesture::from_event(key)),
+                ..Default::default()
+            };
         }
         Some(candidate)
     }
@@ -1469,28 +1595,11 @@ fn run_tui_with_service(
             let backend = CrosstermBackend::new(stdout);
             let mut terminal = Terminal::new(backend)?;
             let mut app =
-                TuiApp::new_with_llm_enabled(GameSession::try_new(seed)?, ui_config, llm_enabled)
+                TuiApp::new_with_llm_enabled(SessionAdapter::new(seed)?, ui_config, llm_enabled)
                     .with_save_directory(save_dir)?;
             loop {
                 app.poll_llm_response(&llm_service);
-                terminal.draw(|frame| {
-                    let size = frame.area();
-                    if !app.supports_terminal_size(size.width, size.height) {
-                        frame.render_widget(
-                            render_panels::ThemedTextPanel {
-                                title: "TUI",
-                                lines: vec![
-                                    "terminal requires 60x24; resize or press Q/Esc to exit"
-                                        .to_string(),
-                                ],
-                                theme: app.theme(),
-                            },
-                            size,
-                        );
-                        return;
-                    }
-                    render_frame(frame, &mut app);
-                })?;
+                terminal.draw(|frame| render_frame(frame, &mut app))?;
                 let size = terminal.size()?;
                 if event::poll(Duration::from_millis(50))? {
                     let input_event = event::read()?;
@@ -1520,6 +1629,17 @@ fn run_tui_with_service(
 /// 실행 루프와 버퍼 회귀가 동일한 화면 그리기를 사용한다.
 pub fn render_frame(frame: &mut ratatui::Frame, app: &mut TuiApp) {
     let size = frame.area();
+    if !app.supports_terminal_size(size.width, size.height) {
+        frame.render_widget(
+            render_panels::ThemedTextPanel {
+                title: "TUI",
+                lines: vec!["terminal requires 60x24; resize or press Q/Esc to exit".to_string()],
+                theme: app.theme(),
+            },
+            size,
+        );
+        return;
+    }
     match app.run_state() {
         crate::core::session::RunState::Title => render_title_screen(frame, size, app.theme()),
         crate::core::session::RunState::CharacterCreation => {
@@ -1575,7 +1695,8 @@ fn render_character_creation_screen(frame: &mut ratatui::Frame, size: Rect, app:
 fn render_play_screen(frame: &mut ratatui::Frame, _size: Rect, app: &mut TuiApp) {
     let layout = compute_layout(_size.width, _size.height);
     let observation = app.observation();
-    let viewport = app.viewport_for_observation(layout);
+    let public = aihack_runtime::adapter::PublicView::classic(&observation, app.run_state());
+    let viewport = Viewport::for_observation(&observation, layout.map);
 
     // frame 직전에 만료된 라벨을 제거한다.
     let current_time_ms = std::time::SystemTime::now()
@@ -1613,15 +1734,14 @@ fn render_play_screen(frame: &mut ratatui::Frame, _size: Rect, app: &mut TuiApp)
     };
 
     frame.render_widget(
-        render_map::MapWidget {
-            observation: &observation,
+        render_map::ProjectedMapWidget {
+            map: &public.map,
             viewport,
-            labels: &app.active_labels,
             theme: app.theme(),
         },
         layout.map,
     );
-    let mut status_lines = render_panels::status_lines(&observation);
+    let mut status_lines = render_panels::hud_lines(&public.hud);
     status_lines.extend(
         render_panels::llm_status_lines(app.llm_status())
             .into_iter()
@@ -1649,17 +1769,31 @@ fn render_play_screen(frame: &mut ratatui::Frame, _size: Rect, app: &mut TuiApp)
         },
         layout.command,
     );
+    let mut lines = render_panels::log_lines(&observation, &app.narrative_lines());
+    if let Some(notice) = app.input_notice {
+        lines.insert(0, notice.into());
+    }
     frame.render_widget(
         render_panels::ThemedTextPanel {
             title: "LOG",
-            lines: render_panels::log_lines(&observation, &app.narrative_lines()),
+            lines,
             theme: app.theme(),
         },
         layout.log,
     );
+    // 제목에 배치해 지도 셀과 인벤토리의 클릭 행을 보존한다.
+    let mut inspect_title = String::from("INSPECT");
+    for label in &app.active_labels {
+        if inspect_title.chars().count() + 1 + label.text.chars().count()
+            <= layout.inspect.width as usize
+        {
+            inspect_title.push(' ');
+            inspect_title.push_str(&label.text);
+        }
+    }
     frame.render_widget(
         render_panels::ThemedTextPanel {
-            title: "INSPECT",
+            title: &inspect_title,
             lines: render_panels::inspect_lines(
                 &observation,
                 app.hovered_pos(),
@@ -1753,9 +1887,7 @@ fn render_game_over_screen(
     final_score: i32,
 ) {
     let cause_text = match cause {
-        crate::domain::combat::DeathCause::Combat { attacker } => {
-            format!("Killed by entity {:?}", attacker.0)
-        }
+        crate::domain::combat::DeathCause::Combat { .. } => "Killed in combat".to_owned(),
         crate::domain::combat::DeathCause::Trap { trap } => {
             format!("Killed by {:?}", trap)
         }
@@ -1811,6 +1943,11 @@ fn key_to_candidate_for_state(
                 })
             }
             '\n' | '\r' => Some(UiCommandCandidate::Command(
+                aihack_ai_contract::CommandIntent::StartCampaign {
+                    role: aihack_ai_contract::Role::Knight,
+                },
+            )),
+            '0' => Some(UiCommandCandidate::Command(
                 crate::core::action::CommandIntent::Wait,
             )),
             'q' | 'Q' => Some(UiCommandCandidate::Quit),
@@ -1821,7 +1958,8 @@ fn key_to_candidate_for_state(
             'q' | 'Q' => Some(UiCommandCandidate::Quit),
             _ => None,
         },
-        RunState::AwaitingDirection { .. } => direction_for_key(ch)
+        RunState::AwaitingDirection { .. } => input::direction_key(KeyCode::Char(ch))
+            .map(|(_, direction)| direction)
             .map(crate::core::action::CommandIntent::Move)
             .map(UiCommandCandidate::Command),
         RunState::AwaitingInventorySelection { .. } => observation
@@ -1842,6 +1980,15 @@ pub fn runtime_key_to_candidate(
     observation: &Observation,
 ) -> Option<UiCommandCandidate> {
     use crate::core::session::RunState;
+    let key_code = if matches!(
+        state,
+        RunState::Playing | RunState::AwaitingDirection { .. }
+    ) && !matches!(key_code, KeyCode::Char(_))
+    {
+        input::direction_key(key_code).map_or(key_code, |(letter, _)| KeyCode::Char(letter))
+    } else {
+        key_code
+    };
     match state {
         RunState::MorePrompt => {
             return Some(UiCommandCandidate::Command(
@@ -1935,34 +2082,14 @@ fn modal_mouse_candidate(
         ),
         RunState::CharacterCreation => {
             use aihack_ai_contract::{CommandIntent, Role};
-            let role_candidate = |role: Role| {
-                if app.creation_role.is_some() {
-                    let race = if role.allowed_races().contains(&app.creation_race) {
-                        app.creation_race
-                    } else {
-                        role.default_race()
-                    };
-                    let alignment = if role.allowed_alignments().contains(&app.creation_alignment) {
-                        app.creation_alignment
-                    } else {
-                        role.default_alignment()
-                    };
-                    UiCommandCandidate::Command(CommandIntent::StartCampaignWithBuild {
-                        role,
-                        race,
-                        alignment,
-                    })
-                } else {
-                    UiCommandCandidate::Command(CommandIntent::StartCampaign { role })
-                }
-            };
+            let role_candidate = |role| app.creation_candidate(role);
             let confirm_candidate = match app.creation_role {
                 Some(role) => UiCommandCandidate::Command(CommandIntent::StartCampaignWithBuild {
                     role,
                     race: app.creation_race,
                     alignment: app.creation_alignment,
                 }),
-                None => UiCommandCandidate::Command(CommandIntent::Wait),
+                None => role_candidate(Role::Knight),
             };
             (
                 render_panels::character_creation_lines_with_selection(
@@ -1988,6 +2115,10 @@ fn modal_mouse_candidate(
                     ("[A] Align:", UiCommandCandidate::CreationCycleAlignment),
                     ("[Tab] Next", UiCommandCandidate::CreationCycleRole(true)),
                     ("Press Enter to confirm", confirm_candidate),
+                    (
+                        "[0] Legacy",
+                        UiCommandCandidate::Command(CommandIntent::Wait),
+                    ),
                     ("Esc - Back to Title", UiCommandCandidate::BackToTitle),
                 ],
             )
@@ -2130,6 +2261,10 @@ pub fn runtime_event_to_candidate(
     let candidate = if let Some(menu) = &app.menu {
         match key.code {
             KeyCode::Esc => Some(UiCommandCandidate::CloseOverlay),
+            code if menu.is_direction() => match code {
+                KeyCode::Char('.') => menu.key('.'),
+                _ => input::direction_key(code).and_then(|(letter, _)| menu.key(letter)),
+            },
             KeyCode::PageDown => Some(UiCommandCandidate::MenuPage(true)),
             KeyCode::PageUp => Some(UiCommandCandidate::MenuPage(false)),
             KeyCode::Char(ch) => menu.key(ch),
@@ -2181,36 +2316,9 @@ pub fn runtime_event_to_candidate(
                         },
                     ))
                 }
-                KeyCode::Char(c) if input::creation_role_for_key(c).is_some() => {
-                    let role = input::creation_role_for_key(c).expect("checked is_some");
-                    if app.creation_role.is_some() {
-                        let race = if role.allowed_races().contains(&app.creation_race) {
-                            app.creation_race
-                        } else {
-                            role.default_race()
-                        };
-                        let alignment =
-                            if role.allowed_alignments().contains(&app.creation_alignment) {
-                                app.creation_alignment
-                            } else {
-                                role.default_alignment()
-                            };
-                        app.creation_role = Some(role);
-                        app.creation_race = race;
-                        app.creation_alignment = alignment;
-                        Some(UiCommandCandidate::Command(
-                            CommandIntent::StartCampaignWithBuild {
-                                role,
-                                race,
-                                alignment,
-                            },
-                        ))
-                    } else {
-                        Some(UiCommandCandidate::Command(CommandIntent::StartCampaign {
-                            role,
-                        }))
-                    }
-                }
+                KeyCode::Char(c) => input::creation_role_for_key(c)
+                    .map(|role| app.creation_candidate(role))
+                    .or_else(|| runtime_key_to_candidate(key.code, &state, &app.observation())),
                 key_code => runtime_key_to_candidate(key_code, &state, &app.observation()),
             }
         } else {
@@ -2223,7 +2331,21 @@ pub fn runtime_event_to_candidate(
             }
         }
     };
-    app.filter_keyboard_candidate(&key, candidate)
+    let filtered = app.filter_keyboard_candidate(&key, candidate);
+    // 전환 보호가 거른 입력과 현재 공개 후보가 없는 직접 명령을 구분한다.
+    if candidate.is_none()
+        && key.kind == KeyEventKind::Press
+        && app.transition_gesture.blocked.is_none()
+        && app.run_state() == RunState::Playing
+        && app.menu.is_none()
+        && app.ui_overlay() == &UiOverlay::None
+        && app.soft_input().is_none()
+    {
+        if let Some(notice) = input::unavailable_notice(key.code) {
+            app.input_notice = Some(notice);
+        }
+    }
+    filtered
 }
 
 fn render_global_overlay(frame: &mut ratatui::Frame, size: Rect, app: &TuiApp) {
@@ -2265,20 +2387,6 @@ fn render_global_overlay(frame: &mut ratatui::Frame, size: Rect, app: &TuiApp) {
         },
         area,
     );
-}
-
-fn direction_for_key(ch: char) -> Option<crate::core::Direction> {
-    match ch {
-        'h' => Some(crate::core::Direction::West),
-        'j' => Some(crate::core::Direction::South),
-        'k' => Some(crate::core::Direction::North),
-        'l' => Some(crate::core::Direction::East),
-        'y' => Some(crate::core::Direction::NorthWest),
-        'u' => Some(crate::core::Direction::NorthEast),
-        'b' => Some(crate::core::Direction::SouthWest),
-        'n' => Some(crate::core::Direction::SouthEast),
-        _ => None,
-    }
 }
 
 /// RunState에 따라 마우스 입력을 처리한다.

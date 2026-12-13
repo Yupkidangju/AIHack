@@ -1,3 +1,38 @@
+# AIHack 제품 계약
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+## V04 범위
+
+2026-12-12 변경 기준은 [ADR-0044](DESIGN_DECISIONS.md)다. Desktop은 Tauri v2.13 / Rust / TypeScript / React / Vite / Canvas를 사용한다. Tauri Rust 백엔드는 aihack-runtime의 GameSession과 GameClient를 직접 사용하고 Classic과 같은 SessionAdapter의 명령·PublicView 계약을 따른다. 게임 로직·아이템·몬스터·월드·RNG·저장·리플레이의 유일한 구현은 공통 Rust 엔진이다. WebView에는 공개된 데이터와 선택지만 전달한다. [P7 명령 및 슬롯 경계](docs/V04_P7_SESSION.md)를 따른다. 복원 질문은 행동 설명과 무턴 취소를 제공한다. 거절로 질문이 닫히면 턴과 RNG는 유지하고 선택 리비전을 갱신한다. [P8 플레이 화면](docs/V04_P8_DESKTOP.md)은 Rust가 제공한 생성 조건과 선택만 사용하고, 동일 이름의 내용물도 해당 행의 takeActionId로 실행한다. Desktop의 슬롯 조회와 쓰기 승인을 분리한다. 일시적인 잠금은 승인 버전을 바꾸지 않으며 WebView 재로딩은 충돌 보호를 해제하지 않는다. 새 게임을 시작할 때 Desktop에서 사용 가능한 저장 슬롯이 없으면 진행 손실을 안내하고 취소·기존 저장 선택·저장 없이 시작을 구분한다. [P9 저장 교환](docs/V04_P9_EXCHANGE.md)은 양방향으로 같은 행동을 이어가면 승인·거절과 저장 결과 및 다음 난수 결과가 단일 실행과 같아야 한다. 공개 이력의 명백한 탐험·시야 모순은 로드 전에 거절한다. 외부 편집 이력의 진위는 보장하지 않는다.
+
+[P10 패키지](docs/V04_P10_RELEASE.md)는 정식 후보와 미커밋 미리보기를 구분하고 사용자 ZIP마다 제품 EXE 하나와 고지를 제공한다. Classic 단일 EXE와 Headless의 독립 빌드·실행을 유지한다. Windows x64 Desktop은 WebView2가 있는 환경에서 앱 EXE 하나로 실행하는 것을 목표로 한다. 런타임 부재·초기화 실패는 네이티브 안내 후 안전 종료한다. [독립 빌드와 배포 조건](BUILD_GUIDE.md)을 만족하기 전에는 단독 실행을 보장하지 않는다.
+
+현재 Cargo 0.3.0의 Rust TUI·Headless와 고유 캠페인을 유지한다. [캠페인](docs/campaign_spec.md)의 최신 보정, 아래 기존 §8~10의 턴·타입·공식, §13~14의 호환·저장 원칙과 §16 보안 경계를 승계한다. 예전 단계별 수치·출시 일정은 적용하지 않는다. Unix 0600과 Windows parent directory DACL의 차이를 보존한다.
+
+v0.4.0 목표는 문자키·화살표·패드, 읽을 수 있는 지형과 관측 기억, 실제 명령·아이템 효과와 자연 진행, 단일 EXE Classic과 확장 Desktop의 같은 행동·양방향 저장, 재현 가능한 배포다. 두 제품 모두 Rust가 규칙과 공개 정보를 소유한다. [화면](designs.md) · [공통 계약](DESIGN_DECISIONS.md) · [행동 비교](docs/V04_BEHAVIOR.md) · [검증](audit_roadmap.md).
+
+완료하려면 P1~10의 경로별 결과, 자연 승천, 비공개 정보 차단, 같은 빌드에서 교차 복구 후 연속성, 대응 소스와 번들 검증이 필요하다. 전체 원작 복제·신규 타일셋·자동 업데이트·설치기는 제외한다. Classic은 배포명이며 구형 모드와 독립이다.
+
+P2에서는 생성 화면 Enter와 확인 클릭으로 기본 기사 캠페인을 시작한다. 0 또는 Legacy 선택은 구형 2층 전용이다. 기존 엔진 명령, 시드별 맵 연결, 월드 해시와 저장 형식은 유지한다. 지형 구분은 Rust의 표시용 파생 정보로 구현한다.
+
+P3에서는 지형·각인·제단의 마지막 공개 상태를 층별로 기억한다. 현재 보이지 않는 개체는 감각으로 감지된 경우만 표시한다. 엔진 원본 이벤트와 재생을 유지하고 화면·기록·AI 요약에는 인식 가능한 결과를 제공한다. 기존 V1/V3/V4 읽기를 유지한다.
+
+행동 전 방향 후보는 공개 관측에 따른 시도이며 최종 승인과 구분한다. 투척 착지 좌표는 착지 시점의 직접 관측이 있는 경우만 공개한다. 원본 이벤트는 재생용으로 유지한다. 수정된 외부 저장의 과거 공개 이력은 인증되지 않는다. [저장 신뢰 및 호환성](DESIGN_DECISIONS.md)을 따른다.
+
+P4에서 Classic은 전체 공개 명령 후보를 사용한다. UI 선택 경로는 AI용 64개 제한과 독립이며 동일한 명령은 키·메뉴·마우스 경로에서 같은 월드·턴 결과를 내야 한다. [선택 계약](designs.md)에 따라 미제공·거절·취소와 턴을 소비하는 실패를 구분한다.
+
+P5는 종류별 발견과 개체별 BUC·강화·사용 잔량 지식을 구분한다. 확인한 일반과 +0, 장비 위치, 부식, 수량, 미결제 가격을 공통 Rust 관측으로 제공한다. 변하지 않는 부적으로 변신 자체가 차단되면 소모만으로 종류를 새로 공개하지 않는다. 회복이 발동해도 최대 HP에서 순증이 0인 경우는 기존 자동 발견 규칙을 유지한다. 기존 시작 장비·착용·완드 종류 식별 계약은 [캠페인](docs/campaign_spec.md)의 Stage 7.6~7.7을 따른다. 개별 상태·원점포 채무와 RNG는 저장 복원 후에도 일치해야 한다. 장착 저주는 묶음의 일부 투척·판매에도 적용한다. 구매 시도 목록은 공개된 정보만 사용하며 실제 병합은 제출 시 확인한다.
+
+**Assumption** Windows x64 우선, 기존 Linux Rust 검증 유지, ASCII 기본, 원작 키 프리셋 보류, P10 후보 준비 시 버전 일괄 전환. 추가 Desktop OS와 공개 API·비가역 형식 변경은 미확정이다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Master Spec v2
 
 > Archive chain
@@ -939,3 +974,5 @@ R9-1은 semantic delta/witness 테스트 기반, R9-2는 음식·영양·시체,
 - `Stage 6 (P12, ADR-P12-01)`은 `build.rs` 정적 카탈로그 + 선언적 매크로 단일 테이블, `ItemClass::Spellbook` 학습/20,000턴 감퇴/실패율/7학파 28종 `SpellKind`, 18종 `WandEffect`·`CommandIntent::Wish`·변이, 12종 `RingEffect`·6종 `AmuletEffect`(`LifeSaving`/`Reflection`/`MagicalBreathing`/`Unchanging`)·5종 확장 저항(`REFLECTION`/`MAGIC_RESISTANCE`/`CONFLICT`/`TELEPORT_CONTROL`/`SEARCHING`), 130종 아이템·85종 몬스터 대규모 도감을 추가한다.
 - `Stage 7 (P13, ADR-P13-01)`은 24층 던전 토폴로지(`Main 1..6`, `Mines 1..2`, `Sokoban 1..4`, `Quest 1..3`, `Gehennom 1..4`, `Planes 1..5`), `TileKind::{Boulder, MagicPortal}`, 소코반 바위/구덩이 퍼즐, 13직업 고유 퀘스트 아티팩트(`ARTIFACTS` 19종), 게헤놈 성소 `AmuletAscension` 이관·`WizardOfYendor` 탈출 추격·95종 몬스터 도감, 4원소계+아스트랄계 3성향 고위 제단 봉헌 진정한 승천(`RunState::Victory`), 그리고 `LlmObservationView` 32,768B 이내 구조화 캠페인 요약을 추가한다.
 - 레거시 2층 모드(`campaign.is_none()`, `SAVE_SCHEMA_VERSION_V1 = 1`), `CommandIntent: Copy`, `LlmObservationView < 32,768B`, `ActionSpace <= 64`, `tests/long_run.rs` R9 causal 해시 불변조건은 모든 캠페인 확장에서도 유지한다.
+
+</details>

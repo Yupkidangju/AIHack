@@ -1,4 +1,5 @@
 use crate::core::{observation::ItemObservation, CommandIntent, Direction, Observation, Pos};
+use crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
 use super::{layout::TuiLayout, viewport::Viewport};
@@ -151,6 +152,7 @@ pub fn inventory_panel_ctas(observation: &Observation) -> Vec<PanelCta> {
         .map(|item| {
             let slot = item
                 .equipped_slot
+                .filter(|_| item.facts.is_none())
                 .map(|slot| format!(" {:?}", slot))
                 .unwrap_or_default();
             let identified = if item.identified { "" } else { " ?" };
@@ -161,80 +163,97 @@ pub fn inventory_panel_ctas(observation: &Observation) -> Vec<PanelCta> {
                 slot,
                 identified
             );
-            let candidate = primary_inventory_command(item)
-                .filter(|intent| observation.legal_actions.contains(intent))
-                .map(UiCommandCandidate::Command);
+            let candidate = if super::play_menu::can_prompt_identify(observation, item.item) {
+                Some(UiCommandCandidate::ChooseIdentifyTarget(item.item))
+            } else {
+                primary_inventory_command(item)
+                    .filter(|intent| observation.legal_actions.contains(intent))
+                    .map(UiCommandCandidate::Command)
+            };
             PanelCta { label, candidate }
         })
         .collect()
 }
 
+// 방향 입력을 받는 화면에서만 숫자와 탐색 키를 문자 방향으로 해석한다.
+pub(super) const DIRECTIONS: [(char, char, KeyCode, Direction); 8] = [
+    ('y', '7', KeyCode::Home, Direction::NorthWest),
+    ('k', '8', KeyCode::Up, Direction::North),
+    ('u', '9', KeyCode::PageUp, Direction::NorthEast),
+    ('l', '6', KeyCode::Right, Direction::East),
+    ('n', '3', KeyCode::PageDown, Direction::SouthEast),
+    ('j', '2', KeyCode::Down, Direction::South),
+    ('b', '1', KeyCode::End, Direction::SouthWest),
+    ('h', '4', KeyCode::Left, Direction::West),
+];
+
+pub(super) fn direction_key(code: KeyCode) -> Option<(char, Direction)> {
+    DIRECTIONS
+        .into_iter()
+        .find_map(|(letter, digit, nav, direction)| {
+            (code == nav || code == KeyCode::Char(digit) || code == KeyCode::Char(letter))
+                .then_some((letter, direction))
+        })
+}
+
+// 직접 명령은 키와 비활성 안내를 함께 관리한다. 메뉴 물건 문자는 이 표를 사용하지 않는다.
+const DIRECT_COMMANDS: &[(char, CommandIntent, &str)] = &[
+    ('.', CommandIntent::Wait, "Wait unavailable."),
+    ('s', CommandIntent::Search, "Search unavailable."),
+    (',', CommandIntent::Pickup, "Pickup unavailable here."),
+    ('i', CommandIntent::ShowInventory, "Inventory unavailable."),
+    ('>', CommandIntent::Descend, "Descend unavailable here."),
+    ('<', CommandIntent::Ascend, "Ascend unavailable here."),
+    ('p', CommandIntent::Pray, "Prayer unavailable now."),
+    (
+        'B',
+        CommandIntent::EnterBranch,
+        "Branch entry unavailable here.",
+    ),
+    ('T', CommandIntent::RemoveRing, "Remove ring unavailable."),
+    (
+        'g',
+        CommandIntent::Drink,
+        "Drink unavailable here. Use q for potions.",
+    ),
+    ('D', CommandIntent::Pay, "Pay unavailable here."),
+];
+
+pub(super) fn unavailable_notice(code: KeyCode) -> Option<&'static str> {
+    if direction_key(code).is_some() {
+        return Some("Move unavailable in that direction.");
+    }
+    let KeyCode::Char(key) = code else {
+        return None;
+    };
+    let key = if key == '5' { '.' } else { key };
+    DIRECT_COMMANDS
+        .iter()
+        .find(|(binding, _, _)| *binding == key)
+        .map(|(_, _, notice)| *notice)
+}
+
 pub fn keyboard_baseline() -> Vec<(char, UiInputEvent)> {
-    vec![
-        (
-            'y',
-            UiInputEvent::Key(CommandIntent::Move(crate::core::Direction::NorthWest)),
-        ),
-        ('h', UiInputEvent::Key(CommandIntent::Move(Direction::West))),
-        (
-            'j',
-            UiInputEvent::Key(CommandIntent::Move(Direction::South)),
-        ),
-        (
-            'k',
-            UiInputEvent::Key(CommandIntent::Move(Direction::North)),
-        ),
-        ('l', UiInputEvent::Key(CommandIntent::Move(Direction::East))),
-        (
-            'u',
-            UiInputEvent::Key(CommandIntent::Move(crate::core::Direction::NorthEast)),
-        ),
-        (
-            'b',
-            UiInputEvent::Key(CommandIntent::Move(crate::core::Direction::SouthWest)),
-        ),
-        (
-            'n',
-            UiInputEvent::Key(CommandIntent::Move(crate::core::Direction::SouthEast)),
-        ),
-        ('.', UiInputEvent::Key(CommandIntent::Wait)),
-        ('s', UiInputEvent::Key(CommandIntent::Search)),
-        (',', UiInputEvent::Key(CommandIntent::Pickup)),
-        ('i', UiInputEvent::Key(CommandIntent::ShowInventory)),
-        ('>', UiInputEvent::Key(CommandIntent::Descend)),
-        ('<', UiInputEvent::Key(CommandIntent::Ascend)),
-        ('p', UiInputEvent::Key(CommandIntent::Pray)),
+    let mut keys: Vec<_> = DIRECTIONS
+        .into_iter()
+        .map(|(letter, _, _, direction)| {
+            (letter, UiInputEvent::Key(CommandIntent::Move(direction)))
+        })
+        .collect();
+    keys.extend(
+        DIRECT_COMMANDS
+            .iter()
+            .map(|&(key, intent, _)| (key, UiInputEvent::Key(intent))),
+    );
+    keys.extend([
         ('S', UiInputEvent::SaveRequest),
         ('L', UiInputEvent::LoadRequest),
         ('Q', UiInputEvent::Quit),
-    ]
+    ]);
+    keys
 }
 
 pub fn key_to_candidate(key: char, observation: &Observation) -> Option<UiCommandCandidate> {
-    if key == 'B' {
-        return observation
-            .legal_actions
-            .contains(&CommandIntent::EnterBranch)
-            .then_some(UiCommandCandidate::Command(CommandIntent::EnterBranch));
-    }
-    if key == 'T' {
-        return observation
-            .legal_actions
-            .contains(&CommandIntent::RemoveRing)
-            .then_some(UiCommandCandidate::Command(CommandIntent::RemoveRing));
-    }
-    if key == 'g' {
-        return observation
-            .legal_actions
-            .contains(&CommandIntent::Drink)
-            .then_some(UiCommandCandidate::Command(CommandIntent::Drink));
-    }
-    if key == 'D' {
-        return observation
-            .legal_actions
-            .contains(&CommandIntent::Pay)
-            .then_some(UiCommandCandidate::Command(CommandIntent::Pay));
-    }
     if matches!(
         key,
         'o' | 'c'
@@ -291,6 +310,11 @@ pub fn key_to_candidate(key: char, observation: &Observation) -> Option<UiComman
             .then_some(UiCommandCandidate::Command(intent))
     };
 
+    let key = match key {
+        '5' => '.',
+        digit @ '1'..='9' => direction_key(KeyCode::Char(digit))?.0,
+        other => other,
+    };
     let base = keyboard_baseline()
         .into_iter()
         .find(|(candidate, _)| *candidate == key)
@@ -448,33 +472,73 @@ fn primary_inventory_command(item: &ItemObservation) -> Option<CommandIntent> {
     }
 }
 
+pub(super) fn fact_tags(facts: &aihack_ai_contract::ItemFacts) -> Vec<String> {
+    let mut tags = Vec::new();
+    if let Some(slot) = facts.slot {
+        tags.push(format!("({})", slot.label()));
+    }
+    if let Some(value) = facts.bonus {
+        tags.push(format!("{value:+}"));
+    }
+    if let Some(uses) = facts.uses {
+        tags.push(format!("({uses} uses)"));
+    }
+    tags.push(
+        match facts.buc {
+            Some(aihack_ai_contract::BucStatus::Blessed) => "blessed",
+            Some(aihack_ai_contract::BucStatus::Uncursed) => "uncursed",
+            Some(aihack_ai_contract::BucStatus::Cursed) => "cursed",
+            None => "BUC?",
+        }
+        .to_string(),
+    );
+    if facts.erosion > 0 {
+        tags.push(
+            match facts.erosion {
+                1 => "rusty",
+                2 => "very rusty",
+                _ => "thoroughly rusty",
+            }
+            .into(),
+        );
+    }
+    tags
+}
+
+pub(super) fn bill_tag(facts: &aihack_ai_contract::ItemFacts) -> Option<String> {
+    let bill = facts.bill.as_ref()?;
+    let gold = bill.unit_price.saturating_mul(u32::from(facts.quantity));
+    Some(format!(
+        "(unpaid {gold}g {}:{})",
+        bill.origin.branch.display_name(),
+        bill.origin.depth
+    ))
+}
+
+pub(super) use aihack_runtime::adapter::item_name;
+
 pub(crate) fn item_observation_label(item: &ItemObservation) -> String {
     let mut parts = Vec::new();
     if item.quantity > 1 {
         parts.push(format!("{}x", item.quantity));
     }
-    if item.enchant_known && item.enchantment != 0 {
-        parts.push(format!("{:+}", item.enchantment));
-    }
-    if item.buc_known {
-        match item.buc {
-            aihack_ai_contract::BucStatus::Blessed => parts.push("blessed".to_string()),
-            aihack_ai_contract::BucStatus::Cursed => parts.push("cursed".to_string()),
-            aihack_ai_contract::BucStatus::Uncursed => {}
+    if item.facts.is_none() {
+        // 구형 인벤토리는 기존 접두사와 이름을 유지한다.
+        if item.enchant_known && item.enchantment != 0 {
+            parts.push(format!("{:+}", item.enchantment));
+        }
+        if item.buc_known {
+            match item.buc {
+                aihack_ai_contract::BucStatus::Blessed => parts.push("blessed".into()),
+                aihack_ai_contract::BucStatus::Cursed => parts.push("cursed".into()),
+                _ => {}
+            }
         }
     }
-    match item.erosion {
-        1 => parts.push("rusty".to_string()),
-        2 => parts.push("very rusty".to_string()),
-        3.. => parts.push("thoroughly rusty".to_string()),
-        0 => {}
-    }
-    if let Some(appearance) = &item.appearance {
-        parts.push(appearance.clone());
-    } else if let Some(name) = &item.name {
-        parts.push(name.clone());
-    } else {
-        parts.push(item_label(item.kind));
+    parts.push(item_name(item));
+    if let Some(facts) = &item.facts {
+        parts.extend(fact_tags(facts));
+        parts.extend(bill_tag(facts));
     }
     if item.tool_active {
         let tag = if item.kind == crate::domain::item::ItemKind::Blindfold {
@@ -490,7 +554,7 @@ pub(crate) fn item_observation_label(item: &ItemObservation) -> String {
     if item.contained_count > 0 {
         parts.push(format!("({} items)", item.contained_count));
     }
-    if item.unpaid {
+    if item.unpaid && item.facts.as_ref().and_then(|f| f.bill.as_ref()).is_none() {
         parts.push("(unpaid)".to_string());
     }
     parts.join(" ")

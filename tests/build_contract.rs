@@ -276,7 +276,7 @@ fn workspace_path_dependencies_are_versioned_for_cargo_deny() {
         let manifest = read_project_file(manifest_path);
         for line in manifest.lines().filter(|line| line.contains("{ path =")) {
             assert!(
-                line.contains("version = \"0.3.0\""),
+                line.contains("version = \"0.4.0\""),
                 "{manifest_path}의 내부 path dependency에는 현재 package version이 필요합니다: {line}"
             );
         }

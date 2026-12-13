@@ -18,6 +18,8 @@ impl CompileFixture {
         ));
         fs::create_dir_all(root.join("src")).unwrap();
         let project = Path::new(env!("CARGO_MANIFEST_DIR"));
+        // 외부 크레이트의 오프라인 검사가 캐시에 우연히 남은 전이 버전에 좌우되지 않게 한다.
+        fs::copy(project.join("Cargo.lock"), root.join("Cargo.lock")).unwrap();
         let runtime = project
             .join("crates/aihack-runtime")
             .display()

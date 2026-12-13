@@ -8,7 +8,7 @@ use std::{
 };
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-const CANDIDATE_DATE: &str = "2026-12-06";
+const CANDIDATE_DATE: &str = "2026-12-13";
 
 #[derive(Clone, Copy, Debug)]
 enum Fault {
@@ -86,7 +86,7 @@ impl Fixture {
             _ => CANDIDATE_DATE,
         };
         let metadata = format!(
-            "product=AIHack\nversion=0.3.0\ncommit=$Format:%H$\ncandidate_date={candidate_date}\nsource_license=NGPL\nmodification_notice=AIHACK-MODIFICATIONS-2026-12-06-01\nowner_approval=AIHACK-OWNER-2026-07-20-NGPL-01\n"
+            "product=AIHack\nversion=0.4.0\ncommit=$Format:%H$\ncandidate_date={candidate_date}\nsource_license=NGPL\nmodification_notice=AIHACK-MODIFICATIONS-2026-12-13-01\nowner_approval=AIHACK-OWNER-2026-07-20-NGPL-01\n"
         );
         fs::write(source.join("RELEASE-METADATA"), &metadata).unwrap();
         fs::write(
@@ -104,7 +104,7 @@ impl Fixture {
             let modifications = fs::read_to_string(source.join("MODIFICATIONS.md"))
                 .unwrap()
                 .replace(
-                    "Covered change period: `2025-05-20..2026-12-06`",
+                    "Covered change period: `2025-05-20..2026-12-13`",
                     "Covered change period: `2025-05-20..2026-12-05`",
                 );
             fs::write(source.join("MODIFICATIONS.md"), modifications).unwrap();
@@ -120,13 +120,13 @@ impl Fixture {
                 Fault::InvalidCalendarPeriod => "Covered change period: `2026-00-00..2026-99-99`",
                 Fault::InvalidCalendarDay => "Covered change period: `2026-02-30..2026-12-31`",
                 Fault::InvalidLeapDay => "Covered change period: `2025-02-29..2026-12-05`",
-                Fault::ReverseCalendarPeriod => "Covered change period: `2026-12-06..2026-12-05`",
+                Fault::ReverseCalendarPeriod => "Covered change period: `2026-12-13..2026-12-05`",
                 _ => unreachable!(),
             };
             let modifications = fs::read_to_string(source.join("MODIFICATIONS.md"))
                 .unwrap()
                 .replace(
-                    "Covered change period: `2025-05-20..2026-12-06`",
+                    "Covered change period: `2025-05-20..2026-12-13`",
                     replacement,
                 );
             fs::write(source.join("MODIFICATIONS.md"), modifications).unwrap();
@@ -141,7 +141,7 @@ impl Fixture {
             let modifications = fs::read_to_string(source.join("MODIFICATIONS.md"))
                 .unwrap()
                 .replace(
-                    "Covered change period: `2025-05-20..2026-12-06`",
+                    "Covered change period: `2025-05-20..2026-12-13`",
                     edge_period,
                 );
             fs::write(source.join("MODIFICATIONS.md"), modifications).unwrap();
@@ -178,8 +178,8 @@ impl Fixture {
         }
         let status = Command::new("git")
             .args(["commit", "-qm", "release fixture"])
-            .env("GIT_AUTHOR_DATE", "2026-12-06T12:00:00+09:00")
-            .env("GIT_COMMITTER_DATE", "2026-12-06T12:00:00+09:00")
+            .env("GIT_AUTHOR_DATE", "2026-12-13T12:00:00+09:00")
+            .env("GIT_COMMITTER_DATE", "2026-12-13T12:00:00+09:00")
             .current_dir(&source)
             .status()
             .unwrap();
@@ -195,7 +195,7 @@ impl Fixture {
         .unwrap()
         .trim()
         .to_owned();
-        let archive = output.join("aihack-0.3.0-source.zip");
+        let archive = output.join("aihack-0.4.0-source.zip");
         let status = Command::new("git")
             .args(["archive", "--format=zip"])
             .arg(format!("--output={}", archive.display()))
@@ -356,7 +356,7 @@ fn project_path(path: &str) -> PathBuf {
 }
 
 fn write_checksums(output: &Path) {
-    let script = r#"function Hash([string]$path){$stream=[IO.File]::OpenRead($path);try{$sha=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}}finally{$stream.Dispose()}}; $names=@('aihack.exe','aihack-headless.exe','LICENSE','NOTICE','MODIFICATIONS.md','PROJECT_OWNER_LICENSE_APPROVAL.md','RELEASE-METADATA','aihack-0.3.0-source.zip'); $lines=foreach($name in $names){(Hash (Join-Path $env:AIHACK_BUNDLE_OUTPUT $name))+'  '+$name}; Set-Content -Encoding Ascii (Join-Path $env:AIHACK_BUNDLE_OUTPUT 'SHA256SUMS') $lines"#;
+    let script = r#"function Hash([string]$path){$stream=[IO.File]::OpenRead($path);try{$sha=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}}finally{$stream.Dispose()}}; $names=@('aihack.exe','aihack-headless.exe','LICENSE','NOTICE','MODIFICATIONS.md','PROJECT_OWNER_LICENSE_APPROVAL.md','RELEASE-METADATA','aihack-0.4.0-source.zip'); $lines=foreach($name in $names){(Hash (Join-Path $env:AIHACK_BUNDLE_OUTPUT $name))+'  '+$name}; Set-Content -Encoding Ascii (Join-Path $env:AIHACK_BUNDLE_OUTPUT 'SHA256SUMS') $lines"#;
     let status = Command::new("powershell")
         .args(["-NoProfile", "-Command", script])
         .env("AIHACK_BUNDLE_OUTPUT", output)

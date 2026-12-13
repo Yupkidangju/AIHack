@@ -9,8 +9,8 @@ use std::{
 
 static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(1);
 const OWNER_APPROVAL_ID: &str = "AIHACK-OWNER-2026-07-20-NGPL-01";
-const MODIFICATION_NOTICE_ID: &str = "AIHACK-MODIFICATIONS-2026-12-06-01";
-const CANDIDATE_DATE: &str = "2026-12-06";
+const MODIFICATION_NOTICE_ID: &str = "AIHACK-MODIFICATIONS-2026-12-13-01";
+const CANDIDATE_DATE: &str = "2026-12-13";
 
 fn project_path(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(path)
@@ -33,6 +33,7 @@ enum BundleCase {
     StaleApprovalNotice,
     IncludedLegacy,
     SimilarLegacyName,
+    WindowsLines,
     MinimumYearCalendar,
     MaximumYearCalendar,
     CandidateBeforePeriodEnd,
@@ -108,7 +109,7 @@ impl BundleFixture {
         if matches!(case, BundleCase::StaleModificationPeriod) {
             replace_in_file(
                 &root.join("MODIFICATIONS.md"),
-                "Covered change period: `2025-05-20..2026-12-06`",
+                "Covered change period: `2025-05-20..2026-12-13`",
                 "Covered change period: `2025-05-20..2026-12-05`",
             );
         }
@@ -126,7 +127,7 @@ impl BundleFixture {
         if let Some(period) = edge_period {
             replace_in_file(
                 &root.join("MODIFICATIONS.md"),
-                "2025-05-20..2026-12-06",
+                "2025-05-20..2026-12-13",
                 period,
             );
             replace_in_file(
@@ -160,7 +161,7 @@ impl BundleFixture {
         fs::write(root.join(".gitattributes"), attributes).unwrap();
         fs::write(
             root.join("Cargo.toml"),
-            "[package]\nname = \"aihack-bundle-fixture\"\nversion = \"0.3.0\"\nlicense = \"NGPL\"\n",
+            "[package]\nname = \"aihack-bundle-fixture\"\nversion = \"0.4.0\"\nlicense = \"NGPL\"\n",
         )
         .unwrap();
         fs::create_dir_all(root.join("legacy_nethack_port_reference")).unwrap();
@@ -169,6 +170,13 @@ impl BundleFixture {
             "must not ship\n",
         )
         .unwrap();
+        if matches!(case, BundleCase::WindowsLines) {
+            for name in ["RELEASE-METADATA", "MODIFICATIONS.md"] {
+                let path = root.join(name);
+                let s = fs::read_to_string(&path).unwrap();
+                fs::write(path, s.replace("\r\n", "\n").replace('\n', "\r\n")).unwrap();
+            }
+        }
         if matches!(case, BundleCase::SimilarLegacyName) {
             fs::create_dir_all(root.join("legacy_nethack_port_reference_backup")).unwrap();
             fs::write(
@@ -201,8 +209,8 @@ impl BundleFixture {
         }
         let status = Command::new("git")
             .args(["commit", "-qm", "release fixture"])
-            .env("GIT_AUTHOR_DATE", "2026-12-06T12:00:00+09:00")
-            .env("GIT_COMMITTER_DATE", "2026-12-06T12:00:00+09:00")
+            .env("GIT_AUTHOR_DATE", "2026-12-13T12:00:00+09:00")
+            .env("GIT_COMMITTER_DATE", "2026-12-13T12:00:00+09:00")
             .current_dir(&root)
             .status()
             .unwrap();
@@ -244,7 +252,7 @@ impl BundleFixture {
             .replace("$Format:%H$", &commit)
             .replace("$Format:%cs$", candidate_date);
         fs::write(output.join("RELEASE-METADATA"), output_metadata).unwrap();
-        let archive = output.join("aihack-0.3.0-source.tar.gz");
+        let archive = output.join("aihack-0.4.0-source.tar.gz");
         let status = Command::new("git")
             .args([
                 "archive",
@@ -276,7 +284,7 @@ impl BundleFixture {
             "NOTICE",
             "MODIFICATIONS.md",
             "RELEASE-METADATA",
-            "aihack-0.3.0-source.tar.gz",
+            "aihack-0.4.0-source.tar.gz",
         ];
         if !matches!(case, BundleCase::MissingApprovalRecord) {
             names.push("PROJECT_OWNER_LICENSE_APPROVAL.md");
@@ -314,7 +322,7 @@ impl BundleFixture {
     fn rewrite_archive_with_path_alias(&self, alias: &str) {
         let unpacked = self.root.join("archive-rewrite");
         fs::create_dir_all(&unpacked).unwrap();
-        let archive = self.root.join("output/aihack-0.3.0-source.tar.gz");
+        let archive = self.root.join("output/aihack-0.4.0-source.tar.gz");
         let extract = Command::new("tar")
             .args([
                 "-xzf",
@@ -353,7 +361,7 @@ impl BundleFixture {
         let output = self.root.join("output");
         replace_in_file(
             &output.join("MODIFICATIONS.md"),
-            "Covered change period: `2025-05-20..2026-12-06`",
+            "Covered change period: `2025-05-20..2026-12-13`",
             &format!("Covered change period: `{start}..{end}`"),
         );
         replace_in_file(
@@ -363,7 +371,7 @@ impl BundleFixture {
         );
         let unpacked = self.root.join("calendar-rewrite");
         fs::create_dir_all(&unpacked).unwrap();
-        let archive = output.join("aihack-0.3.0-source.tar.gz");
+        let archive = output.join("aihack-0.4.0-source.tar.gz");
         assert!(Command::new("tar")
             .args([
                 "-xzf",
@@ -376,7 +384,7 @@ impl BundleFixture {
             .success());
         replace_in_file(
             &unpacked.join("MODIFICATIONS.md"),
-            "Covered change period: `2025-05-20..2026-12-06`",
+            "Covered change period: `2025-05-20..2026-12-13`",
             &format!("Covered change period: `{start}..{end}`"),
         );
         replace_in_file(
@@ -477,7 +485,7 @@ fn rewrite_checksums(output: &Path) {
         "MODIFICATIONS.md",
         "PROJECT_OWNER_LICENSE_APPROVAL.md",
         "RELEASE-METADATA",
-        "aihack-0.3.0-source.tar.gz",
+        "aihack-0.4.0-source.tar.gz",
     ];
     let hashes = Command::new("sha256sum")
         .args(names)
@@ -585,7 +593,7 @@ fn verifier_rejects_non_calendar_candidate_and_period_matrix() {
         ("2026-02-30", "2025-05-20", "2026-12-31"),
         ("2025-02-29", "2025-01-01", "2025-12-31"),
         ("2026-11-25", "2026-00-00", "2026-99-99"),
-        ("2026-12-05", "2026-12-06", "2026-12-05"),
+        ("2026-12-05", "2026-12-13", "2026-12-05"),
         ("0000-06-15", "0000-01-01", "0000-12-31"),
     ] {
         let fixture = BundleFixture::new(BundleCase::Complete);
@@ -724,4 +732,16 @@ fn verifier_rejects_an_expected_name_hard_link_without_mutating_its_other_name()
         "release verifier must reject an expected-name hard link"
     );
     assert_eq!(fs::read(victim).unwrap(), original);
+}
+
+#[test]
+fn verifier_accepts_crlf_records() {
+    let fixture = BundleFixture::new(BundleCase::WindowsLines);
+    let output = fixture.verify();
+    assert!(
+        output.status.success(),
+        "CRLF metadata was rejected: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }

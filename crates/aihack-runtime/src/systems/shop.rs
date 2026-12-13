@@ -57,12 +57,19 @@ pub fn sell_price_for_world(world: &GameWorld, data: &ItemData) -> u32 {
         .unwrap_or_else(|| sell_price(data))
 }
 
-pub fn can_stack_buy(world: &GameWorld, kind: ItemKind) -> bool {
-    find_buy_stack(world, kind).is_some()
-}
-
-pub fn can_buy_slot(world: &GameWorld, kind: ItemKind) -> bool {
-    world.inventory.has_free_slot() || can_stack_buy(world, kind)
+// 미확인 속성은 구매 시도를 막지 않는다. 실제 병합은 buy에서만 판정한다.
+pub fn can_attempt_buy(inventory: &[aihack_ai_contract::ItemObservation], kind: ItemKind) -> bool {
+    inventory.len() < aihack_core::domain::inventory::MAX_INVENTORY_SLOTS
+        || (kind.is_stackable()
+            && inventory.iter().any(|entry| {
+                entry.kind == kind
+                    && !entry.unpaid
+                    && entry.artifact_id.is_none()
+                    && entry.quantity < MAX_ITEM_STACK
+                    && entry.erosion == 0
+                    && (!entry.buc_known || entry.buc == BucStatus::Uncursed)
+                    && (!entry.enchant_known || entry.enchantment == 0)
+            }))
 }
 
 fn find_buy_stack(
@@ -84,6 +91,8 @@ fn find_buy_stack(
             && entity.item_unpaid() != Some(true)
             && entity.item_buc().unwrap_or(BucStatus::Uncursed) == BucStatus::Uncursed
             && entity.item_enchantment().unwrap_or(0) == 0
+            && entity.item_erosion() == Some(0)
+            && entity.item_artifact_id().is_none()
             && qty < MAX_ITEM_STACK
         {
             Some((entry.item, entry.letter, qty + 1))
@@ -112,8 +121,6 @@ pub fn buy(seed: u64, world: &mut GameWorld, kind: ItemKind) -> Result<Vec<GameE
         let player_id = world.player_id;
         let entities = &mut world.state_mut().entities;
         entities.set_item_quantity(item_id, next_qty);
-        entities.set_item_buc_known(item_id, true);
-        entities.set_item_enchant_known(item_id, true);
         world.state_mut().gold -= price;
         return Ok(vec![
             GameEvent::ItemPickedUp {
@@ -198,6 +205,7 @@ pub fn sell(seed: u64, world: &mut GameWorld, item: EntityId) -> Result<Vec<Game
             world.state_mut().entities.set_item_tool_active(item, false);
         }
     }
+    items::check_detachable(world, item)?;
     let price = sell_price_for_world(world, &data);
     let log_name = shop_item_log_name(seed, world, data.kind);
     items::consume_one_from_inventory(world, item)?;

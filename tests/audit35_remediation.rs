@@ -952,7 +952,6 @@ fn maj04_character_creation_60x24_all_13_roles_keys_mouse_dynamic_stats() {
     );
     click_ui(&mut cycle, &clock, "Press Enter to Start", 60, 24);
     click_ui(&mut cycle, &clock, "[Tab] Next", 60, 24);
-    click_ui(&mut cycle, &clock, "[Tab] Next", 60, 24);
     click_ui(&mut cycle, &clock, "[R] Race:", 60, 24);
     click_ui(&mut cycle, &clock, "Press Enter to confirm", 60, 24);
     assert_eq!(cycle.run_state(), RunState::Playing);

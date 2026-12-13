@@ -97,6 +97,19 @@ pub fn unpaid_item_price(world: &GameWorld, item: EntityId) -> u32 {
     unpaid_item_price_for_data(world.campaign, data)
 }
 
+/// 습득 기록과 원점포의 청구·환불에 동일한 수량과 합계를 사용한다.
+pub fn unpaid_stack_price(world: &GameWorld, item: EntityId) -> (u16, u32) {
+    let quantity = world
+        .entities
+        .get(item)
+        .and_then(|e| e.item_quantity())
+        .unwrap_or(1);
+    (
+        quantity,
+        unpaid_item_price(world, item).saturating_mul(u32::from(quantity)),
+    )
+}
+
 pub fn priest_donation_fee(world: &GameWorld) -> u32 {
     let level = world.campaign.map(|c| c.level()).unwrap_or(1);
     (u32::from(level).saturating_mul(20)).clamp(20, 200)

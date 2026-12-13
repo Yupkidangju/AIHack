@@ -397,7 +397,22 @@ fn p9_1_tools_keys_dig_lamp_blindfold_whistle_and_unicorn_horn() {
         .filter(|t| t.visible)
         .count();
     assert!(lit_visible_count > dark_visible_count);
+    let lit_only = lamp_sess
+        .observation()
+        .visible_tiles
+        .iter()
+        .find(|t| t.visible && t.pos.chebyshev_distance(dark_pos) > 2)
+        .unwrap()
+        .pos;
+    assert!(aihack_runtime::systems::vision::is_visible(
+        lamp_sess.world(),
+        lit_only
+    ));
     let out2 = lamp_sess.submit(C::Wait);
+    assert!(!aihack_runtime::systems::vision::is_visible(
+        lamp_sess.world(),
+        lit_only
+    ));
     assert!(out2.accepted);
     assert_eq!(
         lamp_sess
@@ -455,7 +470,20 @@ fn p9_1_tools_keys_dig_lamp_blindfold_whistle_and_unicorn_horn() {
     let bobs = blind_sess.observation();
     assert!(bobs.player.blindfolded);
     assert_eq!(bobs.visible_tiles.iter().filter(|t| t.visible).count(), 1);
-    assert!(bobs.visible_entities.iter().any(|e| e.entity == bat_id));
+    let sensed = bobs
+        .visible_entities
+        .iter()
+        .find(|e| e.entity == bat_id)
+        .unwrap();
+    assert_eq!(sensed.glyph, Some('?'));
+    assert_eq!(sensed.hp, None);
+    assert_eq!(sensed.faction, None);
+    let llm = aihack_llm::service::LlmObservationView::from(&bobs);
+    assert!(llm
+        .visible_entities
+        .iter()
+        .any(|e| e.entity == bat_id && e.kind.is_none()));
+    assert_eq!(llm.visible_tiles.len(), 1);
     assert!(
         blind_sess
             .submit(C::Apply {

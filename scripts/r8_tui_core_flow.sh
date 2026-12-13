@@ -33,10 +33,15 @@ tmux new-session -d -s "$SESSION" -x 120 -y 36 \
 wait_for_text "Press Enter to Start"
 tmux send-keys -t "$SESSION" Enter
 wait_for_text "Character Creation"
-tmux send-keys -t "$SESSION" Enter
+sleep 0.65
+tmux send-keys -t "$SESSION" 0
 wait_for_text "LLM: OFF"
+sleep 0.65
 tmux send-keys -t "$SESSION" i
-wait_for_text "[i] Inventory"
+wait_for_text "INVENTORY"
+sleep 0.65
+tmux send-keys -t "$SESSION" Escape
+sleep 0.65
 
 game_over=false
 for _ in $(seq 1 300); do
@@ -51,6 +56,7 @@ done
 
 tmux send-keys -t "$SESSION" N
 wait_for_text "Press Enter to Start"
+sleep 0.65
 tmux send-keys -t "$SESSION" q
 for _ in $(seq 1 100); do
     [[ -s "$EXIT_FILE" ]] && break

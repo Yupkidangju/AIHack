@@ -550,7 +550,7 @@ pub fn cast_at(
                 .collect();
             let count = positions.len();
             if let Some(lvl) = world.state_mut().levels.get_mut(level) {
-                lvl.mark_explored(&positions);
+                lvl.mark_mapped(&positions);
             }
             events.push(GameEvent::Message {
                 priority: MessagePriority::Info,
@@ -886,16 +886,17 @@ pub fn cast_at(
 pub(crate) fn reveal_entire_level_map(world: &mut GameWorld) -> Vec<GameEvent> {
     let level = world.current_level();
     let map = world.map(level);
-    let mut positions = Vec::with_capacity((map.width * map.height).max(0) as usize);
+    let mut positions = Vec::with_capacity(map.tile_count());
     for y in 0..map.height {
         for x in 0..map.width {
             positions.push(Pos { x, y });
         }
     }
+    let events = traps::reveal_all_hidden_tiles(world);
     if let Some(lvl) = world.state_mut().levels.get_mut(level) {
-        lvl.mark_explored(&positions);
+        lvl.mark_mapped(&positions);
     }
-    traps::reveal_all_hidden_tiles(world)
+    events
 }
 
 pub(crate) fn carve_interior_walls(

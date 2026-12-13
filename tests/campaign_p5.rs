@@ -987,18 +987,23 @@ fn p5c_tui_headless_and_legacy_v1_preservation() {
             render_panels::inspect_lines(&ui_sess.observation(), Some(pos), UiPanel::Inspect, &[]);
         assert!(lines.iter().any(|l| l.starts_with(expected)));
     }
-    let unrevealed_ctas = input::inventory_panel_ctas(&ui_sess.observation());
-    assert!(!unrevealed_ctas
-        .iter()
-        .any(|c| c.label.contains("blessed") || c.label.contains("cursed")));
+    // 시작 장비의 uncursed와 구별하고 같은 개체의 감정 전후를 대조한다.
     let revealed_sess = GameSession::from_save_data(revealed_save).unwrap();
-    let inv_ctas = input::inventory_panel_ctas(&revealed_sess.observation());
-    assert!(inv_ctas
-        .iter()
-        .any(|c| c.label.contains("+1 blessed short sword")));
-    assert!(inv_ctas
-        .iter()
-        .any(|c| c.label.contains("-1 cursed dagger")));
+    for (session, sword, dagger) in [
+        (&ui_sess, "short sword BUC?", "dagger BUC?"),
+        (&revealed_sess, "short sword +1 blessed", "dagger -1 cursed"),
+    ] {
+        let obs = session.observation();
+        let rows = input::inventory_panel_ctas(&obs);
+        for (id, expected) in [(blessed_sword, sword), (cursed_dagger, dagger)] {
+            let index = obs.inventory.iter().position(|i| i.item == id).unwrap();
+            let label = &rows[index].label;
+            assert_eq!(
+                label,
+                &format!("{} {expected}", obs.inventory[index].letter.0)
+            );
+        }
+    }
 
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 28)).unwrap();
     let mut app = TuiApp::new(ui_sess, UiRuntimeConfig::default());

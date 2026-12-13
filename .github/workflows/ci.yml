@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
   quality:
     name: ${{ matrix.os }} quality gate
@@ -24,6 +29,9 @@ jobs:
         uses: dtolnay/rust-toolchain@75be91dd2711b583df57c31d0873b4145c89f1d9
         with:
           components: rustfmt, clippy
+      - name: Check release identity and modification period
+        shell: bash
+        run: python -B scripts/check_candidate.py --commit "$GITHUB_SHA"
       - name: Verify locked metadata
         run: cargo metadata --locked --no-deps --format-version 1
       - name: Check formatting
@@ -31,7 +39,7 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run tests
-        run: cargo test --workspace --all-targets --locked
+        run: cargo test --workspace --all-targets --locked --config profile.test.package.aihack-runtime.opt-level=1 --config profile.test.package.aihack-core.opt-level=1
       - name: Verify dependency exception expiry and graph
         run: cargo test --locked -p aihack --test dependency_exception_gate
       - name: Verify duplicate dependency budget
@@ -51,9 +59,29 @@ jobs:
         run: cargo install --locked cargo-audit --version 0.22.1
       - name: Audit RustSec advisories
         run: cargo audit
+      - name: Audit Desktop lockfile
+        run: cargo audit --no-fetch -f apps/aihack-desktop/src-tauri/Cargo.lock
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny --version 0.19.4
       - name: Check licenses, bans, and sources
         run: cargo deny check licenses bans sources
       - name: Ensure the lockfile stays unchanged
-        run: git diff --exit-code -- Cargo.lock
+        run: git diff --exit-code -- Cargo.lock apps/aihack-desktop/src-tauri/Cargo.lock
+      - name: Verify exported source for this exact commit
+        shell: bash
+        run: |
+          set -eu
+          suffix=tar.gz
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix=zip; fi
+          python -B scripts/check_candidate.py --commit "$GITHUB_SHA" --archive "output/aihack-0.4.0-source.$suffix"
+          tar -czf "target/verified-$RUNNER_OS-$GITHUB_SHA.tar.gz" output
+      - name: Retain the OS verification bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-${{ runner.os }}-${{ github.sha }}
+          path: target/verified-${{ runner.os }}-${{ github.sha }}.tar.gz
+          if-no-files-found: error
+
+  windows-products:
+    needs: quality
+    uses: ./.github/workflows/desktop.yml

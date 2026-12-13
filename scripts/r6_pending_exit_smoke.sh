@@ -46,9 +46,9 @@ tmux new-session -d -s "$SESSION" -x 80 -y 24 \
 
 sleep 0.15
 tmux send-keys -t "$SESSION" Enter
-sleep 0.08
-tmux send-keys -t "$SESSION" Enter
-sleep 0.08
+sleep 0.65
+tmux send-keys -t "$SESSION" 0
+sleep 0.65
 tmux send-keys -t "$SESSION" G
 
 WAIT_SEEN=0
@@ -61,8 +61,13 @@ for _ in $(seq 1 100); do
 done
 [[ "$WAIT_SEEN" -eq 1 ]]
 
+sleep 0.65
+tmux send-keys -t "$SESSION" Q
+sleep 0.65
+tmux capture-pane -p -t "$SESSION" | grep -Fq 'Quit this run?'
+tmux capture-pane -p -t "$SESSION" | grep -Fq 'LLM: WAIT'
 START_MS=$(monotonic_ms)
-tmux send-keys -t "$SESSION" q
+tmux send-keys -t "$SESSION" y
 
 RESTORED_BEFORE_EXIT=0
 for _ in $(seq 1 100); do

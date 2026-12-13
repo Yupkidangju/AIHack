@@ -1,6 +1,60 @@
 # AIHack
 
-> Current code: Cargo 0.3.0 · Release audit target: 0.3.0 · Updated: 2026-08-25
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+> Current code: Cargo 0.4.0
+
+[소스 압축 해제 후 검증 / Verifying exported source](docs/V04_RELEASE_CANDIDATE.md) · From the extracted source root, run `bash scripts/r8_checkpoint.sh --export SHA YYYY-MM-DD` with the independently confirmed commit and date. For a preview use `--preview WORKTREE-ID YYYY-MM-DD`. The no-argument check is for a repository checkout.
+
+## 한국어
+
+Windows x64에서 Classic은 aihack.exe, Desktop은 aihack-desktop.exe를 실행한다. Desktop은 Microsoft Edge WebView2 Runtime이 필요하다. 오프라인에서는 다른 PC에서 [Evergreen Standalone Installer x64](https://developer.microsoft.com/microsoft-edge/webview2/)를 준비하거나 Classic을 사용한다. 두 앱은 번갈아 같은 --save-dir을 지정하고 L로 불러온다. [패키지와 검증 조건](docs/V04_P10_RELEASE.md)을 참고한다. preview 파일은 검증용이다.
+
+캠페인에서 i → 가방 문자를 누르면 장비 위치와 확인된 강화·사용 횟수, 미결제 금액을 볼 수 있다. BUC?는 축복·저주 여부가 미확인이라는 뜻이다.
+
+Rust ASCII 로그라이크. 개발판은 타이틀 Enter 후 생성 화면에서 Enter 또는 1로 기사 캠페인(24층)을 시작한다. 0 또는 [0] Legacy는 구형 2층이다. 지도는 방 바닥(.), 복도(#), 벽(- 또는 |), 닫힌 문(+), 열린 문(/)을 구분한다. yuhjklbn 이동, 점 대기, ? 명령, i 가방, M 기록, g 분수·싱크대 음용, q 목록에서 0은 물 마시기, 물약은 가방 문자로 선택, Q 종료 확인. S/L은 runtime/tui/quick-save.json에 저장·로드한다. --save-dir로 변경할 수 있고 종료 시 자동 저장하지 않는다. 개발판은 화살표 4방향, 숫자패드 789/46/123 또는 Home·PgUp·End·PgDn을 포함한 탐색 키 8방향을 지원한다. 5는 대기다. 숫자열도 같은 입력으로 처리한다. 직업·목록에서는 선택과 페이지 이동이 우선한다. 시야 밖은 마지막으로 본 지형을 흐리게 표시하며, 감각으로만 감지한 개체는 ?로 표시한다. 인접 관계는 INSPECT에서, 공개된 최근 행동은 M에서 확인한다. 목록은 현재 페이지의 키만 받는다. PgUp/PgDn·<·>·휠로 페이지를 바꾼다. 용기와 꺼내기는 1~9, 0을 사용한다. Tauri v2.13 Desktop은 공통 엔진의 게임 화면을 제공한다. I로 조사하고 +/−로 확대·축소한다. 가방에서 이름과 상태로 검색하고 용기 내용물을 선택할 수 있다. Desktop에서 저장할 슬롯이 없으면 시작 전에 취소하거나 기존 저장을 선택할 수 있다. 저장 없이 진행하면 종료·타이틀 복귀·불러오기 때 새 진행을 잃는다. Desktop에서는 기존 파일이나 외부에서 바뀐 파일을 덮어쓰기 전에 먼저 불러와야 한다. 잠금만 발생한 경우 해제 후 다시 조회하고 저장할 수 있다. L은 현재 진행을 저장 파일로 교체하므로 주의한다. Desktop에서 두 슬롯이 모두 보호되면 시작 전에 취소하거나 기존 저장을 선택할 수 있다. 저장 없이 시작하면 종료·타이틀 복귀·불러오기 때 새 진행을 잃는다. Windows Desktop은 WebView2가 필요하며 Classic은 단일 EXE를 유지한다.
+
+~~~text
+cargo run --locked -p aihack-tui --bin aihack -- --seed 42
+cargo run --locked -p aihack-headless --bin aihack-headless -- --seed 42 --turns 1000 --policy survival-v1
+~~~
+
+[제품 계약](spec.md) · [Desktop 조작](docs/V04_P8_DESKTOP.md) · [Classic과 Desktop 저장 교환](docs/V04_P9_EXCHANGE.md) · [빌드](BUILD_GUIDE.md) · [변경 이력](CHANGELOG.md) · [출처](PROVENANCE.md)
+
+## English
+
+In campaign mode, press i and an inventory letter to inspect the equipped slot, known bonuses, remaining uses when known, and unpaid cost. BUC? means the blessing or curse is unknown.
+
+In the development build, press Enter at the title, then Enter or 1 for the 24-level Knight campaign, or 0 for the two-level legacy game. Rooms use dots and corridors use #. S/L saves or loads runtime/tui/quick-save.json. No autosave. Development build: arrows and keypad 789/46/123 move or choose a direction. 5 waits during play. Dim cells show remembered terrain. A ? marks a sensed creature. INSPECT shows relationships and M opens recent messages. In play, g drinks from a fountain or sink. In the q menu, 0 drinks water and g selects potion g if present. List keys select the current page only. Use PgUp/PgDn or the wheel. Containers and their contents use 1–9, then 0. Tauri v2.13 Desktop shares the Rust engine. Use I to inspect, +/− to zoom, and Pack to filter and select items. With no writable slot, cancel or load a game before starting. If you play without saving, quitting, returning to the title or loading a game loses progress. In Desktop, load existing or externally changed saves before writing to the same slot. After a temporary lock, refresh and retry. Loading replaces the current run. If both slots are protected, cancel or load an existing game before starting. Playing without saving loses progress on exit, return to title or load. Windows Desktop will require WebView2.
+
+## 日本語
+
+キャンペーンでは i の後に所持品の文字を押すと、装備部位、判明した強化値や残り使用回数、未払い額を確認できる。BUC? は祝福・呪いの状態が不明なことを示す。
+
+開発版ではタイトルで Enter、次に Enter または 1 で騎士の24階層、0 で旧2階層です。部屋は点、通路は # です。S/L で runtime/tui/quick-save.json を保存・読込します。自動保存はありません。開発版では矢印とテンキー 789/46/123 で移動・方向選択、5 で待機します。記憶した地形は暗く、感知だけした生物は ? で表示します。INSPECT は関係、M は履歴です。通常時は g で泉・流し台の水を飲みます。q 一覧では水は 0、薬は持ち物の文字で選びます。一覧は表示中のページだけ選択できます。PgUp/PgDn またはホイールで移動し、容器と中身は 1～9、0 で選びます。Tauri v2.13 Desktop は共通エンジンを使います。I で調査、+/− で拡大・縮小し、Pack で所持品を検索・選択できます。保存先がない場合、開始前にキャンセルまたはロードを選択できます。保存せずに進めると終了・タイトル復帰・ロード時に進行が失われます。Desktop では既存または外部で変更されたセーブを先にロードしてください。一時ロック解除後は再取得して再試行できます。ロードすると現在の進行が置き換わります。両方のスロットが保護中なら、開始前にキャンセルまたはロードを選べます。保存せずに遊ぶと終了・タイトル復帰・ロード時に進行が失われます。Windows 版 Desktop には WebView2 が必要です。
+
+## 繁體中文
+
+戰役中按 i 再按物品字母，可查看裝備部位、已知強化值與剩餘使用次數及未付金額。BUC? 表示祝福或詛咒狀態未知。
+
+開發版在標題畫面按 Enter，再按 Enter 或 1 開始騎士 24 層戰役，按 0 進入舊版 2 層。房間用點、走廊用 # 表示。S/L 存取 runtime/tui/quick-save.json，無自動儲存。開發版支援方向鍵與數字鍵盤 789/46/123 移動及選擇方向，5 等待。記憶地形以暗色顯示，僅感知到的生物以 ? 顯示。INSPECT 顯示關係，M 查看訊息。遊戲中按 g 從噴泉或水槽喝水。q 清單中按 0 喝水，藥水用物品字母選擇。清單只接受目前頁面的按鍵。用 PgUp/PgDn 或滾輪換頁，容器與內容物用 1–9、0 選取。Tauri v2.13 Desktop 共用 Rust 引擎。按 I 調查、+/− 縮放，在 Pack 搜尋並選取物品。無可用存檔欄位時，可在開始前取消或載入舊檔。若不存檔，退出、返回標題或載入時會失去進度。桌面版需先載入既有或外部變更的存檔才能覆寫。暫時鎖定解除後可重新整理再試。載入將取代目前進度。兩個欄位皆受保護時，可在開始前取消或載入舊檔。若不存檔，退出、返回標題或載入時會失去進度。Windows 桌面版需要 WebView2。
+
+## 简体中文
+
+战役中按 i 再按物品字母，可查看装备部位、已知强化值与剩余使用次数及未付金额。BUC? 表示祝福或诅咒状态未知。
+
+开发版在标题画面按 Enter，再按 Enter 或 1 开始骑士 24 层战役，按 0 进入旧版 2 层。房间用点、走廊用 # 表示。S/L 读写 runtime/tui/quick-save.json，无自动保存。开发版支持方向键和数字键盘 789/46/123 移动及选择方向，5 等待。记忆地形以暗色显示，仅感知到的生物以 ? 显示。INSPECT 显示关系，M 查看消息。游戏中按 g 从喷泉或水槽喝水。q 列表中按 0 喝水，药水用物品字母选择。列表只接受当前页的按键。用 PgUp/PgDn 或滚轮翻页，容器与内容物用 1–9、0 选择。Tauri v2.13 Desktop 共用 Rust 引擎。按 I 调查、+/− 缩放，在 Pack 搜索并选择物品。没有可用存档栏位时，可在开始前取消或读取旧档。若不保存，退出、返回标题或读取时会失去进度。桌面版需先读取现有或外部变更的存档才能覆盖。临时锁定解除后可刷新重试。读取将替换当前进度。两个栏位均受保护时，可在开始前取消或读取旧档。若不保存，退出、返回标题或读取时会失去进度。Windows 桌面版需要 WebView2。
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
+# AIHack
+
+> Current code: Cargo 0.4.0 · Release audit target: 0.4.0 · Updated: 2026-12-13
 
 ## 한국어
 
@@ -212,3 +266,5 @@ cargo run --locked -p aihack-headless --bin aihack-headless -- --seed 42 --turns
 ```
 
 TUI 由 `default-run = "aihack"` 选择；headless 使用 `-p aihack-headless --bin aihack-headless` 指定 package 和 binary。实现顺序和文档列表请参阅韩文部分。
+
+</details>

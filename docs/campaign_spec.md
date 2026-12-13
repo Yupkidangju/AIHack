@@ -1,3 +1,18 @@
+# AIHack 캠페인 현행 기준
+
+R8/R9 [Audit 32](../docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](../docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](../docs/V04_BASELINE.md) · [V04-P0~P10](../IMPLEMENTATION_ROADMAP.md)
+
+[제품](../spec.md)의 캠페인 세부 규칙은 아래 Stage 7~7.7의 최신 시정 순으로 적용하고 그 이전 규칙은 충돌하지 않는 범위에서 승계한다. [BranchGraph](../crates/aihack-core/src/domain/level.rs)의 Main 6, Mines 2, Sokoban 4, Quest 3, Gehennom 4, Planes 5가 총 24층이다. 13직업·5종족의 허용 조합과 초기 운반 한도, 상점별 채무, 감정 단계, 승천 조건은 [행동표](V04_BEHAVIOR.md)에서 검증한다.
+
+[save.rs](../crates/aihack-runtime/src/save.rs)에서 캠페인 V4, 지원 P12 V3의 메모리 승격, 비캠페인 V1을 구분한다. 초기 V2 지원을 전제하지 않는다. 새 기억 상태가 필요하면 기존 저장은 마지막 관측을 증명할 수 없는 필드를 미상으로 읽고 원본을 보존한다. 장기 형식은 P2~3에서 호환 fixture와 함께 확정한다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # Campaign P1–P3 계약
 
 2026-09-05. 사용자 승인 범위는 역할·성장·탐험·승천을 연결한 P3까지의 구현이다. 다음 수치는 첫 캠페인의 설계값이며 NetHack 공식 balance 복제를 주장하지 않는다.
@@ -427,3 +442,5 @@ P1–P6 캠페인 위에 제단·마나(MP)/주문, 시드별 미식별 외형·
 - **`ScrollLevelTeleport` 상점/소코반 가드 & Turn>0 `PotionGainLevel` 경계 (`SEC-F005`)**:
   - `items.rs` `ScrollLevelTeleport`는 `BranchId::Sokoban`에서 층 건너뛰기를 차단(두루마리 소비 + 안내 메시지)하고, 층 이동 직전 `npc::check_shop_theft_on_move_or_stairs(world, true)`를 호출해 미결제 채무 이탈 시 상점주인을 적대화한다.
   - `campaign.rs`의 Turn>0 `PotionGainLevel` 세이브 검증은 실제 소비(`Consumed`) `PotionGainLevel` 근거를 요구하도록 경계를 강화한다.
+
+</details>

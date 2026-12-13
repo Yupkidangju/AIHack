@@ -13,22 +13,58 @@ use aihack_core::{
     run_state::RunState,
 };
 
-use crate::{
-    systems::{
-        doors::door_state_in_direction,
-        movement::{
-            is_bump_attack_for_legal_action, is_friendly_swap_for_legal_action,
-            is_passable_for_legal_action,
-        },
-        vision::visible_positions,
-    },
-    world::GameWorld,
-};
+use crate::{systems::vision::visible_positions, world::GameWorld};
 
 pub use aihack_ai_contract::{
     ActionSpace, ContainerItemObservation, EntityObservation, ItemObservation, Observation,
     PlayerObservation, RunStateSummary, TileObservation, OBSERVATION_SCHEMA_VERSION,
 };
+
+pub(crate) const PUBLIC_EVENT_LIMIT: usize = 8;
+
+/// 비공개 이동의 시작점이나 도착점이 나중에 시야에 들어와도 과거 이벤트를 소급 공개하지 않는다.
+pub(crate) fn event_is_public(world: &GameWorld, event: &GameEvent, witnessed: bool) -> bool {
+    use crate::systems::vision::{can_see_actor, is_visible};
+    let player = world.player_id();
+    match *event {
+        GameEvent::TurnStarted { .. } => witnessed,
+        GameEvent::EntityMoved { entity, from, to } => {
+            entity == player
+                || (witnessed
+                    && can_see_actor(world, entity)
+                    && is_visible(world, from)
+                    && is_visible(world, to))
+        }
+        GameEvent::LevelChanged { entity, .. } => entity == player,
+        GameEvent::DoorChanged { pos, .. } | GameEvent::DoorKicked { pos } => {
+            is_visible(world, pos)
+        }
+        GameEvent::TileRevealed { pos, .. } => {
+            witnessed
+                && world
+                    .levels
+                    .get(world.current_level())
+                    .is_some_and(|level| level.is_explored(pos))
+        }
+        GameEvent::EntityHealed { entity, .. } | GameEvent::EntityDied { entity, .. } => {
+            entity == player || (witnessed && can_see_actor(world, entity))
+        }
+        GameEvent::AttackResolved {
+            attacker, defender, ..
+        } => {
+            attacker == player
+                || defender == player
+                || (witnessed && can_see_actor(world, defender))
+        }
+        GameEvent::PassiveAttackTriggered { target, .. } => {
+            target == player || (witnessed && can_see_actor(world, target))
+        }
+        GameEvent::TrapTriggered { entity, .. } => {
+            entity == player || (witnessed && can_see_actor(world, entity))
+        }
+        _ => witnessed,
+    }
+}
 
 fn tile_engraving(world: &GameWorld, pos: Pos) -> Option<String> {
     world.campaign?;
@@ -83,24 +119,32 @@ pub fn from_world(
         })
         .collect::<Vec<_>>();
     if let Some(level) = world.levels.get(world.current_level()) {
-        for pos in level.explored_positions() {
+        for memory in &level.remembered {
+            let pos = memory.pos;
             if !visible_set.contains(&pos) {
-                if let Ok(tile) = level.map.tile(pos) {
-                    visible_tiles.push(TileObservation {
-                        pos,
-                        rel: world.player_pos().delta_to(pos),
-                        tile: tile.observation_equivalent(),
-                        visible: false,
-                        engraving: tile_engraving(world, pos),
-                        altar_alignment: tile_altar_alignment(world, pos, tile),
-                    });
-                }
+                visible_tiles.push(TileObservation {
+                    pos,
+                    rel: world.player_pos().delta_to(pos),
+                    tile: memory.tile,
+                    visible: false,
+                    engraving: memory.engraving.clone(),
+                    altar_alignment: memory.altar_alignment,
+                });
             }
         }
     }
     visible_tiles.sort_by_key(|tile| (tile.pos.y, tile.pos.x));
 
-    let legal_actions = legal_actions(world, run_state, turn);
+    let visible_entities = visible_entities(seed, world);
+    let inventory = inventory_observations(seed, world);
+    let legal_actions = legal_actions(
+        world,
+        run_state,
+        turn,
+        &visible_tiles,
+        &visible_entities,
+        &inventory,
+    );
     Observation {
         campaign: world
             .campaign
@@ -163,17 +207,19 @@ pub fn from_world(
         seed,
         turn,
         current_level: world.current_level(),
+        map_dimensions: Some((world.current_map().width, world.current_map().height)),
         run_state: run_state_summary(run_state),
         player: player_observation(world),
         player_pos: world.player_pos(),
         visible_tiles,
-        visible_entities: visible_entities(seed, world),
-        inventory: inventory_observations(seed, world),
+        visible_entities,
+        inventory,
         container_items: container_observations(seed, world),
         last_events: event_log
             .iter()
             .rev()
-            .take(8)
+            .filter(|event| event_is_public(world, event, false))
+            .take(PUBLIC_EVENT_LIMIT)
             .cloned()
             .collect::<Vec<_>>()
             .into_iter()
@@ -183,6 +229,8 @@ pub fn from_world(
             commands: legal_actions
                 .iter()
                 .copied()
+                // Buy는 ID 대신 종류를 담는다. 내부 선택은 허용하되 미식별 종류를 외부에 전송하지 않는다.
+                .filter(|action| !matches!(action, CommandIntent::Buy { kind } if !world.is_item_identified(*kind)))
                 .take(64)
                 .map(ActionIntent::Command)
                 .collect(),
@@ -255,6 +303,43 @@ fn player_observation(world: &GameWorld) -> PlayerObservation {
     }
 }
 
+/// 한 개체의 공개 지식만 투영한다. 종류 발견과 수치 감정은 서로 독립적이다.
+fn item_facts(
+    world: &GameWorld,
+    entity: &crate::domain::entity::Entity,
+) -> Option<aihack_ai_contract::ItemFacts> {
+    use aihack_ai_contract::{ItemBill, ItemFacts};
+    world.campaign?;
+    let (kind, data, location, _, charges) = entity.item()?;
+    let numeric = entity.item_enchant_known() == Some(true);
+    let enhanced = matches!(
+        data.class,
+        ItemClass::Armor | ItemClass::Weapon | ItemClass::Rock
+    ) || (world.is_item_identified(kind) && kind == ItemKind::RingProtection);
+    let bill = if entity.item_unpaid() == Some(true) {
+        let origin = entity
+            .item_unpaid_level()
+            .or_else(|| location.map_position().map(|(level, _)| level));
+        origin.map(|origin| ItemBill {
+            origin,
+            unit_price: crate::systems::npc::unpaid_item_price(world, entity.id),
+        })
+    } else {
+        None
+    };
+    Some(ItemFacts {
+        quantity: entity.item_quantity().unwrap_or(1),
+        buc: entity
+            .item_buc()
+            .filter(|_| entity.item_buc_known() == Some(true)),
+        bonus: entity.item_enchantment().filter(|_| numeric && enhanced),
+        uses: charges.filter(|_| numeric),
+        erosion: entity.item_erosion().unwrap_or(0),
+        slot: world.inventory.slot_of(entity.id),
+        bill,
+    })
+}
+
 fn visible_entities(seed: u64, world: &GameWorld) -> Vec<EntityObservation> {
     let visible = visible_positions(world);
     let has_telepathy = world.campaign.is_some()
@@ -290,7 +375,11 @@ fn visible_entities(seed: u64, world: &GameWorld) -> Vec<EntityObservation> {
                     {
                         return None;
                     }
-                    let (glyph, name, color) = if world.campaign.is_some() {
+                    let seen = visible.contains(&pos)
+                        && (entity.actor_invisible() != Some(true) || world.has_see_invisible());
+                    let (glyph, name, color) = if !seen {
+                        (Some('?'), Some("sensed creature".to_owned()), None)
+                    } else if world.campaign.is_some() {
                         match actor_kind {
                             aihack_core::domain::entity::ActorKind::Monster(mk) => (
                                 Some(aihack_content::monster_glyph(mk, registry)),
@@ -305,16 +394,17 @@ fn visible_entities(seed: u64, world: &GameWorld) -> Vec<EntityObservation> {
                         (None, None, None)
                     };
                     return Some(EntityObservation {
+                        facts: None,
                         entity: entity.id,
                         kind: entity.kind(),
                         pos,
-                        hp: Some(stats.hp),
+                        hp: seen.then_some(stats.hp),
                         alive,
                         appearance: None,
                         glyph,
                         name,
                         color,
-                        faction: world.campaign.is_some().then_some(faction),
+                        faction: seen.then_some(faction),
                         unpaid: false,
                     });
                 }
@@ -344,6 +434,7 @@ fn visible_entities(seed: u64, world: &GameWorld) -> Vec<EntityObservation> {
                         (None, None, None)
                     };
                     return Some(EntityObservation {
+                        facts: item_facts(world, entity),
                         entity: entity.id,
                         kind: entity.kind(),
                         pos,
@@ -439,6 +530,7 @@ fn inventory_observations(seed: u64, world: &GameWorld) -> Vec<ItemObservation> 
                     (0, false, false, 0, None)
                 };
             Some(ItemObservation {
+                facts: item_facts(world, entity),
                 item: entry.item,
                 kind,
                 letter: entry.letter,
@@ -541,6 +633,7 @@ fn container_observations(seed: u64, world: &GameWorld) -> Vec<ContainerItemObse
                 aihack_content::item_display_name(kind, registry)
             };
             out.push(ContainerItemObservation {
+                facts: item_facts(world, child),
                 container: container_id,
                 item: child_id,
                 kind,
@@ -558,7 +651,14 @@ fn container_observations(seed: u64, world: &GameWorld) -> Vec<ContainerItemObse
     out
 }
 
-fn legal_actions(world: &GameWorld, run_state: RunState, turn: u64) -> Vec<CommandIntent> {
+fn legal_actions(
+    world: &GameWorld,
+    run_state: RunState,
+    turn: u64,
+    tiles: &[TileObservation],
+    entities: &[EntityObservation],
+    inventory: &[ItemObservation],
+) -> Vec<CommandIntent> {
     match run_state {
         RunState::CharacterCreation => {
             let mut actions = vec![CommandIntent::Wait, CommandIntent::Quit];
@@ -580,6 +680,7 @@ fn legal_actions(world: &GameWorld, run_state: RunState, turn: u64) -> Vec<Comma
                 .copied()
                 .map(CommandIntent::Move)
                 .collect::<Vec<_>>();
+            actions.push(CommandIntent::AcknowledgeMore);
             actions.push(CommandIntent::Quit);
             actions
         }
@@ -654,26 +755,89 @@ fn legal_actions(world: &GameWorld, run_state: RunState, turn: u64) -> Vec<Comma
                     }
                 }
             }
+            actions.push(CommandIntent::AcknowledgeMore);
             actions.push(CommandIntent::Quit);
             actions
         }
-        RunState::Playing => playing_actions(world, turn),
+        RunState::Playing => playing_actions(world, turn, tiles, entities, inventory),
     }
 }
 
-fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
+fn playing_actions(
+    world: &GameWorld,
+    turn: u64,
+    tiles: &[TileObservation],
+    entities: &[EntityObservation],
+    inventory: &[ItemObservation],
+) -> Vec<CommandIntent> {
     if world.paralysis_turns > 0 {
         return vec![CommandIntent::Wait, CommandIntent::Quit];
     }
+    // 실제 맵은 실행 시 판정한다. 표시 후보는 시야에 들어온 공개 타일만 사용한다.
+    let seen = |pos: Pos| {
+        let idx = tiles
+            .binary_search_by_key(&(pos.y, pos.x), |t| (t.pos.y, t.pos.x))
+            .ok()?;
+        tiles[idx].visible.then_some(tiles[idx].tile)
+    };
+    let origin = world.player_pos();
+    let map = world.current_map();
     let mut actions = Vec::new();
     // Tier 1: 핵심 공간 이동·기본 생존·상호작용 명령을 action_space(<= 64) 앞쪽에 배치한다.
     actions.push(CommandIntent::Wait);
-    for direction in Direction::ALL {
-        if is_passable_for_legal_action(world, direction)
-            || is_bump_attack_for_legal_action(world, direction)
-            || is_friendly_swap_for_legal_action(world, direction)
-            || crate::systems::movement::is_boulder_push_for_legal_action(world, direction)
+    use aihack_core::domain::{entity::Faction, tile::TrapKind};
+    let actor = |pos: Pos| {
+        entities.iter().find(|e| {
+            e.pos == pos && e.alive && matches!(e.kind, aihack_ai_contract::EntityKind::Monster(_))
+        })
+    };
+    let passable = |pos: Pos| match seen(pos) {
+        None => true,
+        Some(TileKind::Trap(TrapKind::Pit))
+            if world.current_level().branch == aihack_core::ids::BranchId::Sokoban =>
         {
+            false
+        }
+        Some(tile) => tile.is_movement_passable(),
+    };
+    let mobile = world.carried_weight() <= world.carrying_capacity();
+    for direction in Direction::ALL {
+        let target = origin.offset(direction.delta());
+        if !map.contains(target) {
+            continue;
+        }
+        // 시야 밖 장애물과 감지하지 못한 개체는 실제 이동 판정에서만 처리한다.
+        if let Some((a, b)) = direction.orthogonal_components() {
+            if [a, b].into_iter().any(|side| {
+                let p = origin.offset(side.delta());
+                !passable(p) || actor(p).is_some()
+            }) {
+                continue;
+            }
+        }
+        let possible = if seen(target) == Some(TileKind::Boulder) {
+            let beyond = target.offset(direction.delta());
+            mobile
+                && world.campaign.is_some()
+                && actor(target).is_none()
+                && map.contains(beyond)
+                && actor(beyond).is_none()
+                && matches!(
+                    seen(beyond),
+                    None | Some(TileKind::Floor | TileKind::Trap(TrapKind::Pit))
+                )
+        } else {
+            passable(target)
+                && match actor(target).and_then(|e| e.faction) {
+                    Some(Faction::Hostile) => true,
+                    Some(Faction::Pet | Faction::Peaceful | Faction::Shopkeeper) => {
+                        mobile && world.campaign.is_some()
+                    }
+                    None => mobile,
+                    _ => false,
+                }
+        };
+        if possible {
             actions.push(CommandIntent::Move(direction));
         }
     }
@@ -681,7 +845,9 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
         actions.push(CommandIntent::Pay);
     }
     for direction in Direction::ALL {
-        if crate::systems::npc::can_chat_in_direction(world, direction) {
+        if actor(origin.offset(direction.delta())).is_some_and(|e| e.faction.is_some())
+            && crate::systems::npc::can_chat_in_direction(world, direction)
+        {
             actions.push(CommandIntent::Chat(direction));
         }
     }
@@ -765,16 +931,21 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
     }
     actions.push(CommandIntent::ShowInventory);
     for direction in Direction::ALL {
-        match door_state_in_direction(world, direction) {
-            Some(DoorState::Closed) => actions.push(CommandIntent::Open(direction)),
-            Some(DoorState::Open) => actions.push(CommandIntent::Close(direction)),
-            Some(DoorState::Locked) | None => {}
+        let target = origin.offset(direction.delta());
+        if !map.contains(target) {
+            continue;
         }
+        let tile = seen(target);
+        if matches!(tile, None | Some(TileKind::Door(DoorState::Closed))) {
+            actions.push(CommandIntent::Open(direction));
+        }
+        if matches!(tile, None | Some(TileKind::Door(DoorState::Open))) {
+            actions.push(CommandIntent::Close(direction));
+        }
+        // 벽으로 보이는 곳은 모두 같은 발차기 시도를 허용한다. 숨은 문만 골라내지 않는다.
         if matches!(
-            world
-                .current_map()
-                .tile(world.player_pos().offset(direction.delta())),
-            Ok(TileKind::Door(DoorState::Closed | DoorState::Locked) | TileKind::HiddenDoor)
+            tile,
+            None | Some(TileKind::Wall | TileKind::Door(DoorState::Closed | DoorState::Locked))
         ) {
             actions.push(CommandIntent::Kick(direction));
         }
@@ -900,7 +1071,7 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
     }
     if on_shop {
         for kind in crate::systems::shop::SHOP_CATALOG {
-            if crate::systems::shop::can_buy_slot(world, kind)
+            if crate::systems::shop::can_attempt_buy(inventory, kind)
                 && crate::systems::shop::buy_price_for_world(world, kind)
                     .is_ok_and(|price| world.gold >= price)
             {
@@ -940,16 +1111,19 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
                 Some(ToolAction::Unlock) => {
                     for direction in Direction::ALL {
                         let target = world.player_pos().offset(direction.delta());
-                        if let Ok(tile) = world.current_map().tile(target) {
-                            if tile == TileKind::Door(DoorState::Locked)
-                                || (data.kind == ItemKind::SkeletonKey
-                                    && tile == TileKind::Door(DoorState::Closed))
-                            {
-                                actions.push(CommandIntent::Apply {
-                                    item: entry.item,
-                                    direction: Some(direction),
-                                });
+                        if map.contains(target)
+                            && match seen(target) {
+                                None | Some(TileKind::Door(DoorState::Locked)) => true,
+                                Some(TileKind::Door(DoorState::Closed)) => {
+                                    data.kind == ItemKind::SkeletonKey
+                                }
+                                _ => false,
                             }
+                        {
+                            actions.push(CommandIntent::Apply {
+                                item: entry.item,
+                                direction: Some(direction),
+                            });
                         }
                     }
                 }
@@ -959,14 +1133,13 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
                         && !(cur_level.branch == aihack_core::ids::BranchId::Planes
                             && cur_level.depth >= 2);
                     if can_dig_level {
-                        let map = world.current_map();
                         for direction in Direction::ALL {
                             let target = world.player_pos().offset(direction.delta());
                             if target.x > 0
                                 && target.x < map.width - 1
                                 && target.y > 0
                                 && target.y < map.height - 1
-                                && map.tile(target).ok() == Some(TileKind::Wall)
+                                && matches!(seen(target), None | Some(TileKind::Wall))
                             {
                                 actions.push(CommandIntent::Apply {
                                     item: entry.item,
@@ -990,7 +1163,14 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
                 });
             }
         }
-        if data.class == ItemClass::Wand && world.entities.item_charges(entry.item).unwrap_or(0) > 0
+        if data.class == ItemClass::Wand
+            && (world.entities.item_charges(entry.item).unwrap_or(0) > 0
+                || (world.campaign.is_some()
+                    && world
+                        .entities
+                        .get(entry.item)
+                        .and_then(|e| e.item_enchant_known())
+                        != Some(true)))
         {
             if data.wand_effect == Some(WandEffect::Wishing)
                 && world.campaign.is_some()
@@ -1040,7 +1220,7 @@ fn playing_actions(world: &GameWorld, turn: u64) -> Vec<CommandIntent> {
                     || data.tool_action == Some(ToolAction::Dig)
                     || (data.wand_effect == Some(WandEffect::Fire)
                         && world.is_item_identified(data.kind)
-                        && charges.unwrap_or(0) > 0);
+                        && (charges.unwrap_or(0) > 0 || entity.item_enchant_known() != Some(true)));
                 if can_engrave {
                     for text in [
                         EngravingText::Elbereth,

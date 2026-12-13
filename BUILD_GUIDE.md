@@ -1,3 +1,90 @@
+# AIHack 빌드와 검증
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+Rust 1.94.1 고정은 rust-toolchain.toml을 따른다. 루트에서 아래 명령을 사용한다. 실제 저장은 [README](README.md) 참조.
+
+~~~text
+cargo run --locked -p aihack-tui --bin aihack -- --seed 42
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --all-targets --locked
+~~~
+
+현재 build.bat / bash build.sh는 기존 검증 번들용이다. 작업 트리와 output을 보호하고 깨끗한 후보에서만 배포 빌드를 수행한다. Unix 0600과 Windows parent directory DACL을 구분한다. [P0 검사](docs/V04_BASELINE.md)는 실제 배포 빌드를 포함하지 않는다.
+
+**소스 압축을 푼 경우** [대상별 R8 및 후보 검증](docs/V04_RELEASE_CANDIDATE.md)을 먼저 읽는다. Git 저장소에서는 bash scripts/r8_checkpoint.sh, 정식 소스에서는 bash scripts/r8_checkpoint.sh --export SHA YYYY-MM-DD, 미리보기에서는 bash scripts/r8_checkpoint.sh --preview WORKTREE-ID YYYY-MM-DD를 사용한다. 정식 빌드 스크립트의 clean Git 조건은 유지한다.
+
+[P10 실행 절차와 검사 경계](docs/V04_P10_RELEASE.md)를 따른다. Windows 루트에서 python -B scripts/test_products.py → python -B scripts/package_products.py --preview → python -B scripts/check_portable.py 생성경로 순으로 검증한다.
+
+정식 후보는 동일 커밋의 Classic ZIP(콘텐츠 내장 aihack.exe), Desktop ZIP(WebView2 사용, UI 내장 앱 EXE 목표), 대응 소스 ZIP과 SHA256SUMS다. 각 사용자 ZIP에 LICENSE·NOTICE·MODIFICATIONS.md·승인 및 RELEASE-METADATA·의존성 고지를 포함한다. 기존 검증용 Headless는 별도 유지한다. [출처](PROVENANCE.md)와 NGPL complete corresponding source, 신규 lock·빌드 스크립트·의존성 조건을 점검한다. legacy_nethack_port_reference는 제외한다. 루트와 Desktop의 Cargo.lock을 각각 cargo audit과 cargo audit --no-fetch -f apps/aihack-desktop/src-tauri/Cargo.lock으로 검사한다. 0.4.0 및 2026-12-13 변경 ID와 날짜·소스 검사 표본을 함께 적용했다. 게시 자동 실행은 제외한다.
+
+## P9 저장 교환 재현
+
+Windows x64에서 같은 소스의 세 release EXE를 사용한다. 루트에서 CARGO_TARGET_DIR을 target/v04-p1의 절대 경로로 지정하고 `cargo build --locked --release -p aihack-tui`와 `cargo build --locked --release -p aihack-headless`를 각각 실행한다. 아래 Desktop 절차의 빌드 대상은 target/v04-desktop의 절대 경로로 지정한다. 로컬 WebView2 및 npm 의존성이 필요하다.
+
+루트에서 `pwsh -NoProfile -File scripts/check-p9.ps1`을 실행한다. 별도 빌드 위치는 -EngineTarget과 -DesktopTarget으로 지정한다. 감사 44 원본을 비교하려면 AIHACK_A44_DIR을 target/v04/P3/audit44-20261213의 절대 경로로 지정한다. 생략하면 동일 명령으로 생성한다. 매 실행은 target/v04/P9/exchange-* 아래에 새 저장과 대조군을 만들고 target/v04/P8/webview의 같은 실행명 아래에 화면을 남긴다. [교환 기준과 결과](docs/V04_P9_EXCHANGE.md)를 참고한다. 기존 npm run test:e2e는 별도로 실행한다.
+
+## Desktop 개발 기준 · Tauri v2.13
+
+2026-12-12 KST 공식 배포 기록과 레지스트리 메타데이터를 대조했다. P7은 Rust tauri 2.13.0과 tauri-build 2.8.0을 [독립 잠금 파일](apps/aihack-desktop/src-tauri/Cargo.lock)에 고정했다. P8에서 아래 프런트 버전과 로컬 CLI 2.13.0을 [npm 잠금 파일](apps/aihack-desktop/package-lock.json)에 고정했다.
+
+|대상|확인한 호환 조건|
+|---|---|
+|[tauri 2.13.0](https://v2.tauri.app/release/tauri/) · [Cargo 메타데이터](https://index.crates.io/ta/ur/tauri)|Rust 최소 1.92, tauri-build ^2.8.0, tauri-runtime 및 tauri-runtime-wry ~2.13.0. [tauri-build 2.8.0](https://index.crates.io/ta/ur/tauri-build)도 Rust 1.92. 프로젝트 1.94.1 MSVC는 선언 하한 충족|
+|[API](https://registry.npmjs.org/@tauri-apps/api/2.13.0) · [CLI](https://registry.npmjs.org/@tauri-apps/cli/2.13.0)|@tauri-apps/api와 @tauri-apps/cli 모두 2.13.0. [공식 동기화 지침](https://v2.tauri.app/develop/updating-dependencies/)대로 Rust tauri와 API minor를 맞춘다|
+|[Vite 8.4.2](https://registry.npmjs.org/vite/8.4.2) · [plugin-react 6.3.1](https://registry.npmjs.org/@vitejs/plugin-react/6.3.1)|Node ^20.19.0 또는 >=22.12.0, 플러그인의 Vite 범위 ^8.0.0. 로컬 Node 24.22.1, npm 11.19.1|
+|[React DOM 19.3.1](https://registry.npmjs.org/react-dom/19.3.1) · [TypeScript 7.0.2](https://registry.npmjs.org/typescript/7.0.2)|React 19.3.1은 peer ^19.3.1 충족. TypeScript는 Node >=16.20.0. 타입 검사와 Vite 빌드에서 대조|
+
+[Windows 준비 사항](https://v2.tauri.app/start/prerequisites/)에 따라 Desktop 빌드 머신은 MSVC C++ 도구와 Windows SDK, WebView2를 점검한다. Node와 npm은 프런트 빌드 때만 사용한다. 로컬 WebView2 등록 버전은 159.0.4402.55이며 초기화 성공 여부는 별도다.
+
+### 독립 빌드 계약
+
+- apps/aihack-desktop/src-tauri는 독립 Cargo workspace와 Cargo.lock을 둔다. 루트 workspace에서 Desktop을 exclude하고 Desktop이 기존 crates/aihack-runtime을 path로만 참조한다. testing 기능과 루트 테스트 패키지를 제품에 연결하지 않는다. 공통 크레이트·Classic·Headless에 Tauri 의존성이나 프런트 빌드 훅을 넣지 않는다.
+- 기존 Rust CI는 Node·Tauri CLI와 Desktop 전용 시스템 라이브러리 없이 루트에서 cargo build -p aihack-tui --release --locked 및 cargo build -p aihack-headless --release --locked를 각각 실행한다. 각 cargo tree -p 패키지명 --locked -e features에서 Tauri·wry·testing 유입을 검사한다. 기존 Linux 작업도 유지한다.
+- 별도 Windows Desktop 작업에서 P7은 cargo test --manifest-path apps/aihack-desktop/src-tauri/Cargo.toml --locked로 명령 계약을 확인한다. P8부터 apps/aihack-desktop에서 npm ci → npm run typecheck → npm run build → npm run tauri build -- --no-bundle -- --locked → npm run test:e2e를 도입한다. npm의 tauri 스크립트는 프로젝트 로컬 CLI를 사용한다. [Vite 설정](https://v2.tauri.app/start/frontend/vite/)에 따라 frontendDist는 ../dist로 둔다. P8의 실제 사용자 화면은 빌드한 로컬 자산만 사용한다.
+- 두 lock과 package-lock.json을 추적한다. 같은 후보 SHA의 공통 crate 경로·버전·콘텐츠 해시와 규칙에 영향을 주는 feature·전이 버전을 대조한다. 루트 CI만으로 Desktop 검증을 대체하지 않는다.
+
+### P8 Desktop 개발·실행
+
+루트 PowerShell에서 실행한다. 별도 Desktop 빌드는 Node 24 및 npm, Windows MSVC 도구, WebView2를 사용한다. npm은 로컬 CLI를 설치한다. frontendDist는 ../dist다. 깨끗한 체크아웃에서 Desktop Cargo 검사 전에 반드시 프런트를 빌드한다. Classic과 Headless는 기존 루트 빌드를 그대로 쓴다.
+
+~~~powershell
+./scripts/check-p7.ps1
+cargo build --release --locked -p aihack-tui
+cargo build --release --locked -p aihack-headless
+$env:CARGO_TARGET_DIR = "$pwd/target/v04-desktop"
+Push-Location apps/aihack-desktop
+npm ci
+npm run typecheck
+npm run build
+npm run tauri build -- --no-bundle -- --locked
+npm run test:e2e
+Pop-Location
+$m = 'apps/aihack-desktop/src-tauri/Cargo.toml'
+cargo fmt --manifest-path $m --all -- --check
+cargo test --locked --manifest-path $m
+cargo clippy --locked --manifest-path $m --all-targets -- -D warnings
+& "$env:CARGO_TARGET_DIR/release/aihack-desktop.exe" --save-dir "$pwd/target/p8-local"
+~~~
+
+Desktop의 저장 충돌·잠금 검사는 실제 WebView2와 Windows PowerShell의 별도 파일 잠금 프로세스를 사용한다. 기존 파일은 Desktop에서 먼저 불러온 뒤 같은 슬롯에 저장한다. 슬롯 조회만으로는 외부 변경을 덮어쓸 수 없다.
+
+Desktop 기본 저장 경로는 앱의 로컬 데이터 폴더 아래 saves다. Classic과 교환하려면 두 앱에서 같은 --save-dir을 명시한다. quick-save.json과 alternate-save.json은 각각 고정 잠금 파일을 쓴다. 앱이 실행 중일 때 .lock 파일을 지우지 않는다. 종료 후 남아 있는 파일 자체는 잠금 상태가 아니다. [Desktop 조작과 검사](docs/V04_P8_DESKTOP.md), [P7 계약과 검증](docs/V04_P7_SESSION.md) 및 [Windows CI](.github/workflows/desktop.yml)를 참조한다.
+
+### Windows 포터블 판정
+
+릴리즈에서는 Vite 자산과 콘텐츠를 내장하고 단일 앱 EXE를 빈 디렉터리에 복사한다. WebView2 Evergreen이 설치된 깨끗한 Windows x64에서 별도 개발 도구·서버·동봉 DLL 없이 기동·저장·재실행·로드·종료를 확인한다. PE 의존성과 실제 파일 접근을 대조한다. WebView2 자체의 프로세스와 프로필 쓰기는 허용한다. 앱 폴더가 읽기 전용이면 쓰기 가능한 사용자 저장 위치를 사용한다. 추가 DLL 또는 VC 런타임이 필요하면 단독 실행 판정을 보류하고 필수 파일·전제 조건을 명시한다.
+
+[Microsoft 배포 지침](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)과 [Tauri Windows 배포 옵션](https://v2.tauri.app/distribute/windows-installer/)을 따른다. WebView 생성 전 Evergreen 설치 여부를 점검하고 실제 초기화 실패도 처리한다. 미설치·손상 환경에서는 웹 화면에 의존하지 않는 오류 안내와 [공식 설치 경로](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)를 제공한다. 온라인은 Evergreen Bootstrapper, 오프라인은 사전 확보한 독립 설치 관리자를 안내하고 자동 설치하지 않는다. 설치기용 webviewInstallMode는 포터블 EXE에 적용된다고 가정하지 않는다. 런타임 없는 환경의 완전 자립형 배포는 범위 밖이다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Build Guide v2
 
 > Archive chain
@@ -485,3 +572,5 @@ Linux/Windows release verifier는 fresh staging 또는 승격된 `output/` root�
 Report 31 summary lifecycle/FIN-F012는 successor `8c042d48/32741917348`와 Report 32에서 independent Closed로 종결됐다.
 
 현재 authority는 `docs/audit/audit_report_32.md`다. R32-DBG-F001/FIN-F015에 따라 final commit `%cs`가 `AIHACK-MODIFICATIONS-2026-12-06-01`의 `2025-05-20..2026-12-06` period 안인지 test와 양 verifier에서 확인한다. final same-SHA 양 OS evidence, 후속 독립 PASS와 별도 사용자 게시 승인이 모두 충족되기 전까지 외부 게시는 수행하지 않는다.
+
+</details>

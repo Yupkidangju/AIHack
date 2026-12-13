@@ -1,15 +1,15 @@
 [package]
 name = "aihack-content"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.94"
 license = "NGPL"
 publish = false
 
 [dependencies]
-aihack-core = { path = "../aihack-core", version = "0.3.0" }
+aihack-core = { path = "../aihack-core", version = "0.4.0" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 toml = "0.8"
 
 [lib]

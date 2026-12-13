@@ -54,8 +54,10 @@ fn render_text_panel(area: Rect, buf: &mut Buffer, title: &str, lines: &[String]
             buf[(x, y)].set_style(body_style);
         }
     }
-    for x in area.x..area.x + area.width {
-        buf[(x, area.y)].set_char('-').set_style(title_style);
+    if area.height != 1 || title != "LOG" {
+        for x in area.x..area.x + area.width {
+            buf[(x, area.y)].set_char('-').set_style(title_style);
+        }
     }
     let mut write_line = |row: u16, text: &str| {
         for (i, ch) in text.chars().take(area.width as usize).enumerate() {
@@ -80,6 +82,10 @@ fn render_text_panel(area: Rect, buf: &mut Buffer, title: &str, lines: &[String]
 }
 
 pub fn status_lines(observation: &Observation) -> Vec<String> {
+    hud_lines(&aihack_runtime::adapter::Hud::project(observation))
+}
+
+pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<String> {
     let hp_ratio = if observation.player.max_hp == 0 {
         0.0
     } else {
@@ -159,8 +165,8 @@ pub fn status_lines(observation: &Observation) -> Vec<String> {
         ),
         format!(
             "level {}:{}{} AC:{}",
-            observation.current_level.branch.display_name(),
-            observation.current_level.depth,
+            observation.player.current_level.branch.display_name(),
+            observation.player.current_level.depth,
             special_suffix,
             observation.player.ac
         ),
@@ -387,19 +393,35 @@ fn hovered_inspect_lines(observation: &Observation, pos: Pos) -> Vec<String> {
         .iter()
         .find(|tile| tile.pos == pos);
     let tile = tile_obs
-        .map(|tile| tile_label(tile.tile))
+        .map(|tile| {
+            let kind = tile.tile.observation_equivalent();
+            if kind == TileKind::Floor
+                && aihack_runtime::terrain::TerrainView::from_observation(observation).glyph(pos)
+                    == Some('#')
+            {
+                "corridor"
+            } else {
+                tile_label(kind)
+            }
+        })
         .unwrap_or("unknown");
     let entity = observation
         .visible_entities
         .iter()
-        .find(|entity| entity.pos == pos)
+        .find(|entity| entity.pos == pos);
+    let label = entity
         .map(entity_line)
         .unwrap_or_else(|| "entity none".to_string());
     let mut lines = vec![
         format!("hover {},{}", pos.x, pos.y),
         format!("tile {}", tile),
-        entity,
+        label,
     ];
+    if let Some(facts) = entity.and_then(|e| e.facts.as_ref()) {
+        let tags = super::input::fact_tags(facts);
+        lines.extend(super::input::bill_tag(facts));
+        lines.push(format!("{}x {}", facts.quantity, tags.join(" ")));
+    }
     if let Some(align) = tile_obs.and_then(|t| t.altar_alignment) {
         lines.push(format!("altar alignment: {}", align.as_str()));
     }
@@ -435,18 +457,44 @@ pub fn storage_error_lines(operation: super::StorageOperation) -> Vec<String> {
     };
     vec![
         format!("Unable to complete {operation}."),
-        "The quick-save store rejected the operation; no path detail is shown.".to_string(),
-        "Press Esc or any key to continue.".to_string(),
+        "Busy? Close this message and retry after unlock.".into(),
+        "Changed file? L replaces this run with the saved one.".into(),
+        "Press Esc or any key to continue.".into(),
     ]
 }
 
 fn recent_priority_messages(observation: &Observation) -> Vec<String> {
-    let mut lines = observation
-        .last_events
+    let mut recent = observation.last_events.iter().rev().collect::<Vec<_>>();
+    // 가장 최근 턴 안에서만 피격·본인 행동을 주변 이동보다 앞에 둔다.
+    let end = recent
         .iter()
-        .rev()
+        .position(|e| matches!(e, GameEvent::TurnStarted { .. }))
+        .unwrap_or(recent.len());
+    let player = observation.player.entity;
+    recent[..end].sort_by_key(|event| match event {
+        GameEvent::AttackResolved {
+            defender,
+            hit: true,
+            ..
+        } if *defender == player => 0,
+        GameEvent::Message {
+            priority: aihack_ai_contract::MessagePriority::Danger,
+            ..
+        } => 0,
+        GameEvent::AttackResolved {
+            attacker,
+            hit: false,
+            ..
+        } if *attacker != player => 3,
+        GameEvent::EntityMoved { entity, .. } if *entity != player => 3,
+        GameEvent::Message { .. } | GameEvent::EntityHealed { .. } => 2,
+        _ => 1,
+    });
+    let mut lines = recent
+        .into_iter()
+        .filter(|event| !matches!(event, GameEvent::TurnStarted { .. }))
         .take(3)
-        .map(event_line)
+        .map(|event| event_line(event, player))
         .collect::<Vec<_>>();
     if observation.player.max_hp > 0 && observation.player.hp * 10 <= observation.player.max_hp * 3
     {
@@ -455,53 +503,7 @@ fn recent_priority_messages(observation: &Observation) -> Vec<String> {
     lines
 }
 
-pub(super) fn event_line(event: &GameEvent) -> String {
-    use aihack_ai_contract::MessagePriority;
-    match event {
-        GameEvent::TurnStarted { turn } => format!(". turn {turn}"),
-        GameEvent::Waited { turn } => format!(". wait (turn {turn})"),
-        GameEvent::EntityMoved { to, .. } => format!("> moved ({},{})", to.x, to.y),
-        GameEvent::LevelChanged { to, .. } => format!("> level {:?}:{}", to.branch, to.depth),
-        GameEvent::DoorChanged { to, .. } => format!("> door {to:?}"),
-        GameEvent::TileRevealed { pos, tile } => {
-            format!("? revealed {tile:?} ({},{})", pos.x, pos.y)
-        }
-        GameEvent::ItemPickedUp { letter, .. } => format!("+ pickup {}", letter.0),
-        GameEvent::ItemDropped { pos, .. } => format!("- drop ({},{})", pos.x, pos.y),
-        GameEvent::ItemEquipped { slot, .. } => format!("= equip {slot:?}"),
-        GameEvent::ItemConsumed { .. } => "- consumed item".to_string(),
-        GameEvent::EntityHealed {
-            amount, hp_after, ..
-        } => format!("+ healed {amount} (hp {hp_after})"),
-        GameEvent::TrapTriggered { damage, .. } => format!("! trap {damage}"),
-        GameEvent::ItemThrown { to, .. } => format!("/ threw ({},{})", to.x, to.y),
-        GameEvent::WandZapped {
-            direction,
-            charges_after,
-            ..
-        } => format!("/ zap {direction:?} ({charges_after})"),
-        GameEvent::ScrollRead { .. } => "* read scroll".to_string(),
-        GameEvent::ItemIdentified { .. } => "* identified item".to_string(),
-        GameEvent::DoorKicked { pos } => format!("! kick ({},{})", pos.x, pos.y),
-        GameEvent::PassiveAttackTriggered { .. } => "! passive strike".to_string(),
-        GameEvent::PrayerOffered { cooldown_after, .. } => {
-            format!("* prayed (cd {cooldown_after})")
-        }
-        GameEvent::SpellCast {
-            spell, mp_after, ..
-        } => format!("* cast {spell:?} (mp {mp_after})"),
-        GameEvent::AttackResolved {
-            hit: true, damage, ..
-        } => format!("! hit for {damage}"),
-        GameEvent::AttackResolved { hit: false, .. } => "~ miss".to_string(),
-        GameEvent::EntityDied { cause, .. } => format!("! died ({cause:?})"),
-        GameEvent::CommandRejected { reason } => format!("x {reason}"),
-        GameEvent::Message { priority, text } => match priority {
-            MessagePriority::Danger | MessagePriority::Warning => format!("! {text}"),
-            MessagePriority::Info | MessagePriority::Low => text.clone(),
-        },
-    }
-}
+pub(super) use aihack_runtime::adapter::event_line;
 
 fn entity_line(entity: &EntityObservation) -> String {
     let unpaid_suffix = if entity.unpaid { " (unpaid)" } else { "" };
@@ -517,6 +519,8 @@ fn entity_line(entity: &EntityObservation) -> String {
         Some(aihack_ai_contract::Faction::Peaceful) => " [peaceful]",
         Some(aihack_ai_contract::Faction::Shopkeeper) => " [shopkeeper]",
         Some(aihack_ai_contract::Faction::Hostile) => " [hostile]",
+        Some(aihack_ai_contract::Faction::Neutral) => " [neutral]",
+        None if matches!(entity.kind, EntityKind::Monster(_)) => " [unknown]",
         _ => "",
     };
     let hp = entity.hp.map(|hp| format!(" hp {hp}")).unwrap_or_default();
@@ -580,6 +584,9 @@ pub fn title_lines() -> Vec<String> {
         "".to_string(),
         "              L - Load Game".to_string(),
         "              Q - Quit".to_string(),
+        "".to_string(),
+        "  Move: arrows / keypad 789 46 123 / ykulnjbh".into(),
+        "  Wait: . or 5".into(),
     ]
 }
 
@@ -603,44 +610,36 @@ pub fn character_creation_lines_with_selection(
     let s = Role::Scout.base_attributes();
     let m = Role::Mage.base_attributes();
     let c = Role::Cleric.base_attributes();
-    let (class_line, combo_status, hp_line, ac_line, detail_line) = match selected_role {
-        None => (
-            "  Class: Adventurer (Enter = legacy 2-floor run)".to_string(),
-            "  Pick role: [1]-[9],[b],[g],[m],[k] or [Tab]".to_string(),
-            "  HP: 16/16".to_string(),
+    let role = selected_role.unwrap_or(Role::Knight);
+    let (class_line, combo_status, hp_line, ac_line, detail_line) = {
+        let attrs = role.base_attributes().with_race_deltas(race);
+        let hp = (role.base_hp() + race.starting_hp_bonus()).max(1);
+        let mp = (role.base_mp() + race.starting_mp_bonus()).max(0);
+        let tag = if role.is_valid_combo(race, alignment) {
+            "Valid"
+        } else {
+            "INVALID"
+        };
+        (
+            format!(
+                "  Class: {} {} {}",
+                alignment.as_str(),
+                race.as_str(),
+                role.display_name()
+            ),
+            format!(
+                "  Selected: {} {} {} ({tag})",
+                alignment.as_str(),
+                race.as_str(),
+                role.display_name()
+            ),
+            format!("  HP: {hp}/{hp}   MP: {mp}/{mp}"),
             "  AC: 10".to_string(),
-            "  Campaign: 24 floors (6 branches -> Astral Plane)".to_string(),
-        ),
-        Some(role) => {
-            let attrs = role.base_attributes().with_race_deltas(race);
-            let hp = (role.base_hp() + race.starting_hp_bonus()).max(1);
-            let mp = (role.base_mp() + race.starting_mp_bonus()).max(0);
-            let tag = if role.is_valid_combo(race, alignment) {
-                "Valid"
-            } else {
-                "INVALID"
-            };
-            (
-                format!(
-                    "  Class: {} {} {}",
-                    alignment.as_str(),
-                    race.as_str(),
-                    role.display_name()
-                ),
-                format!(
-                    "  Selected: {} {} {} ({tag})",
-                    alignment.as_str(),
-                    race.as_str(),
-                    role.display_name()
-                ),
-                format!("  HP: {hp}/{hp}   MP: {mp}/{mp}"),
-                "  AC: 10".to_string(),
-                format!(
-                    "  St:{} Dx:{} Co:{} In:{} Wi:{} Ch:{}",
-                    attrs.str_, attrs.dex, attrs.con, attrs.int, attrs.wis, attrs.cha
-                ),
-            )
-        }
+            format!(
+                "  St:{} Dx:{} Co:{} In:{} Wi:{} Ch:{}",
+                attrs.str_, attrs.dex, attrs.con, attrs.int, attrs.wis, attrs.cha
+            ),
+        )
     };
     vec![
         "  Character Creation".to_string(),
@@ -682,7 +681,8 @@ pub fn character_creation_lines_with_selection(
         hp_line,
         ac_line,
         detail_line,
-        String::new(),
+        "  Campaign: 24 floors / 6 branches".into(),
+        "  [0] Legacy - 2 floors".into(),
         "  Press Enter to confirm   Esc - Back to Title".to_string(),
     ]
 }
@@ -724,7 +724,10 @@ pub fn victory_lines(score: i32) -> Vec<String> {
 pub fn awaiting_direction_lines(action_name: &str) -> Vec<String> {
     vec![
         "".to_string(),
-        format!("Choose direction for {}: [hjklyubn]", action_name),
+        format!(
+            "Choose direction for {}: [hjklyubn] / arrows / keypad",
+            action_name
+        ),
         "Esc to cancel".to_string(),
     ]
 }
@@ -788,13 +791,20 @@ pub fn debug_observation_lines(observation: &Observation) -> Vec<String> {
     ];
 
     lines.push("legal_actions:".to_string());
-    for action in observation.legal_actions.iter().take(20) {
-        lines.push(format!("  {:?}", action));
+    for action in observation.action_space.commands.iter().take(20) {
+        if let aihack_ai_contract::ActionIntent::Command(command) = action {
+            if let Some(label) = aihack_runtime::adapter::action_label(observation, *command) {
+                lines.push(format!("  {label}"));
+            }
+        }
     }
 
     lines.push("last 10 events:".to_string());
     for event in observation.last_events.iter().rev().take(10).rev() {
-        lines.push(format!("  {:?}", event));
+        lines.push(format!(
+            "  {}",
+            event_line(event, observation.player.entity)
+        ));
     }
 
     lines

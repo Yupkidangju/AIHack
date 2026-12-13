@@ -22,6 +22,58 @@ use crate::{
     world::GameWorld,
 };
 
+/// 미결제·고유품을 제외하고 실제 상태가 일치하는 스택만 합친다. 가방 문자와 수량 상한은 두 경로에서 동일하다.
+pub(crate) fn merge_target(
+    world: &GameWorld,
+    incoming: EntityId,
+) -> Option<(
+    EntityId,
+    aihack_core::domain::inventory::InventoryLetter,
+    u16,
+)> {
+    let source = world.entities.get(incoming)?;
+    let kind = source.item()?.0;
+    if !kind.is_stackable()
+        || source.item_unpaid() == Some(true)
+        || source.item_artifact_id().is_some()
+    {
+        return None;
+    }
+    world.inventory.entries.iter().find_map(|entry| {
+        let existing = world.entities.get(entry.item)?;
+        let total = existing
+            .item_quantity()?
+            .checked_add(source.item_quantity()?)?;
+        (entry.item != incoming
+            && existing.item()?.0 == kind
+            && total <= MAX_ITEM_STACK
+            && existing.item_unpaid() != Some(true)
+            && existing.item_artifact_id().is_none()
+            && existing.item_buc() == source.item_buc()
+            && existing.item_enchantment() == source.item_enchantment()
+            && existing.item_erosion() == source.item_erosion())
+        .then_some((entry.item, entry.letter, total))
+    })
+}
+
+pub(crate) fn merge_stack(
+    entities: &mut crate::domain::entity::EntityStore,
+    target: EntityId,
+    source: EntityId,
+    quantity: u16,
+) {
+    // 두 스택에서 모두 확인된 지식만 유지해 다른 개체의 미확인 정보를 공개하지 않는다.
+    let a = entities.get(target).expect("checked stack target");
+    let b = entities.get(source).expect("checked stack source");
+    let buc = a.item_buc_known() == Some(true) && b.item_buc_known() == Some(true);
+    let bonus = a.item_enchant_known() == Some(true) && b.item_enchant_known() == Some(true);
+    entities.set_item_buc_known(target, buc);
+    entities.set_item_enchant_known(target, bonus);
+    entities.set_item_quantity(target, quantity);
+    mark_item_consumed(entities, source);
+    entities.set_item_quantity(source, 1);
+}
+
 pub fn pickup(world: &mut GameWorld) -> Result<GameEvent, String> {
     let pos = world.player_pos();
     let item = world
@@ -30,44 +82,13 @@ pub fn pickup(world: &mut GameWorld) -> Result<GameEvent, String> {
         .ok_or_else(|| "no item at player position".to_string())?;
     let player_id = world.player_id;
     if world.campaign.is_some() {
-        let Some(floor_entity) = world.entities.get(item) else {
-            return Err("entity is not an item".to_string());
-        };
-        let is_unpaid = floor_entity.item_unpaid() == Some(true);
-        if !is_unpaid {
-            if let Some((kind, _, _, _, _)) = floor_entity.item() {
-                if kind.is_stackable() {
-                    let floor_buc = floor_entity.item_buc().unwrap_or(BucStatus::Uncursed);
-                    let floor_enchant = floor_entity.item_enchantment().unwrap_or(0);
-                    let floor_qty = floor_entity.item_quantity().unwrap_or(1);
-                    let target = world.inventory.entries.iter().find_map(|entry| {
-                        let existing = world.entities.get(entry.item)?;
-                        let (existing_kind, _, _, _, _) = existing.item()?;
-                        let existing_qty = existing.item_quantity().unwrap_or(1);
-                        if existing_kind == kind
-                            && existing.item_unpaid() != Some(true)
-                            && existing.item_buc().unwrap_or(BucStatus::Uncursed) == floor_buc
-                            && existing.item_enchantment().unwrap_or(0) == floor_enchant
-                            && existing_qty.saturating_add(floor_qty) <= MAX_ITEM_STACK
-                        {
-                            Some((entry.item, entry.letter, existing_qty + floor_qty))
-                        } else {
-                            None
-                        }
-                    });
-                    if let Some((existing_id, existing_letter, next_qty)) = target {
-                        let entities = &mut world.state_mut().entities;
-                        entities.set_item_quantity(existing_id, next_qty);
-                        mark_item_consumed(entities, item);
-                        entities.set_item_quantity(item, 1);
-                        return Ok(GameEvent::ItemPickedUp {
-                            entity: player_id,
-                            item: existing_id,
-                            letter: existing_letter,
-                        });
-                    }
-                }
-            }
+        if let Some((target, letter, quantity)) = merge_target(world, item) {
+            merge_stack(&mut world.state_mut().entities, target, item, quantity);
+            return Ok(GameEvent::ItemPickedUp {
+                entity: player_id,
+                item: target,
+                letter,
+            });
         }
     }
     let letter = world
@@ -93,15 +114,7 @@ pub fn pickup(world: &mut GameWorld) -> Result<GameEvent, String> {
             .state_mut()
             .entities
             .set_item_unpaid_level(item, Some(origin));
-        let price = crate::systems::npc::unpaid_item_price(world, item);
-        let qty = u32::from(
-            world
-                .entities
-                .get(item)
-                .and_then(|e| e.item_quantity())
-                .unwrap_or(1),
-        );
-        let charge = price.saturating_mul(qty);
+        let (_, charge) = crate::systems::npc::unpaid_stack_price(world, item);
         crate::systems::npc::add_shop_debt(world, origin, charge);
     }
 
@@ -237,15 +250,7 @@ pub fn drop(world: &mut GameWorld, item: EntityId) -> Result<GameEvent, String> 
             && crate::systems::npc::has_peaceful_shopkeeper_on_level(world)
             && crate::systems::npc::is_in_shop_zone(world, pos)
         {
-            let price = crate::systems::npc::unpaid_item_price(world, item);
-            let qty = u32::from(
-                world
-                    .entities
-                    .get(item)
-                    .and_then(|e| e.item_quantity())
-                    .unwrap_or(1),
-            );
-            let credit = price.saturating_mul(qty);
+            let (_, credit) = crate::systems::npc::unpaid_stack_price(world, item);
             crate::systems::npc::sub_shop_debt(world, level, credit);
         } else {
             let entities = &mut world.state_mut().entities;
@@ -537,9 +542,6 @@ pub fn quaff(
         }
         Some(ConsumableEffect::PolymorphSelf) => {
             consume_one_from_inventory(world, item)?;
-            if world.campaign.is_some() {
-                world.identify_item_kind(data.kind);
-            }
             let player_id = world.player_id;
             if world.has_amulet_effect(AmuletEffect::Unchanging) {
                 return Ok(vec![
@@ -552,6 +554,9 @@ pub fn quaff(
                         text: "Your amulet keeps your form steadfast and unchanged!".to_string(),
                     },
                 ]);
+            }
+            if world.campaign.is_some() {
+                world.identify_item_kind(data.kind);
             }
             let heal = roll_die(rng, 6);
             let (amount, hp_after) = {
@@ -976,11 +981,15 @@ pub fn read_at(
                 }
             }
             if let Some((wand_id, max_charges)) = candidate.or(fallback) {
+                // 재충전 결과로 사용 횟수가 드러나도 완드의 축복 상태까지 밝혀지지는 않는다.
+                world
+                    .state_mut()
+                    .entities
+                    .set_item_enchant_known(wand_id, true);
                 match scroll_buc {
                     BucStatus::Cursed => {
                         let entities = &mut world.state_mut().entities;
                         entities.set_item_charges(wand_id, Some(0));
-                        entities.set_item_buc_known(wand_id, true);
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: "Your wand vibrates weakly and loses its charges.".to_string(),
@@ -994,7 +1003,6 @@ pub fn read_at(
                         if was_cursed {
                             entities.set_item_buc(wand_id, BucStatus::Uncursed);
                         }
-                        entities.set_item_buc_known(wand_id, true);
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: format!("Recharged wand to {max_charges} charges"),
@@ -1003,7 +1011,6 @@ pub fn read_at(
                     BucStatus::Uncursed => {
                         let entities = &mut world.state_mut().entities;
                         entities.set_item_charges(wand_id, Some(max_charges));
-                        entities.set_item_buc_known(wand_id, true);
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: format!("Recharged wand to {max_charges} charges"),
@@ -1388,11 +1395,11 @@ pub fn take_off(world: &mut GameWorld, slot: EquipmentSlot) -> Result<GameEvent,
     })
 }
 
-pub(crate) fn unequip_slot(
-    world: &mut GameWorld,
-    slot: EquipmentSlot,
-    item: EntityId,
-) -> Result<(), String> {
+// 묶음 일부를 처분할 때는 장착을 유지하지만 같은 저주 제한을 적용한다.
+pub(crate) fn check_detachable(world: &GameWorld, item: EntityId) -> Result<(), String> {
+    let Some(slot) = world.inventory.slot_of(item) else {
+        return Ok(());
+    };
     if world
         .entities
         .get(item)
@@ -1414,6 +1421,15 @@ pub(crate) fn unequip_slot(
         };
         return Err(err.to_string());
     }
+    Ok(())
+}
+
+pub(crate) fn unequip_slot(
+    world: &mut GameWorld,
+    slot: EquipmentSlot,
+    item: EntityId,
+) -> Result<(), String> {
+    check_detachable(world, item)?;
     if world.entities.actor_stats(world.player_id).is_none() {
         return Err("player actor stats are missing".to_string());
     }

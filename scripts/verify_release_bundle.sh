@@ -6,9 +6,9 @@ OUTPUT_DIR=${1:-"$ROOT/output"}
 EXPECTED_COMMIT=${2:-$(git -C "$ROOT" rev-parse HEAD)}
 EXPECTED_CANDIDATE_DATE=${3:-$(git -C "$ROOT" show -s --format=%cs "$EXPECTED_COMMIT")}
 REPOSITORY_ROOT=${4:-$ROOT}
-ARCHIVE="$OUTPUT_DIR/aihack-0.3.0-source.tar.gz"
+ARCHIVE="$OUTPUT_DIR/aihack-0.4.0-source.tar.gz"
 OWNER_APPROVAL_ID="AIHACK-OWNER-2026-07-20-NGPL-01"
-MODIFICATION_NOTICE_ID="AIHACK-MODIFICATIONS-2026-12-06-01"
+MODIFICATION_NOTICE_ID="AIHACK-MODIFICATIONS-2026-12-13-01"
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -34,6 +34,7 @@ require_metadata_value() {
         index($0, key "=") == 1 {
             count += 1
             value = substr($0, length(key) + 2)
+            sub(/\r$/, "", value)
         }
         END {
             if (count != 1) exit 2
@@ -111,7 +112,7 @@ required=(
     PROJECT_OWNER_LICENSE_APPROVAL.md
     RELEASE-METADATA
     SHA256SUMS
-    aihack-0.3.0-source.tar.gz
+    aihack-0.4.0-source.tar.gz
 )
 [[ -d "$OUTPUT_DIR" && ! -L "$OUTPUT_DIR" ]] \
     || fail 'release output root must be a real directory'
@@ -180,7 +181,7 @@ for metadata_label in archive output; do
         metadata=$output_metadata
     fi
     require_metadata_value "$metadata" product AIHack "$metadata_label RELEASE-METADATA"
-    require_metadata_value "$metadata" version 0.3.0 "$metadata_label RELEASE-METADATA"
+    require_metadata_value "$metadata" version 0.4.0 "$metadata_label RELEASE-METADATA"
     require_metadata_value "$metadata" commit "$EXPECTED_COMMIT" "$metadata_label RELEASE-METADATA"
     require_metadata_value "$metadata" candidate_date "$EXPECTED_CANDIDATE_DATE" "$metadata_label RELEASE-METADATA"
     require_metadata_value "$metadata" source_license NGPL "$metadata_label RELEASE-METADATA"
@@ -202,7 +203,7 @@ for approval_doc in "$archive_approval" "$output_approval"; do
             || fail "PROJECT_OWNER_LICENSE_APPROVAL.md references stale modification notice: $notice_ref"
     done < <(grep -Eo 'AIHACK-MODIFICATIONS-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}' <<<"$approval_doc" || true)
 done
-period=$(sed -n 's/^Covered change period: `\([0-9][0-9-]*\)\.\.\([0-9][0-9-]*\)`$/\1 \2/p' \
+period=$(sed -n 's/\r$//;s/^Covered change period: `\([0-9][0-9-]*\)\.\.\([0-9][0-9-]*\)`$/\1 \2/p' \
     <<<"$output_modifications")
 [[ $(wc -l <<<"$period") -eq 1 ]] \
     || fail 'MODIFICATIONS.md must contain one covered change period'
@@ -224,4 +225,4 @@ fi
     sha256sum --check --strict SHA256SUMS >/dev/null
 )
 
-printf 'PASS release bundle: version=0.3.0 commit=%s\n' "$EXPECTED_COMMIT"
+printf 'PASS release bundle: version=0.4.0 commit=%s\n' "$EXPECTED_COMMIT"

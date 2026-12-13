@@ -1,3 +1,28 @@
+# AIHack 구현 현황
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+[현행 근거](docs/V04_BASELINE.md)와 [실행 계획](IMPLEMENTATION_ROADMAP.md)을 먼저 읽는다. 현재 apps/aihack-tui와 apps/aihack-headless는 Rust 클라이언트다. crates/aihack-core는 상태·명령·규칙, aihack-content는 TOML 생성·레지스트리, aihack-runtime은 세션·관측·저장, aihack-ai-contract와 aihack-llm은 관측 계약과 로컬 정책을 담당한다.
+
+[재감사 41](docs/audit/audit_report_41.md)에서 P1을 종결했다. 실기는 비차단 후속이다. [재감사 43](docs/audit/audit_report_43.md)에서 A42-IMP-01·02가 종결돼 P2를 마쳤다. [재감사 45](docs/audit/audit_report_45.md)에서 P3 A44-IMP-01·02가 종결됐다. A44-DBG-01은 P9에서 모순 검사와 이력 신뢰 한계를 기록했다. P4의 [명령 검증 대장](docs/V04_P4_COMMANDS.md)은 43개 유형을 포함한다. [감사 46](docs/audit/audit_report_46.md)으로 A41-IMP-01은 종결했다. [재감사 47](docs/audit/audit_report_47.md)에서 A46-IMP-01·02를 종결해 P4를 마쳤다. P5는 [130종 원장과 검증](docs/V04_P5_ITEMS.md)을 작성하고 공통 ItemFacts, 충전·감정, 장비·가격 표시와 스택 처리를 수정했다. [세 건 시정](docs/audit/audit_report_48_remediation.md) 후 [재감사 49](docs/audit/audit_report_49.md)에서 A48-IMP-01·02·03을 종결해 P5를 마쳤다. [P6](docs/V04_P6_PROGRESS.md)는 새 게임의 키 입력으로 2,135턴 승천과 692턴 사망, 분기 보상과 복구를 검증했다. [공급원](docs/V04_P6_CATALOG.md) 중 Sunsword 획득으로 BroadSword 경로를 확인했다. [감사 50](docs/audit/audit_report_50.md)에서 진행 경로가 검증됐다. [A50-DBG-01 시정](docs/audit/audit_report_50_remediation.md) 후 [재감사 51](docs/audit/audit_report_51.md)에서 P6를 종결하고 P7에 진입했다. A50-CAT-01의 23종과 DemiLich는 별도 공급 미확인으로 유지한다. 이관 항목은 [로드맵](IMPLEMENTATION_ROADMAP.md)에 있다.
+
+V04-P4는 [선택 목록](apps/aihack-tui/src/tui/play_menu.rs)의 현재 페이지를 표시·클릭·키 검색에서 공유한다. [TUI](apps/aihack-tui/src/tui/mod.rs)의 submit_ui_command가 일반 명령·인벤토리 선택·검증된 AI 제안의 제출 결과를 반영한다. 모달 안에서만 서로 다른 후속 키를 빠르게 처리한다. 종료 확인과 생성 화면 보호는 유지한다.
+
+V04-P3의 [층별 기억](crates/aihack-core/src/domain/level.rs)은 좌표순으로 마지막 공개 상태를 보관한다. [세션](crates/aihack-runtime/src/session.rs)은 행동 시점의 목격 여부와 공개 조건으로 원시 로그의 최근 공개 인덱스를 유지한다. [관측](crates/aihack-runtime/src/observation.rs)·[화면](apps/aihack-tui/src/tui/render_panels.rs)·[AI 요약](crates/aihack-llm/src/service.rs)을 함께 검증한다. 저장 호환성은 [ADR-0046](DESIGN_DECISIONS.md)을 참고한다.
+
+V04-P2는 [캠페인 생성기](crates/aihack-runtime/src/campaign_map.rs)의 방 범위를 [TerrainView](crates/aihack-runtime/src/terrain.rs)에서 재사용한다. 관측된 타일만 기호로 변환하고 [Viewport](apps/aihack-tui/src/tui/viewport.rs)는 지도 표시와 마우스에 동일한 유효 영역을 적용한다. 생성 화면 Enter·확인 클릭은 기본 기사, 0·Legacy는 구형이다.
+
+V04-P1 Classic은 [입력 표](apps/aihack-tui/src/tui/input.rs)의 DIRECTIONS로 탐색 키·숫자·문자를 공통 이동에 연결한다. [dispatcher](apps/aihack-tui/src/tui/mod.rs)는 상태에 따라 변환하고 [PlayMenu](apps/aihack-tui/src/tui/play_menu.rs)는 일반 목록과 방향·주문 방향을 구분한다. [검증 기록](docs/V04_BASELINE.md)에서 ConPTY와 물리 장비를 구분한다.
+
+[P7 공통 세션](docs/V04_P7_SESSION.md)을 구현했다. [감사 52](docs/audit/audit_report_52.md) 세 건을 [시정](docs/audit/audit_report_52_remediation.md)한 뒤 [재감사 53](docs/audit/audit_report_53.md)에서 P7을 마쳤다. [감사 54](docs/audit/audit_report_54.md)에서 A52-IMP-03은 해소됐다. [저장 충돌·잠금 복구·검색 시정](docs/audit/audit_report_54_remediation.md)은 [재감사 55](docs/audit/audit_report_55.md)에서 종결됐다. [A55-IMP-01 시정](docs/audit/audit_report_55_remediation.md) 후 [감사 56](docs/audit/audit_report_56.md)에서 P8을 종결하고 P9에 진입했다. Classic은 SessionAdapter를 통해 게임을 실행하고 PublicView의 HUD·지도를 사용한다. Tauri v2.13 Rust 백엔드는 독립 workspace에서 aihack-runtime을 직접 참조한다. 여섯 Commands·State, 단일 작업 스레드, 고정 슬롯과 버전 충돌 보호를 연결했다. [P8 Desktop](docs/V04_P8_DESKTOP.md)은 React·TypeScript와 Canvas를 연결하고 동명 물건 선택을 행별로 구분한다. [P9 교환](docs/V04_P9_EXCHANGE.md)에서 두 방향 각 9개 저장과 다음 턴을 단일 실행에 대조했다. 공개 이력 모순 거절은 Rust 로더에서 공유한다. A56-DBG-01은 격리 프로필의 포트 파일만 읽도록 처리했다. [감사 57](docs/audit/audit_report_57.md)에서 P9 종결, A44-DBG-01의 신뢰 한계 명문화와 해당 회귀 해소, A56-DBG-01 종결을 확인했다. [P10](docs/V04_P10_RELEASE.md)은 0.4.0 버전·고지와 기존 Linux·Windows 번들 검사를 맞추고 두 사용자 ZIP·대응 소스·체크섬 생성과 EXE 단독 실행 검사를 추가했다. A57-DBG-01은 첫 줄 종결을 기다리도록 비차단 시정했다. [감사 58](docs/audit/audit_report_58.md)에서 A57-DBG-01 해소. [감사 59](docs/audit/audit_report_59.md)에서 A58-IMP-01 및 A58-DBG-01 종결과 미리보기 고지 확인. P10은 HOLD이며 [정식 후보 점검](docs/V04_RELEASE_CANDIDATE.md)을 따른다. 과거 파일 책임표와 SC-CAUSE는 회귀 추적용이다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Implementation Summary v2
 
 > Archive chain
@@ -1069,3 +1094,5 @@ seed 42, 7, 1234 각각 absolute turn 1000 이상 실행하며 9종 `CausalWitne
 | SC-CAUSE-05 | `REQUIRED_CAUSAL_WITNESSES`, attributed record required-set validator | `causal_fixture_covers_every_required_witness_for_each_seed` |
 | SC-CAUSE-06 | attributed witness record multiset와 final hash 결정론 | `causal_witness_multiset_and_final_hash_are_stable_across_three_runs` |
 | SC-CAUSE-07 | event/turn-only, shared command/observer omission과 원인 field drift false-green 거부 | `causal_validator_rejects_event_only_and_turn_only_changes`, `causal_field_only_ab_loses_exactly_one_witness_and_preserves_other_records`, `monster_speed_content_changes_actual_turn_movement`, `monster_ai_content_changes_actual_turn_intent` |
+
+</details>

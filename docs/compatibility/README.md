@@ -1,3 +1,16 @@
+# NetHack 3.6.7 호환 범위
+
+R8/R9 [Audit 32](../../docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](../../docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](../../docs/V04_BASELINE.md) · [V04-P0~P10](../../IMPLEMENTATION_ROADMAP.md)
+
+아래 승인 기록은 NH367-C001~C010의 당시 시나리오에 한한다. [신규 비교표](../V04_BEHAVIOR.md)에서 현재 경로와 의도적 차이를 독립 분류한다. 새로운 승인이나 원작 전체 일치로 확장하지 않는다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # NetHack 3.6.7 Compatibility Records
 
 문서 상태: NH367-C001..C010 engineering/provenance closed; current authority `docs/audit/audit_report_32.md`
@@ -97,3 +110,5 @@ cargo test --workspace --locked --test golden_phase8_rules
 ```
 
 R7 engineering 완료에는 NH367-C001..C010 record 10개와 test 10개가 필요하다. Approved provenance 10개와 runtime content approval는 완료됐으며, R8은 workspace NGPL·공식 LICENSE·NOTICE·source archive 계약과 전체 기술 gate를 추가로 검증한다.
+
+</details>

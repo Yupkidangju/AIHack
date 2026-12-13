@@ -1,3 +1,16 @@
+# AIHack 기존 결함 이관
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+기존 행의 상태는 유지한다. G-BUILD-007과 G-FINAL-001의 Implemented는 신규 후보 검증으로 승격하지 않는다. 날짜·공지·동일 SHA 실물 게이트는 V04-P10으로 이관한다. G-UI-002/003은 P1 입력 전환, G-CORE-004~006·DATA-003·TEST-003은 P4~6 상태·인과, G-DOC-004/006~008은 P0 계보, G-SEC-001~004·BUILD-006은 P7/P10 경계 변경 시 재사용한다. [감사 기준](audit_roadmap.md)에 따라 새 실패만 원 ID에 연결한다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Refactoring Gap Closure Roadmap v2
 
 > Archive chain
@@ -276,3 +289,5 @@ R0~R8 기존 remediation과 report 23/24는 역사적으로 종결됐다. report
 Report 31 G-DOC-009/FIN-F012는 successor `8c042d48/32741917348`와 Report 32 independent closure로 Closed다.
 
 현재 authority는 `docs/audit/audit_report_32.md`다. G-BUILD-007/G-FINAL-001은 R32-DBG-F001/FIN-F015의 Notice ID/period, actual HEAD-date gate와 final same-SHA 양 OS evidence가 끝날 때까지 Open이며, 후속 독립 감사와 별도 게시 승인 전까지 Closed 및 program/publication PASS로 올리지 않는다.
+
+</details>

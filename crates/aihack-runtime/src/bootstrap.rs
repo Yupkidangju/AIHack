@@ -115,6 +115,9 @@ const BRANCH_WANDS: [ItemKind; 17] = [
     ItemKind::WandCreateMonster,
 ];
 
+#[cfg(test)]
+mod seed_tests;
+
 fn branch_loot_slot_index(id: aihack_core::ids::LevelId) -> Option<usize> {
     use aihack_core::ids::BranchId;
     match (id.branch, id.depth) {
@@ -1239,9 +1242,11 @@ fn build_and_populate_campaign_level(
     if let Some(slot_idx) = branch_loot_slot_index(id) {
         let role_idx = Role::ALL.iter().position(|&r| r == role).unwrap_or(0);
         let salt = (seed as usize).wrapping_add(role_idx.wrapping_mul(5));
-        let book_a = BRANCH_SPELLBOOKS[(salt + slot_idx * 2) % BRANCH_SPELLBOOKS.len()];
-        let book_b = BRANCH_SPELLBOOKS[(salt + slot_idx * 2 + 1) % BRANCH_SPELLBOOKS.len()];
-        let wand = BRANCH_WANDS[(salt + slot_idx) % BRANCH_WANDS.len()];
+        // 기존 release 배치와 같도록 표 길이로 나누기 전에 usize 폭에서 순환한다.
+        let first_book = salt.wrapping_add(slot_idx * 2);
+        let book_a = BRANCH_SPELLBOOKS[first_book % BRANCH_SPELLBOOKS.len()];
+        let book_b = BRANCH_SPELLBOOKS[first_book.wrapping_add(1) % BRANCH_SPELLBOOKS.len()];
+        let wand = BRANCH_WANDS[salt.wrapping_add(slot_idx) % BRANCH_WANDS.len()];
         let candidates = [
             (
                 book_a,

@@ -1037,7 +1037,6 @@ fn p10_5_tui_headless_llm_budget_and_legacy_v1_invariance() {
     assert_eq!(app.run_state(), RunState::CharacterCreation);
     // Tab (Knight -> Scout), R (Human -> Elf), Enter (Elf Neutral Scout!)
     send_key(&mut app, &clock, KeyCode::Tab, 100, 30);
-    send_key(&mut app, &clock, KeyCode::Tab, 100, 30);
     send_key(&mut app, &clock, KeyCode::Char('r'), 100, 30);
     let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
     term.draw(|frame| render_frame(frame, &mut app)).unwrap();

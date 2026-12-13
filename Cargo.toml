@@ -1,6 +1,6 @@
 [package]
 name = "aihack"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.94"
 autobins = false
@@ -8,6 +8,7 @@ license = "NGPL"
 publish = false
 
 [workspace]
+exclude = ["apps/aihack-desktop/src-tauri"]
 members = [
     ".",
     "crates/aihack-core",
@@ -22,17 +23,17 @@ default-members = ["apps/aihack-tui"]
 resolver = "2"
 
 [dependencies]
-aihack-core = { path = "crates/aihack-core", version = "0.3.0" }
-aihack-content = { path = "crates/aihack-content", version = "0.3.0" }
-aihack-ai-contract = { path = "crates/aihack-ai-contract", version = "0.3.0" }
-aihack-llm = { path = "crates/aihack-llm", version = "0.3.0" }
-aihack-runtime = { path = "crates/aihack-runtime", version = "0.3.0", features = ["testing"] }
-aihack-tui = { path = "apps/aihack-tui", version = "0.3.0" }
-aihack-headless = { path = "apps/aihack-headless", version = "0.3.0" }
+aihack-core = { path = "crates/aihack-core", version = "0.4.0" }
+aihack-content = { path = "crates/aihack-content", version = "0.4.0" }
+aihack-ai-contract = { path = "crates/aihack-ai-contract", version = "0.4.0" }
+aihack-llm = { path = "crates/aihack-llm", version = "0.4.0" }
+aihack-runtime = { path = "crates/aihack-runtime", version = "0.4.0", features = ["testing"] }
+aihack-tui = { path = "apps/aihack-tui", version = "0.4.0" }
+aihack-headless = { path = "apps/aihack-headless", version = "0.4.0" }
 
 [dev-dependencies]
 ratatui = "0.30"
 crossterm = "0.29"
 saphyr = { version = "0.0.12", default-features = false }
-serde_json = "1"
+serde_json = "1.0.157"
 toml = "0.8"

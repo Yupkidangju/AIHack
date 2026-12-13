@@ -40,6 +40,8 @@ use crate::{
 pub struct GameSession {
     pub(crate) inner: SessionState<GameWorld>,
     pub(crate) transaction_aborted: bool,
+    pub(crate) public_event_indices: Vec<usize>,
+    pub(crate) seen_landings: Vec<usize>,
 }
 
 impl Deref for GameSession {
@@ -70,6 +72,8 @@ impl GameSession {
                 event_log: Vec::new(),
             },
             transaction_aborted: false,
+            public_event_indices: Vec::new(),
+            seen_landings: Vec::new(),
         };
         crate::save::validate_save_data_with_registry(&session.to_save_data(), registry).map_err(
             |error| ContentError::Parse {
@@ -104,6 +108,8 @@ impl GameSession {
                 event_log: Vec::new(),
             },
             transaction_aborted: false,
+            public_event_indices: Vec::new(),
+            seen_landings: Vec::new(),
         }
     }
 
@@ -177,6 +183,16 @@ impl GameSession {
 
     /// transaction working copy 내부에서만 상태 전이를 수행한다.
     pub(crate) fn submit_uncommitted(&mut self, intent: CommandIntent) -> TurnOutcome {
+        // 이전 형식에서 불러온 첫 화면도 이동·실명으로 시야가 바뀌기 전에 기억한다.
+        if self.state == RunState::Playing
+            && self
+                .world
+                .levels
+                .get(self.world.current_level())
+                .is_some_and(|l| l.remembered.is_empty())
+        {
+            self.inner.world.mark_current_level_explored();
+        }
         match self.state {
             RunState::Title => self.submit_in_title(intent),
             RunState::CharacterCreation => self.submit_in_character_creation(intent),
@@ -456,13 +472,60 @@ impl GameSession {
     }
 
     pub fn observation(&self) -> Observation {
-        observation::from_world(
-            self.meta.seed,
-            self.turn,
-            self.state,
-            &self.event_log,
-            &self.world,
-        )
+        let mut view =
+            observation::from_world(self.meta.seed, self.turn, self.state, &[], &self.world);
+        view.last_events = self
+            .public_event_indices
+            .iter()
+            .filter_map(|&i| {
+                let event = self.event_log.get(i)?;
+                Some(match event {
+                    // 원시 잔량은 재생 기록에 남긴다. 현재의 감정 여부로 과거 사용을 소급 공개하지 않는다.
+                    GameEvent::WandZapped { direction, .. } if self.world.campaign.is_some() => {
+                        GameEvent::Message {
+                            priority: MessagePriority::Info,
+                            text: format!("/ zap {direction:?}"),
+                        }
+                    }
+                    GameEvent::ItemThrown { .. } if !self.seen_landings.contains(&i) => {
+                        GameEvent::Message {
+                            priority: MessagePriority::Info,
+                            text: "/ threw an item".to_owned(),
+                        }
+                    }
+                    _ => event.clone(),
+                })
+            })
+            .collect();
+        view
+    }
+
+    fn record_events(&mut self, events: &[GameEvent], monster_start: usize, witnessed: &[bool]) {
+        let offset = self.inner.event_log.len();
+        let prior_count = self.public_event_indices.len();
+        for (index, event) in events.iter().enumerate() {
+            let seen = index
+                .checked_sub(monster_start)
+                .and_then(|i| witnessed.get(i))
+                .copied()
+                .unwrap_or(true);
+            if observation::event_is_public(&self.world, event, seen) {
+                self.public_event_indices.push(offset + index);
+            }
+        }
+        let limit = observation::PUBLIC_EVENT_LIMIT;
+        let added = self.public_event_indices.len() - prior_count;
+        if added > limit && matches!(events.first(), Some(GameEvent::TurnStarted { .. })) {
+            // 한 턴에 다수의 몬스터가 이동해도 턴 시작과 첫 행동 결과를 보존한다.
+            self.public_event_indices.drain(..prior_count);
+            self.public_event_indices.drain(2..2 + (added - limit));
+        } else {
+            let excess = self.public_event_indices.len().saturating_sub(limit);
+            self.public_event_indices.drain(..excess);
+        }
+        self.seen_landings
+            .retain(|i| self.public_event_indices.contains(i));
+        self.inner.event_log.extend_from_slice(events);
     }
 
     fn submit_wait(&mut self) -> TurnOutcome {
@@ -735,7 +798,8 @@ impl GameSession {
                         && self.world.entities.get(item).and_then(|e| e.item_unpaid()) == Some(true)
                         && crate::systems::npc::has_peaceful_shopkeeper_on_level(&self.world)
                     {
-                        let price = crate::systems::npc::unpaid_item_price(&self.world, item);
+                        let (qty, total) =
+                            crate::systems::npc::unpaid_stack_price(&self.world, item);
                         let item_name = self
                             .world
                             .entities
@@ -754,17 +818,14 @@ impl GameSession {
                             self.world.current_level(),
                         );
                         let debt_note = if self.world.shop_debt > here_debt {
-                            format!(
-                                "Shop debt: {here_debt} gold (total: {} gold).",
-                                self.world.shop_debt
-                            )
+                            format!("Shop debt {here_debt}g (total {}g).", self.world.shop_debt)
                         } else {
-                            format!("Shop debt: {here_debt} gold.")
+                            format!("Shop debt {here_debt}g.")
                         };
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: format!(
-                                "You pick up {item_name} (unpaid, {price} gold). {debt_note}"
+                                "Pickup (unpaid {qty}x = {total}g) {debt_note} {item_name}"
                             ),
                         });
                     }
@@ -1243,6 +1304,17 @@ impl GameSession {
     fn accept_turn(&mut self, mut events: Vec<GameEvent>) -> TurnOutcome {
         let next_turn = self.turn.saturating_add(1);
         events.insert(0, GameEvent::TurnStarted { turn: next_turn });
+        // 판정은 착지 직후, 실명 만료·광원 변화·몬스터 행동 전에 한 번만 한다.
+        for (i, event) in events.iter().enumerate() {
+            if let GameEvent::ItemThrown { to, .. } = event {
+                if self.world.status_timers.blind == 0
+                    && !crate::systems::tools::is_player_blindfolded(&self.world)
+                    && crate::systems::vision::is_visible(&self.world, *to)
+                {
+                    self.seen_landings.push(self.inner.event_log.len() + i);
+                }
+            }
+        }
         self.inner.turn = next_turn;
         let prev_hunger = self.world.hunger_state();
         self.inner.world.state_mut().nutrition = self.world.nutrition.saturating_sub(1);
@@ -1536,6 +1608,8 @@ impl GameSession {
                 state.state = death::state_after_deaths_at(&state.world, next_turn);
             }
         }
+        let monster_start = events.len();
+        let mut witnessed = Vec::new();
         if !matches!(
             self.state,
             RunState::GameOver { .. } | RunState::Victory { .. }
@@ -1548,6 +1622,7 @@ impl GameSession {
                 &mut state.rng,
                 &mut state.state,
                 next_turn,
+                &mut witnessed,
             ) {
                 Ok(events) => events,
                 Err(error) => return self.abort_transaction(error),
@@ -1564,7 +1639,7 @@ impl GameSession {
             events.extend(traps::search(&mut self.inner.world));
         }
         self.inner.world.mark_current_level_explored();
-        self.inner.event_log.extend(events.clone());
+        self.record_events(&events, monster_start, &witnessed);
 
         TurnOutcome {
             accepted: true,
@@ -1576,7 +1651,7 @@ impl GameSession {
     }
 
     fn accept_without_turn(&mut self, events: Vec<GameEvent>) -> TurnOutcome {
-        self.inner.event_log.extend(events.clone());
+        self.record_events(&events, events.len(), &[]);
         TurnOutcome {
             accepted: true,
             turn_advanced: false,

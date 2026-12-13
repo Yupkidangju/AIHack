@@ -55,6 +55,8 @@ fn external_consumer_cannot_borrow_session_world_or_entity_store_mutably() {
     let fixture = fixture_root.0.as_path();
     let source_dir = fixture.join("src");
     fs::create_dir_all(&source_dir).unwrap();
+    // 외부 소비자 검사도 제품과 동일한 오프라인 전이 버전으로 시작한다.
+    fs::copy(root.join("Cargo.lock"), fixture.join("Cargo.lock")).unwrap();
     let dependency_path = root.display().to_string().replace('\\', "/");
     fs::write(
         fixture.join("Cargo.toml"),

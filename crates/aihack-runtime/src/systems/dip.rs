@@ -590,9 +590,10 @@ fn spawn_or_replace_single(
             items::consume_one_from_inventory(world, source_item)?;
             let entities = &mut world.state_mut().entities;
             entities.set_item_quantity(target_id, next_qty);
-            if buc_known {
-                entities.set_item_buc_known(target_id, true);
+            if !buc_known {
+                entities.set_item_buc_known(target_id, false);
             }
+            entities.set_item_enchant_known(target_id, false);
             return Ok(target_id);
         }
     }
@@ -632,9 +633,8 @@ fn spawn_or_replace_single(
         entities.set_item_buc(source_item, new_buc);
         entities.set_item_enchantment(source_item, new_enchant);
         entities.set_item_erosion(source_item, 0);
-        if buc_known {
-            entities.set_item_buc_known(source_item, true);
-        }
+        entities.set_item_buc_known(source_item, buc_known);
+        entities.set_item_enchant_known(source_item, false);
         items::recompute_player_ac(world)?;
         Ok(source_item)
     }

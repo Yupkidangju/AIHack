@@ -58,6 +58,8 @@ fn is_false(value: &bool) -> bool {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LlmVisibleEntity {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facts: Option<aihack_ai_contract::ItemFacts>,
     pub entity: EntityId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<EntityKind>,
@@ -80,8 +82,12 @@ pub struct LlmVisibleEntity {
 
 impl LlmVisibleEntity {
     fn from_obs(entity: &EntityObservation, in_campaign: bool) -> Self {
-        let hide_kind = in_campaign && entity.appearance.is_some();
+        let hide_kind = in_campaign
+            && (entity.appearance.is_some()
+                || (matches!(entity.kind, aihack_ai_contract::EntityKind::Monster(_))
+                    && entity.hp.is_none()));
         Self {
+            facts: entity.facts.clone(),
             entity: entity.entity,
             kind: (!hide_kind).then_some(entity.kind),
             pos: entity.pos,
@@ -99,6 +105,10 @@ impl LlmVisibleEntity {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LlmInventoryItem {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uses: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bill: Option<aihack_ai_contract::ItemBill>,
     pub item: EntityId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<ItemKind>,
@@ -143,6 +153,8 @@ impl LlmInventoryItem {
     fn from_obs(item: &ItemObservation, in_campaign: bool) -> Self {
         let hide_kind = in_campaign && !item.identified && item.appearance.is_some();
         Self {
+            uses: item.facts.as_ref().and_then(|f| f.uses),
+            bill: item.facts.as_ref().and_then(|f| f.bill.clone()),
             item: item.item,
             kind: (!hide_kind).then_some(item.kind),
             letter: item.letter,

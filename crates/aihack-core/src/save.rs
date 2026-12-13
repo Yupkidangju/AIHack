@@ -155,6 +155,12 @@ pub struct SaveDataV1<E> {
     pub rng_state: RngStateV1,
     pub world: SavedWorldV1<E>,
     pub event_log: Vec<GameEvent>,
+    /// 전체 재생 이력 중 발생 당시 공개된 최근 이벤트의 위치.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub public_event_indices: Vec<usize>,
+    /// 투척 시점에 착지를 직접 본 공개 이벤트만 좌표를 복원한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen_landings: Vec<usize>,
 }
 
 /// replay JSONL line schema다.

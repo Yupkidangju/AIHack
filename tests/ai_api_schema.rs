@@ -87,6 +87,7 @@ fn save_load_preserves_ai_api_shape() {
 fn observation_does_not_expose_runtime_containers() {
     let observation = GameSession::new_for_playing(42).observation();
     let encoded = serde_json::to_string(&observation).unwrap();
+    assert!(!encoded.contains("map_dimensions"));
     assert!(!encoded.contains("EntityStore"));
     assert!(!encoded.contains("GameWorld"));
     assert!(!encoded.contains("InventoryEntry"));

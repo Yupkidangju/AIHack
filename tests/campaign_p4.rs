@@ -1192,7 +1192,7 @@ fn tui_renders_p4_doors_traps_items_monsters_and_cleric_cta() {
         .draw(|frame| render_frame(frame, &mut app_open))
         .unwrap();
     let (dx2, dy2) = vp_open.world_to_terminal(door_pos, layout.map).unwrap();
-    assert_eq!(map_term.backend().buffer()[(dx2, dy2)].symbol(), "-");
+    assert_eq!(map_term.backend().buffer()[(dx2, dy2)].symbol(), "/");
 
     // 3. Pit / Dart / Bear 함정 라벨
     for (level, kind, label) in [

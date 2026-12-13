@@ -31,7 +31,7 @@ impl LabelKind {
 }
 
 /// 자동 라벨 데이터다.
-/// 맵 위에 일정 시간 동안 표시되는 텍스트 라벨이다.
+/// 조사 패널에 일정 시간 동안 표시되는 텍스트 라벨이다.
 #[derive(Debug, Clone)]
 pub struct AutoLabel {
     pub kind: LabelKind,
@@ -58,31 +58,32 @@ pub fn collect_auto_labels(observation: &Observation, current_time_ms: u64) -> V
         let is_adjacent = dx <= 1 && dy <= 1 && (dx + dy) > 0;
 
         if let crate::domain::entity::EntityKind::Monster(monster_kind) = entity.kind {
-            let is_passive = monster_kind == crate::domain::monster::MonsterKind::FloatingEye;
-            if !is_passive && is_adjacent {
-                let glyph = entity
-                    .glyph
-                    .unwrap_or_else(|| aihack_runtime::monster_glyph(monster_kind));
-                candidates.push(AutoLabel {
-                    kind: LabelKind::HostileAdjacent,
-                    pos: entity.pos,
-                    text: format!("[{glyph}]"),
-                    created_at_ms: current_time_ms,
-                    duration_ms: 1200,
-                });
-            } else if is_passive && is_adjacent {
-                let name = entity
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| aihack_runtime::monster_display_name(monster_kind));
-                candidates.push(AutoLabel {
-                    kind: LabelKind::PassiveMonster,
-                    pos: entity.pos,
-                    text: format!("[{name}]"),
-                    created_at_ms: current_time_ms,
-                    duration_ms: 1200,
-                });
+            if !is_adjacent {
+                continue;
             }
+            use aihack_ai_contract::Faction;
+            let relationship = match entity.faction {
+                Some(Faction::Hostile) => "hostile",
+                Some(Faction::Pet) => "pet",
+                Some(Faction::Peaceful) => "peaceful",
+                Some(Faction::Shopkeeper) => "shopkeeper",
+                Some(Faction::Neutral) => "neutral",
+                _ => "unknown",
+            };
+            let glyph = entity
+                .glyph
+                .unwrap_or_else(|| aihack_runtime::monster_glyph(monster_kind));
+            candidates.push(AutoLabel {
+                kind: if entity.faction == Some(Faction::Hostile) {
+                    LabelKind::HostileAdjacent
+                } else {
+                    LabelKind::PassiveMonster
+                },
+                pos: entity.pos,
+                text: format!("[{relationship} {glyph}]"),
+                created_at_ms: current_time_ms,
+                duration_ms: 1200,
+            });
         }
     }
 
@@ -117,7 +118,12 @@ pub fn collect_auto_labels(observation: &Observation, current_time_ms: u64) -> V
             candidates.push(AutoLabel {
                 kind: LabelKind::Stairs,
                 pos: tile.pos,
-                text: "[>]".to_string(),
+                text: if tile.tile == TileKind::StairsUp {
+                    "[<]"
+                } else {
+                    "[>]"
+                }
+                .to_string(),
                 created_at_ms: current_time_ms,
                 duration_ms: 1200,
             });

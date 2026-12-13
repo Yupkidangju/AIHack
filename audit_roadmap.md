@@ -1,3 +1,32 @@
+# AIHack v0.4.0 독립 감사 계획
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+[실행 계획](IMPLEMENTATION_ROADMAP.md)의 완료 주장을 대상 SHA에서 독립 검증한다. [행동표](docs/V04_BEHAVIOR.md)의 N(자연)·F(강제)·A(자동 정책), 모의 터미널·물리 장비를 구분한다. 각 단계는 계약/도달성 → 원인·회귀·실패 복구 → 정보·입력·저장·배포 경계의 3회 관점으로 검토한다. 한 증거를 여러 관점에 재사용한다.
+
+|단계|독립 대조와 실패 조건|
+|---|---|
+|V04-P0|빈 폴더 복구, 32와 39 오인·링크 변이 거부. 과거 원본 손상 또는 최신 통과 오표기 시 중단|
+|V04-P1|문자와 동일 시작 비교, 전환 직후 중복·선택 누출 시 HOLD. 2026-12-12 사용자 지시로 101/103키 × NumLock 켬/끔 실기는 후속 검증으로 이관한다. 미실시는 P1 완료와 P2 진입을 차단하지 않는다. [재감사 41](docs/audit/audit_report_41.md)|
+|V04-P2|[재감사 43](docs/audit/audit_report_43.md)에서 A42 두 건 종결. 구형/캠페인·저장 시작, 방→통로→문→계단, 작은 화면 왕복 후 같은 칸을 가리키는지 검사|
+|V04-P3|[재감사 45](docs/audit/audit_report_45.md)에서 두 Major 종결. 시야 밖 문·각인 변화 전후, 실명·재관측, 펫과 적대, 로그·기록·조사 누출 비교|
+|V04-P4|[재감사 47](docs/audit/audit_report_47.md)에서 A46 두 건 종결. [검증 대장](docs/V04_P4_COMMANDS.md)의 A41-IMP-01, 9~11번째 선택, AI 64/65, 거절·빠른 입력과 43종과 UI 대장을 실제 키·메뉴·클릭에 역매핑. 취소 시 턴·RNG 변경, 표시만 있는 명령 차단|
+|V04-P5|[재감사 49](docs/audit/audit_report_49.md)로 세 건 종결. [130종과 네 경계](docs/V04_P5_ITEMS.md)에서 G06·상점 Buy(F9/AI)·빈 완드 은닉을 재검증. 미상/기지 두 개체, 저주·활성 장비, 변환 후 타점포·복구. 지식 누출과 자원 복제 차단|
+|V04-P6|[재감사 51](docs/audit/audit_report_51.md)에서 A50-DBG-01 종결, 공급원 HOLD 유지. [감사 50](docs/audit/audit_report_50.md)에서 A50-IMP-01 확인. 재감사는 직업별 상한 시드와 정상 승천·저장 복구, debug·release 배치 일치를 확인한다. A50-CAT-01은 별도 추적. [진행 경로](docs/V04_P6_PROGRESS.md)와 [공급원](docs/V04_P6_CATALOG.md)의 미확인 경계를 검토한다. F와 N을 독립 재생. 첫 진행 정지·사망 원인을 기록하고 자연 승천 공백을 자동 턴 수로 대체하지 않는다|
+|V04-P7|[재감사 53](docs/audit/audit_report_53.md)에서 A52-IMP-01·02, A52-DBG-01 종결. 복원 질문 거절·취소 후 이전 선택과 잠금 해제 후 재시도를 검증한다. [재현·근거](docs/V04_P7_SESSION.md). Tauri v2.13 Commands·State와 Classic의 동일 SessionAdapter 호출 확인. 중복·순서 역전·동시 요청·손상 슬롯·동시 쓰기로 턴과 저장 원본 보존 검사. 두 [빌드 그래프](BUILD_GUIDE.md)의 역의존과 testing 혼입 차단|
+|V04-P8|[감사 56](docs/audit/audit_report_56.md)에서 A55-IMP-01 해소. [재감사 55](docs/audit/audit_report_55.md)에서 감사 54 종결. 두 슬롯 보호 시 시작 전 취소·명시적 Load·저장 없이 진행, 한 슬롯 유효 시 정상 저장을 대조한다. quick·alternate 충돌 후 재로딩, Busy·외부 변경·응답 지연 구분과 상태 단어 검색을 재검증한다. [실행 경로](docs/V04_P8_DESKTOP.md)의 A52-IMP-03 동명 내용물의 상태·선택 연결과 정렬 전후 키·클릭 대조. 실제 WebView2에서 키보드·마우스·축소·새로고침과 처리 중 응답 지연 검사. 허용되지 않은 창·출처·선택 ID 거절, [공개 정보 대조](docs/V04_BEHAVIOR.md) 적용|
+|V04-P9|[감사 57](docs/audit/audit_report_57.md)에서 P9 종결. [교환 기록](docs/V04_P9_EXCHANGE.md) 재현. A56-DBG-01은 실행기 비차단 시정 확인. A44-DBG-01의 변경된 공개 참조와 신뢰 범위 대조. 단일 실행 대조군과 Classic→Desktop→Classic 및 역순. 동일 빌드·콘텐츠·seed·빌드 선택·행동마다 승인·턴·월드 해시·다음 난수 결과·지식·시야·메시지 비교. UI 원본 입력도 보존|
+|V04-P10|[감사 59](docs/audit/audit_report_59.md) HOLD. A57-DBG-01·A58-IMP-01·A58-DBG-01 해소. 제품 ZIP 단독 안내와 배포 소스의 SHA·날짜 검증 후 [후보 점검표](docs/V04_RELEASE_CANDIDATE.md)로 재감사한다. 동일 SHA의 양 OS 기존 번들과 Windows 두 제품을 독립 CWD·최소 PATH에서 기동·저장·재로드·종료. WebView2 정상/부재/손상과 오프라인 안내, EXE 단독·소스·체크섬·고지·버전·날짜 확인|
+
+신규 보고서는 docs/audit에서 다음 빈 번호를 사용한다. 발견 ID, 심각도, 재현, 예상/실제, 영향, 증거, 수정·재감사 조건을 남긴다. Critical·미수용 Major·보안 경계 미확정·필수 증거 공백은 통과 불가다. Minor는 담당 단계와 함께 이관한다. 충돌은 XPF로 남기고 기존 ID와 인접 경계만 재검증한다. 최종 감사는 실제 배포 후보 전체를 대상으로 하며 게시 승인은 별도다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Audit Roadmap v2
 
 > Archive chain
@@ -469,3 +498,5 @@ Verdict: PASS|FAIL|PASS WITH KNOWN RISKS
 현재 문서 감사 판정: 단일 current authority는 `docs/audit/audit_report_32.md`이며 current remediation은 `docs/audit/audit_report_32_remediation.md`다.
 
 Report 31 lifecycle finding은 Closed로 보존한다. R32-DBG-F001/FIN-F015는 repository에서 `Implemented`를 유지하며 current final `headSha`의 clean Windows와 동일 SHA Actions completed-success가 external verification evidence다. 새 independent PASS 뒤에만 `Closed`와 전체 program 판정을 갱신한다.
+
+</details>

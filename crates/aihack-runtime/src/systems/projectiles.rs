@@ -269,7 +269,7 @@ pub fn throw_item(
     let from = world.player_pos();
     let outcome = trace_path(world, from, direction);
     let level = world.current_level();
-    let (qty, buc, enchantment, buc_known, enchant_known) = world
+    let (qty, buc, enchantment, buc_known, enchant_known, erosion) = world
         .entities
         .get(item)
         .map(|entity| {
@@ -279,10 +279,12 @@ pub fn throw_item(
                 entity.item_enchantment().unwrap_or(0),
                 entity.item_buc_known().unwrap_or(false),
                 entity.item_enchant_known().unwrap_or(false),
+                entity.item_erosion().unwrap_or(0),
             )
         })
-        .unwrap_or((1, BucStatus::Uncursed, 0, false, false));
+        .unwrap_or((1, BucStatus::Uncursed, 0, false, false, 0));
     let thrown_id = if qty > 1 {
+        items::check_detachable(world, item)?;
         let spawned = world
             .state_mut()
             .entities
@@ -300,6 +302,7 @@ pub fn throw_item(
         entities.set_item_enchantment(spawned, enchantment);
         entities.set_item_buc_known(spawned, buc_known);
         entities.set_item_enchant_known(spawned, enchant_known);
+        entities.set_item_erosion(spawned, erosion);
         entities.set_item_quantity(item, qty - 1);
         spawned
     } else {

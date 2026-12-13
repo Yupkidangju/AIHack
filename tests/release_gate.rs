@@ -103,14 +103,14 @@ impl ReleaseFixture {
         ];
         for (index, manifest) in manifests.into_iter().enumerate() {
             let dependency = if index == 0 {
-                "\n[dependencies]\naihack-core = { path = \"crates/aihack-core\", version = \"0.3.0\" }\n"
+                "\n[dependencies]\naihack-core = { path = \"crates/aihack-core\", version = \"0.4.0\" }\n"
             } else {
                 ""
             };
             fs::write(
                 root.join(manifest),
                 format!(
-                    "[package]\nname = \"fixture-{index}\"\nversion = \"0.3.0\"\nlicense = \"NGPL\"\npublish = false\n{dependency}"
+                    "[package]\nname = \"fixture-{index}\"\nversion = \"0.4.0\"\nlicense = \"NGPL\"\npublish = false\n{dependency}"
                 ),
             )
             .unwrap();
@@ -135,10 +135,10 @@ impl ReleaseFixture {
             fs::write(root.join(".archive").join(archive), "immutable fixture\n").unwrap();
         }
 
-        fs::write(root.join("README.md"), "> Current code: Cargo 0.3.0\n").unwrap();
+        fs::write(root.join("README.md"), "> Current code: Cargo 0.4.0\n").unwrap();
         fs::write(
             root.join("CHANGELOG.md"),
-            "# Changelog\n\n## [0.3.0] - 2026-08-24\n",
+            "# Changelog\n\n## [0.4.0] - 2026-08-24\n",
         )
         .unwrap();
         fs::write(
@@ -229,7 +229,7 @@ fn r8_checkpoint_holds_for_r7_version_license_and_distribution_approval() {
         "R7 CHECKPOINT: HOLD",
     );
     fixture.replace("scripts/r7_checkpoint.sh", "\n", "\nexit 1\n");
-    fixture.replace("Cargo.toml", "version = \"0.3.0\"", "version = \"0.1.0\"");
+    fixture.replace("Cargo.toml", "version = \"0.4.0\"", "version = \"0.1.0\"");
     for manifest in [
         "crates/aihack-core/Cargo.toml",
         "crates/aihack-content/Cargo.toml",
@@ -239,15 +239,15 @@ fn r8_checkpoint_holds_for_r7_version_license_and_distribution_approval() {
         "apps/aihack-tui/Cargo.toml",
         "apps/aihack-headless/Cargo.toml",
     ] {
-        fixture.replace_once(manifest, "version = \"0.3.0\"", "version = \"0.1.0\"");
+        fixture.replace_once(manifest, "version = \"0.4.0\"", "version = \"0.1.0\"");
     }
     fixture.replace(
         "Cargo.toml",
         "license = \"NGPL\"",
         "license = \"UNLICENSED\"",
     );
-    fixture.replace("README.md", "Cargo 0.3.0", "Cargo 0.1.0");
-    fixture.replace("CHANGELOG.md", "## [0.3.0]", "## [Unreleased]");
+    fixture.replace("README.md", "Cargo 0.4.0", "Cargo 0.1.0");
+    fixture.replace("CHANGELOG.md", "## [0.4.0]", "## [Unreleased]");
     fixture.replace("PROVENANCE.md", "APPROVED", "BLOCKED");
 
     let output = fixture.run();
@@ -256,10 +256,10 @@ fn r8_checkpoint_holds_for_r7_version_license_and_distribution_approval() {
     assert_eq!(output.status.code(), Some(1), "stdout={stdout}");
     assert!(stdout.contains("R8 CHECKPOINT: HOLD"));
     assert!(stdout.contains("R7 approval checkpoint pending"));
-    assert!(stdout.contains("workspace release version must be 0.3.0"));
+    assert!(stdout.contains("workspace release version must be 0.4.0"));
     assert!(stdout.contains("workspace distribution license must be NGPL"));
     assert!(stdout.contains("README release version pending"));
-    assert!(stdout.contains("CHANGELOG 0.3.0 release entry pending"));
+    assert!(stdout.contains("CHANGELOG 0.4.0 release entry pending"));
     assert!(stdout.contains("external distribution approval pending"));
 }
 
@@ -268,7 +268,7 @@ fn r8_checkpoint_rejects_path_dependency_version_drift() {
     let fixture = ReleaseFixture::approved();
     fixture.replace(
         "Cargo.toml",
-        "version = \"0.3.0\" }",
+        "version = \"0.4.0\" }",
         "version = \"0.1.0\" }",
     );
 

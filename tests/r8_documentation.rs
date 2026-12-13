@@ -8,6 +8,230 @@ fn project_file(path: &str) -> String {
         .unwrap_or_else(|error| panic!("{path} 읽기 실패: {error}"))
 }
 
+const HISTORY: &str = "<!-- V03-HISTORY -->";
+
+fn history(path: &str) -> String {
+    project_file(path)
+        .split_once(HISTORY)
+        .expect("역사 구분 누락")
+        .1
+        .to_owned()
+}
+
+const V04_STATUS: &str = "R8/R9 [Audit 32](%docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](%docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD";
+
+fn conflicts_with_baseline(line: &str) -> bool {
+    let normalized = line.to_lowercase().replace(['`', '*'], "");
+    let lower = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
+    let audit = lower.contains("audit ") || lower.contains("audit_report_");
+    if declares_current_authority(line)
+        || (audit
+            && [
+                "현재 감사 기준",
+                "현행 감사 기준",
+                "현재 기준은",
+                "current baseline",
+                "for all versions",
+                "모든 버전",
+            ]
+            .iter()
+            .any(|phrase| lower.contains(phrase)))
+    {
+        return true;
+    }
+
+    let verdict = [
+        "pass",
+        "통과",
+        "合格",
+        "通过",
+        "通過",
+        "verified",
+        "승인 완료",
+    ]
+    .iter()
+    .any(|word| lower.contains(word));
+    if !verdict {
+        return false;
+    }
+    let mut commits = lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|token| {
+            (7..=40).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_hexdigit())
+        });
+    let first = commits.next();
+    let head = lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| word == "head");
+    if head || lower.contains("0.4.0") {
+        return true;
+    }
+    // 별도 역사 인용도 버전·대상 SHA·플랫폼·조건부 판정이 모두 맞아야 한다.
+    if audit || first.is_some() || lower.contains("conditional pass") {
+        let tag = "8e3e7eb4534a1fcc62319dafe91a3eaab51a28dd";
+        return !(lower.contains("audit 39")
+            && !lower.contains("audit 32")
+            && lower.contains("v0.3.0")
+            && first.is_some_and(|sha| tag.starts_with(sha))
+            && commits.next().is_none()
+            && lower.contains("windows conditional pass"));
+    }
+    false
+}
+
+fn valid_baseline(active: &str, prefix: &str) -> bool {
+    let status = V04_STATUS.replace('%', prefix);
+    let roadmap = format!("[V04-P0~P10]({prefix}IMPLEMENTATION_ROADMAP.md)");
+    active.lines().filter(|line| *line == status).count() == 1
+        && active.contains(&roadmap)
+        && !active
+            .lines()
+            .filter(|line| *line != status)
+            .any(conflicts_with_baseline)
+}
+
+#[test]
+fn v04_scopes_evidence_and_rejects_stale_claims() {
+    for path in [
+        "spec.md",
+        "docs/campaign_spec.md",
+        "DESIGN_DECISIONS.md",
+        "designs.md",
+        "audit_roadmap.md",
+        "IMPLEMENTATION_SUMMARY.md",
+        "GAP_CLOSURE_ROADMAP.md",
+        "BUILD_GUIDE.md",
+        "docs/compatibility/README.md",
+        "README.md",
+        "CHANGELOG.md",
+    ] {
+        let document = project_file(path);
+        assert_eq!(document.matches(HISTORY).count(), 1, "{path}");
+        let active = document.split_once(HISTORY).unwrap().0;
+        let prefix = "../".repeat(path.matches('/').count());
+        assert!(valid_baseline(active, &prefix), "{path}");
+    }
+    let readme = project_file("README.md");
+    let active = readme.split_once(HISTORY).unwrap().0;
+    for language in ["한국어", "English", "日本語", "繁體中文", "简体中文"] {
+        let heading = format!("## {language}\n");
+        let section = active.replace("\r\n", "\n");
+        let body = section
+            .split_once(&heading)
+            .unwrap()
+            .1
+            .split("\n## ")
+            .next()
+            .unwrap();
+        for term in ["Enter", "24", "runtime/tui/quick-save.json", "Desktop"] {
+            assert!(body.contains(term), "{language} {term}");
+        }
+    }
+    for bad in [
+        active.replace("audit_report_39", "audit_report_32"),
+        active.replace("8e3e7eb Windows CONDITIONAL PASS", "HEAD PASS"),
+        active.replace("UNVERIFIED", "PASS"),
+        active.replace("IMPLEMENTATION_ROADMAP.md", "tasks/plan.md"),
+        format!("{active}\n현재 권위는 report 32이다."),
+        format!("{active}\nThe current authority is report 39."),
+        format!("{active}\n当前权威是 report 32。"),
+        format!("{active}\nv0.4.0 전체 통과"),
+        format!("{active}\nHEAD PASS"),
+    ] {
+        assert!(!valid_baseline(&bad, ""));
+    }
+    let implementation = project_file("IMPLEMENTATION_ROADMAP.md");
+    let audit = project_file("audit_roadmap.md");
+    let audit = audit.split_once(HISTORY).unwrap().0;
+    for phase in 0..=10 {
+        let id = format!("V04-P{phase}");
+        assert_eq!(implementation.matches(&format!("| {id} |")).count(), 1);
+        assert_eq!(audit.matches(&format!("|{id}|")).count(), 1);
+    }
+}
+
+#[test]
+fn v04_rejects_unscoped_authority_and_wrong_commit_verdicts() {
+    let active = format!(
+        "{}\n[V04-P0~P10](IMPLEMENTATION_ROADMAP.md)",
+        V04_STATUS.replace('%', "")
+    );
+    let invalid = [
+        "현재 감사 기준은 Audit 32입니다.",
+        "Audit 39 is the current baseline for all versions.",
+        "8a7467b Windows CONDITIONAL PASS",
+        "Audit 39 · v0.3.0 · 8a7467b Windows CONDITIONAL PASS",
+        "Audit 39 · v0.3.1 · 8e3e7eb Windows CONDITIONAL PASS",
+        "Audit 39 · v0.3.0 · 8e3e7eb Windows PASS",
+    ];
+    let missed: Vec<_> = invalid
+        .into_iter()
+        .filter(|line| valid_baseline(&format!("{line}\n{active}"), ""))
+        .collect();
+    assert!(
+        missed.is_empty(),
+        "accepted invalid declarations: {missed:?}"
+    );
+    for history in [
+        "R8/R9 기록은 Audit 32에 보존했다.",
+        "Audit 39 · v0.3.0 · 8e3e7eb Windows CONDITIONAL PASS",
+    ] {
+        assert!(valid_baseline(&format!("{history}\n{active}"), ""));
+    }
+}
+
+#[test]
+fn v04_desktop_contract_separates_tauri_from_superseded_transport() {
+    let decisions = project_file("DESIGN_DECISIONS.md");
+    let (active, old) = decisions.split_once("<!-- V04-SUPERSEDED -->").unwrap();
+    assert!(old.contains("## ADR-0043") && old.contains("Electron") && old.contains("JSON Lines"));
+    for term in [
+        "ADR-0044",
+        "GameClient",
+        "PublicView",
+        "AppManifest::commands",
+        "State<DesktopState>",
+    ] {
+        assert!(active.contains(term), "{term}");
+    }
+    let current = |body: &str| {
+        let lower = body.to_lowercase();
+        body.contains("Tauri v2.13")
+            && !["electron", "preload", "stdio", "aihack-bridge", "rust 자식"]
+                .iter()
+                .any(|old| lower.contains(old))
+    };
+    assert!(current(active));
+    assert!(!current(&format!("{active}\nElectron main + stdio")));
+    assert!(!current(&active.replace("Tauri v2.13", "Tauri v1")));
+    for path in [
+        "spec.md",
+        "designs.md",
+        "README.md",
+        "IMPLEMENTATION_SUMMARY.md",
+        "IMPLEMENTATION_ROADMAP.md",
+        "audit_roadmap.md",
+        "BUILD_GUIDE.md",
+        "docs/V04_BEHAVIOR.md",
+        "docs/V04_BASELINE.md",
+    ] {
+        let document = project_file(path);
+        let body = document.split(HISTORY).next().unwrap();
+        assert!(current(body), "{path}");
+        if path == "BUILD_GUIDE.md" {
+            for term in [
+                "WebView2",
+                "미설치",
+                "독립 Cargo workspace",
+                "aihack-tui",
+                "aihack-headless",
+            ] {
+                assert!(body.contains(term), "{term}");
+            }
+        }
+    }
+}
+
 fn markdown_section<'a>(document: &'a str, heading: &str, next_heading: &str) -> &'a str {
     let start = document
         .find(heading)
@@ -183,7 +407,7 @@ fn validate_current_authority(
 
 #[test]
 fn r8_design_and_decision_docs_describe_the_ngpl_release_boundary() {
-    let designs = project_file("designs.md");
+    let designs = history("designs.md");
     for phrase in [
         "현재 v0.3.0 구현",
         "R8 release contract",
@@ -194,11 +418,11 @@ fn r8_design_and_decision_docs_describe_the_ngpl_release_boundary() {
         assert!(designs.contains(phrase), "designs.md 누락: {phrase}");
     }
 
-    let decisions = project_file("DESIGN_DECISIONS.md");
+    let decisions = history("DESIGN_DECISIONS.md");
     assert!(decisions.contains("## ADR-0030:"));
     assert!(decisions.contains("whole-work NGPL"));
 
-    let compatibility = project_file("docs/compatibility/README.md");
+    let compatibility = history("docs/compatibility/README.md");
     assert!(compatibility.contains("NH367-C001..C010 engineering/provenance closed"));
     assert!(compatibility.contains("current authority `docs/audit/audit_report_32.md`"));
     assert!(compatibility.contains("report 31 lifecycle/FIN-F012 independently Closed"));
@@ -206,7 +430,7 @@ fn r8_design_and_decision_docs_describe_the_ngpl_release_boundary() {
 
 #[test]
 fn compatibility_index_matches_all_ten_approved_records() {
-    let index = project_file("docs/compatibility/README.md");
+    let index = history("docs/compatibility/README.md");
     let indexed_approved = index
         .lines()
         .filter(|line| line.starts_with("| NH367-C") && line.ends_with("| Approved |"))
@@ -258,7 +482,7 @@ fn r8_documentation_self_check_is_current_without_rewriting_the_r0_audit() {
         );
     }
 
-    let roadmap = project_file("audit_roadmap.md");
+    let roadmap = history("audit_roadmap.md");
     for command in [
         "scripts/r8_tui_core_flow.sh",
         "scripts/r6_pty_matrix.sh",
@@ -272,14 +496,14 @@ fn r8_documentation_self_check_is_current_without_rewriting_the_r0_audit() {
 }
 
 #[test]
-fn active_document_sections_have_one_report_32_authority_and_reject_predecessors() {
+fn historical_r8_sections_preserve_report_32_and_reject_predecessors() {
     const CURRENT: &str = "docs/audit/audit_report_32.md";
     const STALE: &[&str] = &[
         "report 28 remediation `9725c378/32694375654` same-SHA verified",
         "문서 계약 동결 완료 / 구현·검증 진행 중",
     ];
 
-    let readme = project_file("README.md");
+    let readme = history("README.md");
     for (heading, next) in [
         ("### 현재 상태", "### v0.3.0 목표"),
         ("### Current status", "### v0.3.0 target"),
@@ -299,7 +523,7 @@ fn active_document_sections_have_one_report_32_authority_and_reject_predecessors
         document_links.contains("[current remediation](docs/audit/audit_report_32_remediation.md)")
     );
 
-    let summary = project_file("IMPLEMENTATION_SUMMARY.md");
+    let summary = history("IMPLEMENTATION_SUMMARY.md");
     for (heading, next) in [
         ("## 1. 현재 기준과 목표", "## 2. 전체 런타임 흐름"),
         ("## 10. 구현 시작 순서", "## 11. R9 콘텐츠 인과 폐쇄 Task"),
@@ -311,7 +535,7 @@ fn active_document_sections_have_one_report_32_authority_and_reject_predecessors
     validate_current_authority(summary_r9, CURRENT, STALE)
         .unwrap_or_else(|error| panic!("summary R9: {error}"));
 
-    let spec = project_file("spec.md");
+    let spec = history("spec.md");
     validate_current_authority(
         markdown_section(
             &spec,
@@ -323,7 +547,7 @@ fn active_document_sections_have_one_report_32_authority_and_reject_predecessors
     )
     .unwrap_or_else(|error| panic!("spec active header/rules: {error}"));
 
-    let decisions = project_file("DESIGN_DECISIONS.md");
+    let decisions = history("DESIGN_DECISIONS.md");
     validate_current_authority(
         markdown_section(&decisions, "## ADR-0042:", "## ADR-0041:"),
         CURRENT,
@@ -336,7 +560,7 @@ fn active_document_sections_have_one_report_32_authority_and_reject_predecessors
     let current_documentation = &documentation[documentation.find("### 10.19").unwrap()..];
     validate_current_authority(current_documentation, CURRENT, STALE).unwrap();
 
-    let roadmap = project_file("audit_roadmap.md");
+    let roadmap = history("audit_roadmap.md");
     let roadmap_current_start = roadmap.find("final multi-audit report 1").unwrap();
     let roadmap_current_end =
         roadmap_current_start + roadmap[roadmap_current_start..].find("```bash").unwrap();
@@ -346,21 +570,21 @@ fn active_document_sections_have_one_report_32_authority_and_reject_predecessors
     let roadmap_final = &roadmap[roadmap.find("현재 구현 판정:").unwrap()..];
     validate_current_authority(roadmap_final, CURRENT, STALE).unwrap();
 
-    let guide = project_file("BUILD_GUIDE.md");
+    let guide = history("BUILD_GUIDE.md");
     let guide_current = &guide[guide.find("기존 report 21~29 계보").unwrap()..];
     validate_current_authority(guide_current, CURRENT, STALE).unwrap();
 
-    let gaps = project_file("GAP_CLOSURE_ROADMAP.md");
+    let gaps = history("GAP_CLOSURE_ROADMAP.md");
     let gaps_current = &gaps[gaps.find("R0~R8 기존 remediation").unwrap()..];
     validate_current_authority(gaps_current, CURRENT, STALE).unwrap();
 
-    let designs = project_file("designs.md");
+    let designs = history("designs.md");
     let designs_header = &designs[..designs.find("## 1. 경험 목표").unwrap()];
     validate_current_authority(designs_header, CURRENT, STALE).unwrap();
     assert!(designs_header
         .contains("report 31 lifecycle/FIN-F012 independently Closed with `8c042d48/32741917348`"));
 
-    let compatibility = project_file("docs/compatibility/README.md");
+    let compatibility = history("docs/compatibility/README.md");
     let compatibility_header = &compatibility[..compatibility.find("## 1. 목적").unwrap()];
     validate_current_authority(compatibility_header, CURRENT, STALE).unwrap();
     assert!(compatibility_header
@@ -428,8 +652,8 @@ fn active_document_sections_have_one_report_32_authority_and_reject_predecessors
 }
 
 #[test]
-fn active_release_sections_reject_known_stale_statuses() {
-    let summary = project_file("IMPLEMENTATION_SUMMARY.md");
+fn historical_release_sections_reject_known_stale_statuses() {
+    let summary = history("IMPLEMENTATION_SUMMARY.md");
     let baseline = markdown_section(&summary, "## 1. 현재 기준과 목표", "## 2. 전체 런타임 흐름");
     assert!(baseline.contains("report 23/24 finding"));
     assert!(baseline.contains("audit_report_32.md"));
@@ -448,7 +672,7 @@ fn active_release_sections_reject_known_stale_statuses() {
         );
     }
 
-    let gaps = project_file("GAP_CLOSURE_ROADMAP.md");
+    let gaps = history("GAP_CLOSURE_ROADMAP.md");
     let license = gap_row(&gaps, "G-LICENSE-001");
     assert!(license.contains("audit_report_21.md"));
     assert!(license.contains("2519bc8e0ede81c39f46b5778e62a41d4ca66901"));
@@ -512,7 +736,7 @@ fn active_release_sections_reject_known_stale_statuses() {
     assert!(causal_report.contains("independent re-audit pending"));
     assert!(causal_report.contains("2026-10-31"));
 
-    let guide = project_file("BUILD_GUIDE.md");
+    let guide = history("BUILD_GUIDE.md");
     let workspace_test = guide
         .lines()
         .find(|line| {
@@ -526,8 +750,8 @@ fn active_release_sections_reject_known_stale_statuses() {
 }
 
 #[test]
-fn active_r9_status_requires_field_only_pairs_and_new_ci() {
-    let spec = project_file("spec.md");
+fn historical_r9_status_requires_field_only_pairs_and_new_ci() {
+    let spec = history("spec.md");
     let r9 = markdown_section(&spec, "## 19. R9 후속 목표", "### 19.1 목표");
     assert!(r9.contains("9종 모두 동일 flow에서 대상 field/state만 neutralize"));
     assert!(r9.contains("SHA `ea7822a5`/Actions `32683076204`"));
@@ -559,7 +783,7 @@ fn lifecycle_gate_rejects_predecessor_current_and_completed_work_reopen() {
 
 #[test]
 fn implementation_summary_does_not_reopen_completed_predecessor_work() {
-    let summary = project_file("IMPLEMENTATION_SUMMARY.md");
+    let summary = history("IMPLEMENTATION_SUMMARY.md");
     let implementation_order = markdown_section(
         &summary,
         "## 10. 구현 시작 순서",
@@ -583,9 +807,9 @@ fn implementation_summary_does_not_reopen_completed_predecessor_work() {
 
 #[test]
 fn sc_cause_contract_ids_map_to_code_and_tests() {
-    let spec = project_file("spec.md");
-    let roadmap = project_file("audit_roadmap.md");
-    let summary = project_file("IMPLEMENTATION_SUMMARY.md");
+    let spec = history("spec.md");
+    let roadmap = history("audit_roadmap.md");
+    let summary = history("IMPLEMENTATION_SUMMARY.md");
     let causal_source = project_file("crates/aihack-runtime/src/causal.rs");
     let causal_tests = project_file("tests/causal_content.rs");
     let long_run_tests = project_file("tests/long_run.rs");
@@ -678,6 +902,10 @@ fn collect_markdown_files(root: &Path, directory: &Path, out: &mut Vec<PathBuf>)
         let path = entry.path();
         if path.is_dir() {
             let relative = path.strip_prefix(root).unwrap();
+            // 설치된 npm 패키지의 README는 프로젝트가 관리하는 문서가 아니다.
+            if relative == Path::new("apps/aihack-desktop/node_modules") {
+                continue;
+            }
             if matches!(
                 relative
                     .components()
@@ -747,9 +975,9 @@ fn active_markdown_relative_links_resolve_after_audit_report_relocation() {
 
 #[test]
 fn save_permission_contract_matches_platform_guarantees() {
-    let spec = project_file("spec.md");
-    let guide = project_file("BUILD_GUIDE.md");
-    let decisions = project_file("DESIGN_DECISIONS.md");
+    let spec = history("spec.md");
+    let guide = history("BUILD_GUIDE.md");
+    let decisions = history("DESIGN_DECISIONS.md");
 
     for document in [spec, guide, decisions] {
         assert!(document.contains("Unix"));

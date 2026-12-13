@@ -24,6 +24,7 @@ field_value() {
     local file=$1 pattern=$2
     local value
     value=$(sed -n "s/^[[:space:]]*$pattern:[[:space:]]*//p" "$file" | head -n 1)
+    value=${value%$'\r'}
     [[ "$value" == '""' ]] && value=
     printf '%s' "$value"
 }

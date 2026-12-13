@@ -92,6 +92,53 @@ fn click_text(app: &mut TuiApp, clock: &TestClock, text: &str) -> UiCommandCandi
 }
 
 #[test]
+fn navigation_aliases_preserve_wall_rejection_and_bump_combat() {
+    for blocked in [true, false] {
+        let mut session = GameSession::new_for_playing(42);
+        if blocked {
+            SessionBuilder::mutate(&mut session, |world| {
+                world.saved().entities.clear_monsters();
+                world.set_player_pos(aihack::core::Pos { x: 1, y: 1 });
+            });
+        }
+        let codes = if blocked {
+            [KeyCode::Char('k'), KeyCode::Up, KeyCode::Char('8')]
+        } else {
+            [KeyCode::Char('l'), KeyCode::Right, KeyCode::Char('6')]
+        };
+        let mut outcomes = Vec::new();
+        for code in codes {
+            let (mut app, _) = app(session.clone());
+            let before = app.revision();
+            let pos = app.observation().player_pos;
+            let candidate = runtime_event_to_candidate(
+                Event::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+                120,
+                36,
+                &mut app,
+            );
+            if let Some(command) = candidate {
+                app.handle_candidate_owned(command).unwrap();
+            }
+            assert_eq!(app.observation().player_pos, pos);
+            assert_eq!(app.revision().turn, before.turn + u64::from(!blocked));
+            if blocked {
+                assert_eq!(app.revision(), before);
+            } else {
+                assert!(app
+                    .observation()
+                    .last_events
+                    .iter()
+                    .any(|event| matches!(event, aihack::core::GameEvent::AttackResolved { .. })));
+            }
+            outcomes.push((candidate, app.revision(), rendered(&mut app)));
+        }
+        assert_eq!(outcomes[0], outcomes[1]);
+        assert_eq!(outcomes[0], outcomes[2]);
+    }
+}
+
+#[test]
 fn door_selection_supports_all_eight_directions_and_cancellation() {
     let directions = [
         ('y', Direction::NorthWest),
@@ -366,8 +413,63 @@ fn game_over_new_run_and_title_creation_actions_use_rendered_mouse_ctas() {
     click_text(&mut app, &clock, "Press Enter to Start");
     assert_eq!(
         click_text(&mut app, &clock, "Press Enter to confirm"),
-        UiCommandCandidate::Command(CommandIntent::Wait)
+        UiCommandCandidate::Command(CommandIntent::StartCampaign {
+            role: aihack_ai_contract::Role::Knight
+        })
     );
     assert_eq!(app.run_state(), aihack::core::RunState::Playing);
     assert_eq!(app.revision().turn, 0);
+}
+
+#[test]
+fn a42_smaller_legacy_map_rejects_padding_even_when_unexplored() {
+    use aihack_content::{ContentRegistry, CONTENT_SCHEMA_VERSION};
+    let first = include_str!("../crates/aihack-content/src/data/levels/main_1.toml")
+        .replace("width=40", "width=37")
+        .replace("height=20", "height=18");
+    let registry = ContentRegistry::from_toml_sources(
+        CONTENT_SCHEMA_VERSION,
+        include_str!("../crates/aihack-content/src/data/items.toml"),
+        include_str!("../crates/aihack-content/src/data/monsters.toml"),
+        &[
+            ("levels/main_1.toml", &first),
+            (
+                "levels/main_2.toml",
+                include_str!("../crates/aihack-content/src/data/levels/main_2.toml"),
+            ),
+        ],
+    )
+    .unwrap();
+    let mut session = GameSession::try_new_with_registry(42, &registry).unwrap();
+    for _ in 0..2 {
+        assert!(session.submit(CommandIntent::Wait).accepted);
+    }
+    let (mut game, _) = app(session.clone());
+    let layout = aihack_tui::tui::compute_layout(80, 24);
+    let vp = game.viewport_for_observation(layout);
+    assert_eq!((vp.width, vp.height), (37, 18));
+    let (right, bottom) = vp
+        .world_to_terminal(aihack::core::Pos { x: 36, y: 17 }, layout.map)
+        .unwrap();
+    assert_eq!(vp.terminal_to_world(right + 1, bottom, layout.map), None);
+    assert_eq!(vp.terminal_to_world(right, bottom + 1, layout.map), None);
+    let padding = Event::Mouse(MouseEvent {
+        column: right + 1,
+        row: bottom,
+        kind: MouseEventKind::Down(MouseButton::Left),
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(runtime_event_to_candidate(padding, 80, 24, &mut game), None);
+
+    // 층별 크기를 다시 읽는지 확인하기 위해 계단에만 배치한다.
+    SessionBuilder::mutate(&mut session, |world| {
+        world.set_player_pos(aihack::core::Pos { x: 34, y: 15 })
+    });
+    let (mut game, clock) = app(session);
+    key(&mut game, &clock, KeyCode::Char('>'));
+    let next = game.viewport_for_observation(layout);
+    assert_eq!((next.width, next.height), (40, 20));
+    key(&mut game, &clock, KeyCode::Char('<'));
+    let back = game.viewport_for_observation(layout);
+    assert_eq!((back.width, back.height), (37, 18));
 }

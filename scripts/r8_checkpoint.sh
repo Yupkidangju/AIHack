@@ -21,6 +21,7 @@ required_file() {
 package_field() {
     local manifest=$1 field=$2
     awk -v field="$field" '
+        { sub(/\r$/, "") }
         /^\[package\]$/ { package = 1; next }
         /^\[/ { package = 0 }
         package && $0 ~ "^[[:space:]]*" field "[[:space:]]*=" {
@@ -108,7 +109,7 @@ if ((${#ERRORS[@]} == 0)); then
             fi
         done < <(sed -n '/{[[:space:]]*path[[:space:]]*=/p' "$ROOT/$manifest")
     done
-    [[ "$workspace_version" == "0.3.0" ]] || hold "workspace release version must be 0.3.0"
+    [[ "$workspace_version" == "0.4.0" ]] || hold "workspace release version must be 0.4.0"
     [[ "$license_pending" == false ]] || hold "workspace distribution license must be NGPL"
 
     license_sha256=$(tr -d '\r' <"$ROOT/LICENSE" | sha256sum | awk '{print $1}')
@@ -129,7 +130,7 @@ if ((${#ERRORS[@]} == 0)); then
             || error "NOTICE required phrase missing: $phrase"
     done
     for script in build.sh build.bat; do
-        for phrase in LICENSE NOTICE MODIFICATIONS.md PROJECT_OWNER_LICENSE_APPROVAL.md RELEASE-METADATA SHA256SUMS 'git status --porcelain' 'git archive' 'aihack-0.3.0-source' 'candidate_date' 'owner_approval=AIHACK-OWNER-2026-07-20-NGPL-01' 'modification_notice=AIHACK-MODIFICATIONS-2026-12-06-01'; do
+        for phrase in LICENSE NOTICE MODIFICATIONS.md PROJECT_OWNER_LICENSE_APPROVAL.md RELEASE-METADATA SHA256SUMS 'git status --porcelain' 'git archive' 'aihack-0.4.0-source' 'candidate_date' 'owner_approval=AIHACK-OWNER-2026-07-20-NGPL-01' 'modification_notice=AIHACK-MODIFICATIONS-2026-12-13-01'; do
             grep -Fq -- "$phrase" "$ROOT/$script" \
                 || error "$script release packaging contract missing: $phrase"
         done
@@ -171,19 +172,41 @@ if ((${#ERRORS[@]} == 0)); then
             || error "project-owner approval record missing: $phrase"
     done
     for phrase in \
-        '2025-05-20..2026-12-06' \
+        '2025-05-20..2026-12-13' \
         'does not depend on distributed Git history'; do
         grep -Fq -- "$phrase" "$ROOT/MODIFICATIONS.md" \
             || error "modification manifest missing: $phrase"
     done
-    grep -Fq -- 'commit=$Format:%H$' "$ROOT/RELEASE-METADATA" \
-        || error 'RELEASE-METADATA commit export placeholder missing'
-    grep -Fq -- 'candidate_date=$Format:%cs$' "$ROOT/RELEASE-METADATA" \
-        || error 'RELEASE-METADATA candidate date export placeholder missing'
-    grep -Eq 'Current code: Cargo 0\.3\.0' "$ROOT/README.md" \
+    if (( $# == 0 )); then
+        # 저장소에서는 치환 전 필드를 각각 한 번만 허용한다.
+        if [[ $(grep -c '^commit=' "$ROOT/RELEASE-METADATA") != 1 ]] ||
+           ! sed 's/\r$//' "$ROOT/RELEASE-METADATA" | grep -Fx 'commit=$Format:%H$' >/dev/null; then
+            error 'RELEASE-METADATA commit export placeholder missing or duplicated'
+        fi
+        if [[ $(grep -c '^candidate_date=' "$ROOT/RELEASE-METADATA") != 1 ]] ||
+           ! sed 's/\r$//' "$ROOT/RELEASE-METADATA" | grep -Fx 'candidate_date=$Format:%cs$' >/dev/null; then
+            error 'RELEASE-METADATA candidate date export placeholder missing or duplicated'
+        fi
+    elif (( $# == 3 )) && [[ "$1" == --export || "$1" == --preview ]]; then
+        PYTHON=
+        for interpreter in python python3; do
+            if "$interpreter" -B -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+                PYTHON=$interpreter
+                break
+            fi
+        done
+        if [[ -z "$PYTHON" ]]; then
+            error 'Python 3.11 or newer required for source verification'
+        else
+            "$PYTHON" -B "$ROOT/scripts/verify_export.py" "$@" || error 'exported source records do not match'
+        fi
+    else
+        error 'usage: r8_checkpoint.sh [--export SHA DATE | --preview WORKTREE-ID DATE]'
+    fi
+    grep -Eq 'Current code: Cargo 0\.4\.0' "$ROOT/README.md" \
         || hold "README release version pending"
-    grep -Eq '^## \[0\.3\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$' "$ROOT/CHANGELOG.md" \
-        || hold "CHANGELOG 0.3.0 release entry pending"
+    sed 's/\r$//' "$ROOT/CHANGELOG.md" | grep -E '^## \[0\.4\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$' >/dev/null \
+        || hold "CHANGELOG 0.4.0 release entry pending"
     grep -Eq '외부 배포 판정: APPROVED' "$ROOT/PROVENANCE.md" \
         || hold "external distribution approval pending"
 
@@ -214,4 +237,8 @@ if ((${#HOLD_REASONS[@]} > 0)); then
     exit 1
 fi
 
-printf '%s\n' 'R8 CHECKPOINT: PASS'
+if (( $# == 0 )); then
+    printf '%s\n' 'R8 CHECKPOINT: PASS'
+else
+    printf 'R8 SOURCE CHECK (%s): PASS (no publication approval)\n' "$1"
+fi

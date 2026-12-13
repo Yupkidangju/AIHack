@@ -30,15 +30,20 @@ fn wait_for(rx: &Receiver<Vec<u8>>, transcript: &mut Vec<u8>, needle: &[u8]) {
 
 #[test]
 fn windows_conpty_save_load_across_two_production_processes_preserves_rng() {
-    assert_process_save_resume(false);
+    assert_process_save_resume(false, false);
 }
 
 #[test]
-fn windows_conpty_campaign_v2_save_load_across_two_processes_preserves_rng() {
-    assert_process_save_resume(true);
+fn windows_conpty_default_campaign_v4_save_load_across_two_processes_preserves_rng() {
+    assert_process_save_resume(true, false);
 }
 
-fn assert_process_save_resume(campaign: bool) {
+#[test]
+fn windows_conpty_arrow_then_keypad_matches_two_east_commands_across_save() {
+    assert_process_save_resume(true, true);
+}
+
+fn assert_process_save_resume(campaign: bool, move_east: bool) {
     use aihack_ai_contract::CommandIntent;
     use aihack_runtime::{GameClient, GameSession};
     use aihack_tui::tui::{TuiApp, UiRuntimeConfig};
@@ -85,14 +90,25 @@ fn assert_process_save_resume(campaign: bool) {
             wait_for(&rx, &mut transcript, b"Character Creation");
             thread::sleep(Duration::from_millis(650));
             writer
-                .write_all(if campaign { b"1" } else { b"\r" })
+                .write_all(if !campaign {
+                    b"0"
+                } else if move_east {
+                    b"1"
+                } else {
+                    b"\r"
+                })
                 .unwrap();
             writer.flush().unwrap();
         }
         wait_for(&rx, &mut transcript, b"COMMANDS");
-        for key in [b'.', b'S', b'Q', b'y'] {
+        let action: &[u8] = match (move_east, restoring) {
+            (true, false) => b"\x1b[C",
+            (true, true) => b"6",
+            _ => b".",
+        };
+        for key in [action, b"S", b"Q", b"y"] {
             thread::sleep(Duration::from_millis(650));
-            writer.write_all(&[key]).unwrap();
+            writer.write_all(key).unwrap();
             writer.flush().unwrap();
         }
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -132,7 +148,12 @@ fn assert_process_save_resume(campaign: bool) {
             .accepted
     );
     for _ in 0..2 {
-        assert!(expected.submit(CommandIntent::Wait).accepted);
+        let intent = if move_east {
+            CommandIntent::Move(aihack_ai_contract::Direction::East)
+        } else {
+            CommandIntent::Wait
+        };
+        assert!(expected.submit(intent).accepted);
     }
     assert_eq!(actual.revision(), expected.revision());
 }
@@ -189,12 +210,12 @@ fn windows_conpty_runs_one_event_per_state_accepts_mouse_and_restores_ansi_termi
     wait_for(&rx, &mut transcript, b"Character Creation");
 
     thread::sleep(Duration::from_millis(600));
-    writer.write_all(b"\r").unwrap();
+    writer.write_all(b"0").unwrap();
     writer.flush().unwrap();
     wait_for(&rx, &mut transcript, b"COMMANDS");
 
     thread::sleep(Duration::from_millis(600));
-    writer.write_all(b"\x1b[<0;28;11M\x1b[<0;28;11m").unwrap();
+    writer.write_all(b"\x1b[<0;13;6M\x1b[<0;13;6m").unwrap();
     writer.flush().unwrap();
     wait_for(&rx, &mut transcript, b"H1");
 

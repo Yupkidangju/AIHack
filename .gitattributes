@@ -14,3 +14,11 @@ docs/multi_audit/1/sub_audit_*.md -whitespace
 # 봉인 원본과 manifest의 바이트를 checkout에서도 보존한다.
 docs/multi_audit/2/sub_audit_*.md -text
 docs/multi_audit/2/source_report_manifest*.json -text
+tests/fixtures/a42_registry_old_v1.json -text
+
+# Microsoft SDK에서 추출한 고지 원본 바이트 보존
+docs/licenses/webview2-sdk/* -text -whitespace
+
+# 원문 그대로 보존하는 감사 기록과 MPL 2.0 원문
+docs/audit/audit_report_52_remediation.md -whitespace
+docs/licenses/selectors.license -text -whitespace

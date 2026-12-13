@@ -1,0 +1,22 @@
+{
+  "productName": "AIHack",
+  "version": "0.4.0",
+  "identifier": "org.aihack.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; font-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "capabilities": [
+        "main-game"
+      ]
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

@@ -347,34 +347,10 @@ pub fn container_take(
     let (item_kind, _, _, _, _) = child
         .item()
         .ok_or_else(|| "contained entity is not an item".to_string())?;
-    let child_buc = child.item_buc().unwrap_or(BucStatus::Uncursed);
-    let child_enchant = child.item_enchantment().unwrap_or(0);
-    let child_qty = child.item_quantity().unwrap_or(1);
-    let child_erosion = child.item_erosion().unwrap_or(0);
     let item_name = appearance::display_name_for_world_item(seed, world, item, item_kind);
     let container_name = appearance::display_name_for_kind(seed, world, container_kind);
 
-    let stack_target =
-        if item_kind.is_stackable() && child_erosion == 0 && child.item_unpaid() != Some(true) {
-            world.inventory.entries.iter().find_map(|entry| {
-                let existing = world.entities.get(entry.item)?;
-                let (ek, _, _, _, _) = existing.item()?;
-                let eq = existing.item_quantity().unwrap_or(1);
-                if ek == item_kind
-                    && existing.item_unpaid() != Some(true)
-                    && existing.item_buc().unwrap_or(BucStatus::Uncursed) == child_buc
-                    && existing.item_enchantment().unwrap_or(0) == child_enchant
-                    && existing.item_erosion().unwrap_or(0) == 0
-                    && eq.saturating_add(child_qty) <= aihack_core::domain::item::MAX_ITEM_STACK
-                {
-                    Some((entry.item, entry.letter, eq + child_qty))
-                } else {
-                    None
-                }
-            })
-        } else {
-            None
-        };
+    let stack_target = items::merge_target(world, item);
     if stack_target.is_none() && !world.inventory.has_free_slot() {
         return Err("inventory letter capacity exceeded".to_string());
     }
@@ -414,9 +390,7 @@ pub fn container_take(
     let took_item_id = if let Some((existing_id, letter, next_qty)) = stack_target {
         let entities = &mut world.state_mut().entities;
         entities.remove_contained_item(container, item);
-        entities.set_item_quantity(existing_id, next_qty);
-        items::mark_item_consumed(entities, item);
-        entities.set_item_quantity(item, 1);
+        items::merge_stack(entities, existing_id, item, next_qty);
         events.push(GameEvent::ItemPickedUp {
             entity: player_id,
             item: existing_id,

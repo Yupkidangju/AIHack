@@ -53,6 +53,7 @@ pub fn run_monster_turn(
     rng: &mut GameRng,
     state: &mut RunState,
     turn: u64,
+    witnessed: &mut Vec<bool>,
 ) -> Result<Vec<GameEvent>, String> {
     let mut events = Vec::new();
     let in_campaign = world.campaign.is_some();
@@ -108,8 +109,11 @@ pub fn run_monster_turn(
             if let Some(stats_mut) = world.state_mut().entities.actor_stats_mut(actor) {
                 stats_mut.energy = spent;
             }
+            // 문이 열리거나 행위자가 이동하기 전의 시야로 출처 없는 메시지의 공개 여부를 결정한다.
+            let seen = super::vision::can_see_actor(world, actor);
             if in_campaign {
                 let acted = step_campaign_actor(seed, world, rng, actor, &mut events)?;
+                witnessed.resize(events.len(), seen);
                 if !acted {
                     let clamped = spent.min(ENERGY_THRESHOLD.saturating_sub(effective_gain).max(0));
                     if let Some(stats_mut) = world.state_mut().entities.actor_stats_mut(actor) {
@@ -127,10 +131,12 @@ pub fn run_monster_turn(
                     break;
                 }
                 apply_monster_intent(seed, world, rng, intent, &mut events)?;
+                witnessed.resize(events.len(), seen);
             }
         }
     }
     regenerate_monsters(world, &mut events);
+    witnessed.resize(events.len(), false);
     *state = death::state_after_deaths_at(world, turn);
     Ok(events)
 }

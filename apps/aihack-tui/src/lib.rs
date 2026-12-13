@@ -38,10 +38,6 @@ mod domain {
         pub use aihack_ai_contract::ItemKind;
     }
 
-    pub mod monster {
-        pub use aihack_ai_contract::MonsterKind;
-    }
-
     pub mod tile {
         pub use aihack_ai_contract::TileKind;
     }

@@ -128,7 +128,32 @@ pub struct PlayerObservation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemFacts {
+    pub quantity: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buc: Option<BucStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bonus: Option<i8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uses: Option<u8>,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub erosion: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<EquipmentSlot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bill: Option<ItemBill>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemBill {
+    pub origin: LevelId,
+    pub unit_price: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntityObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<ItemFacts>,
     pub entity: EntityId,
     pub kind: EntityKind,
     pub pos: Pos,
@@ -155,6 +180,8 @@ pub struct ActionSpace {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContainerItemObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<ItemFacts>,
     pub container: EntityId,
     pub item: EntityId,
     pub kind: ItemKind,
@@ -182,6 +209,9 @@ pub struct Observation {
     pub seed: u64,
     pub turn: u64,
     pub current_level: LevelId,
+    /// 로컬 화면용 현재 층 크기. 저장·AI 전송 형식에는 포함하지 않는다.
+    #[serde(skip)]
+    pub map_dimensions: Option<(i16, i16)>,
     pub run_state: RunStateSummary,
     pub player: PlayerObservation,
     pub player_pos: Pos,
@@ -245,6 +275,8 @@ pub struct CampaignObservation {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<ItemFacts>,
     pub item: EntityId,
     pub kind: ItemKind,
     pub letter: InventoryLetter,

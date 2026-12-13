@@ -1,3 +1,6 @@
+mod slots;
+pub use slots::{SlotError, SlotId, SlotInfo, Slots};
+
 use std::{
     collections::HashSet,
     fs,
@@ -188,6 +191,20 @@ impl ArtifactStore {
         temporary.as_file().sync_all().map_err(io_error)?;
         validate_new_temporary_file(temporary.as_file(), path)?;
 
+        // 교체 전에 디스크에 기록한 내용도 검증한다.
+        {
+            use std::io::{Seek, SeekFrom};
+            temporary.seek(SeekFrom::Start(0)).map_err(io_error)?;
+            let mut check = Vec::with_capacity(payload.len());
+            Read::by_ref(&mut temporary)
+                .take(payload.len() as u64 + 1)
+                .read_to_end(&mut check)
+                .map_err(io_error)?;
+            if check != payload {
+                return Err(GameError::Io("temporary file verification failed".into()));
+            }
+        }
+
         // 공격자가 검증 뒤 destination을 link로 바꾼 경우 replace 직전에도 중단한다.
         validate_destination(&parent, &file_name, path)?;
         temporary.replace(file_name).map_err(io_error)?;
@@ -358,6 +375,8 @@ impl GameSession {
             rng_state: self.rng.snapshot_state(),
             world: SavedWorldV1::from(world.state()),
             event_log: self.event_log.clone(),
+            public_event_indices: self.public_event_indices.clone(),
+            seen_landings: self.seen_landings.clone(),
         }
     }
 
@@ -399,6 +418,8 @@ impl GameSession {
                 world: GameWorld::from_saved_world_with_registry(save.world, registry)?,
                 event_log: save.event_log,
             },
+            public_event_indices: save.public_event_indices,
+            seen_landings: save.seen_landings,
             transaction_aborted: false,
         })
     }
@@ -555,6 +576,8 @@ fn upgrade_p12_v3_save_to_v4(
         rng_state: save.rng_state,
         world: SavedWorldV1::from(&world_state),
         event_log: save.event_log,
+        public_event_indices: save.public_event_indices,
+        seen_landings: save.seen_landings,
     })
 }
 
@@ -588,7 +611,29 @@ pub(crate) fn validate_save_data_with_registry(
         .into());
     }
     validate_events(&save.event_log)?;
+    if save.public_event_indices.len() > crate::observation::PUBLIC_EVENT_LIMIT
+        || save
+            .public_event_indices
+            .windows(2)
+            .any(|pair| pair[0] >= pair[1])
+        || save
+            .public_event_indices
+            .last()
+            .is_some_and(|&i| i >= save.event_log.len())
+    {
+        return invalid_world("invalid public event indices".to_owned());
+    }
+    if save.seen_landings.len() > save.public_event_indices.len()
+        || save.seen_landings.windows(2).any(|p| p[0] >= p[1])
+        || save.seen_landings.iter().any(|i| {
+            !save.public_event_indices.contains(i)
+                || !matches!(save.event_log.get(*i), Some(GameEvent::ItemThrown { .. }))
+        })
+    {
+        return invalid_world("invalid seen landing indices".to_owned());
+    }
     validate_saved_world_for_run_state(&save.world, save.run_state, save.turn, registry)?;
+    validate_public_history(save)?;
     if save.world.campaign.is_some() {
         for level in &save.world.levels.levels {
             crate::campaign_map::validate_persisted_map(save.seed, level)
@@ -652,6 +697,34 @@ fn validate_consumer_safe_arithmetic(save: &SaveDataV1) -> Result<(), GameError>
         - i128::from(save.turn / 10);
     if !(i128::from(i32::MIN)..=i128::from(i32::MAX)).contains(&score) {
         return invalid_world("persisted score inputs exceed the i32 result range".to_string());
+    }
+    Ok(())
+}
+
+/// 현재 시야로 과거를 복원하지 않는다. 편집된 공개 참조의 명백한 모순만 거절한다.
+fn validate_public_history(save: &SaveDataV1) -> Result<(), GameError> {
+    for &index in &save.public_event_indices {
+        match save.event_log[index] {
+            GameEvent::EntityMoved { entity, from, to } if entity != save.world.player_id => {
+                // 이동 이벤트에는 층이 없다. 둘 다 탐험한 층이 하나도 없으면 목격할 수 없었다.
+                if !save
+                    .world
+                    .levels
+                    .levels
+                    .iter()
+                    .any(|level| level.is_explored(from) && level.is_explored(to))
+                {
+                    return invalid_world("unexplored public movement".to_owned());
+                }
+            }
+            GameEvent::ItemThrown { from, to, .. } if save.seen_landings.contains(&index) => {
+                let distance = from.x.abs_diff(to.x).max(from.y.abs_diff(to.y));
+                if distance > aihack_core::vision::DEFAULT_VISION_RADIUS as u16 {
+                    return invalid_world("landing outside sight range".to_owned());
+                }
+            }
+            _ => {}
+        }
     }
     Ok(())
 }
@@ -721,6 +794,25 @@ fn validate_saved_world_inner(
                 level.id,
                 level.explored.len()
             ));
+        }
+        let mut previous = None;
+        for cell in &level.remembered {
+            let key = (cell.pos.y, cell.pos.x);
+            if previous.is_some_and(|prev| prev >= key)
+                || !level.is_explored(cell.pos)
+                || cell.tile.is_hidden()
+                || (cell.altar_alignment.is_some() && cell.tile != TileKind::Altar)
+                || (world.campaign.is_none()
+                    && (cell.engraving.is_some() || cell.altar_alignment.is_some()))
+                || cell.engraving.as_ref().is_some_and(|text| {
+                    text.len() > MAX_PERSISTED_TEXT_BYTES
+                        || text.chars().count() > 80
+                        || text.chars().any(char::is_control)
+                })
+            {
+                return invalid_world(format!("level {:?} invalid remembered tile", level.id));
+            }
+            previous = Some(key);
         }
         if !level.lit_tiles.is_empty() && level.lit_tiles.len() != expected {
             return invalid_world(format!(

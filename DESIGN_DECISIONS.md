@@ -1,3 +1,114 @@
+# AIHack 설계 결정
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+## ADR-0047 아이템 지식과 표시
+
+2026-12-13 P5. [NetHack 3.6.7 가이드](https://www.nethack.org/v367/Guidebook.html)의 Objects·Identify와 기존 캠페인 시정을 함께 따른다. 종류 식별은 외형 풀 전체에 적용하고 BUC는 buc_known, 강화 또는 충전형 물건의 개별 수치 지식은 기존 enchant_known을 이용한다. 충전형과 강화형은 표시에서 분리한다. 소지·바닥·용기의 공통 공개 정보는 Rust가 계산한다. UI와 AI가 원시 수치를 다시 추론하지 않는다. 기존 저장 버전을 유지하며 원본 사용 이벤트는 재생용으로 보존한다.
+
+미식별 상품의 Buy는 종류를 직접 담아 UI 내부 실행에만 사용한다. F9와 AI는 이런 후보를 제외한 공개 명령을 앞에서부터 각각 20개와 64개까지 사용한다. 내부 Observation 전체를 외부 DTO로 전송하면 안 된다.
+
+실제 종류·BUC·강화·부식과 소유권이 맞아야 병합한다. 동일 상태 병합 시 확인하지 못한 정보를 새로 만들지 않는다. 개체 분할은 원본 상태와 지식을 이어받으며 변환 시 새 물건의 근거로 재평가한다. 장비 교체 거절의 무턴·무변경 계약을 유지한다. 가격은 현행 원장 계산과 같은 단가와 수량을 쓴다.
+
+감사 48 시정 기준. 저주 장착품은 수량과 관계없이 전체 처분과 한 개 투척·판매를 모두 거절한다. 미장착 또는 해제 후의 분할은 기존대로 허용한다. 가방이 가득 차도 공개 상태상 병합 가능성이 있으면 구매 시도를 제시하고 실제 호환성은 제출 시에만 검사한다. 미결제 습득 기록은 수량과 해당 묶음 합계를 누적 채무보다 먼저 표시한다.
+
+## ADR-0046 탐험 기억과 공개 이력
+
+2026-12-13 P3. 탐험 여부만으로 현재 지형을 다시 읽으면 보지 못한 변화가 노출된다. 저장에는 마지막 관측 칸과 공개 이벤트 참조를 선택적으로 추가한다. 과거 저장에서 근거가 없는 미가시 세부 정보는 재관측 전까지 미상이다. 좌표·중복·숨은 타일·문자열과 이벤트 참조 범위를 검사한다. 원시 이벤트·전투 RNG·기존 게임 규칙 해시는 보존하고 공개 관측의 연속성은 별도 비교한다.
+
+### Audit 44 보충 · 저장 신뢰와 착지 관측
+
+A44-IMP-02는 공개 이력 중 착지를 직접 본 투척의 원본 인덱스만 선택 필드로 저장한다. 근거가 없는 이전 저장은 투척 사실만 복원한다. 현재 시야로 과거 착지를 다시 판정하지 않는다. 원시 event_log와 ReplayLine·게임 규칙 해시는 유지한다.
+
+A44-DBG-01은 로컬에서 엔진이 작성하고 변경하지 않은 저장을 공개 이력의 신뢰 범위로 정한다. 외부·편집 저장도 구조·크기·참조 무결성 검사는 받지만 과거 공개 여부의 진위까지 보증하지 않는다. 인덱스 조작으로 비공개 이력이 재노출될 수 있다. snapshot_hash는 인증 수단이 아니다. [P9 교환 검증](docs/V04_P9_EXCHANGE.md) 후에도 외부 저장의 공개 이력을 무조건 신뢰해 자동 전송하는 근거로 사용하지 않는다.
+
+### P9 저장 이력 대조
+
+저장된 공개 참조를 현재 시야로 재판정하지 않는다. 모든 층의 탐험 기록과 모순되는 비플레이어 이동, 시야 최대 거리 밖으로의 투척에 붙인 목격 참조를 거절하는 경계를 검증한다. 정상 로컬 저장의 이벤트와 선택 필드, 이전 저장의 증거 없는 착지 은닉은 유지한다. 구조적 모순 검사로 편집 이력을 인증할 수는 없다. 외부 저장을 근거로 자동 AI 전송을 켜지 않는다.
+
+## ADR-0045 캠페인 지형 표시와 호환성
+
+P2에서는 저장 TileKind에 새 종류를 추가하지 않는다. 동일 seed와 LevelId에서 생성기와 표시가 방 경계를 공유해 복도와 바닥을 구분한다. 벽은 공개 관측 정보만 참조한다. 지형 표시 때문에 이동·시야 규칙과 저장 검증, RNG 순서가 바뀌지 않아야 한다. 신규 세션의 기본 직업은 UI가 기존 StartCampaign으로 선택하고 구형 전이는 기존 Wait로 보존한다.
+
+## ADR-0044 Tauri v2.13과 공통 플레이 계약
+
+2026-12-12 채택 · ADR-0043을 대체한다. [제품 계약](spec.md)과 [빌드 경계](BUILD_GUIDE.md)를 따른다. 엔진과 앱 사이의 프로세스 수명·전송·배포 관리를 없애고 기존 Rust 라이브러리를 직접 호출한다. 대신 엔진 장애가 앱 전체에 영향을 주며 WebView2 가용성과 UI 응답성을 검증해야 한다.
+
+### 단일 세션 소유권
+
+- crates/aihack-runtime 내부의 신규 SessionAdapter가 [GameSession](crates/aihack-runtime/src/session.rs)을 소유한다. [GameClient](crates/aihack-runtime/src/client.rs)의 observation/revision/run_state/submit 계약을 바꾸지 않는다. 저장·로드는 기존 save 계층에서 처리한다. Classic은 같은 어댑터를 직접 호출하고 Headless는 기존 정책·재생 실행 경로를 유지한다.
+- Desktop은 apps/aihack-desktop/src-tauri에서 Rust 라이브러리를 경로 의존성으로 사용한다. [Tauri 상태 관리](https://v2.tauri.app/develop/state-management/)의 manage와 State<DesktopState>로 프로세스당 세션 하나를 관리한다. DesktopState에는 용량 1의 요청 큐 송신 핸들을 두고 프로세스 내부 전용 Rust 스레드가 세션을 생성·직렬 처리한다. Commands는 응답을 비동기로 기다린다. 중복 요청은 재실행하지 않고 큐 포화 시 Busy를 반환한다. UI 스레드에서 저장 I/O를 수행하거나 잠금을 잡은 채 await하지 않는다.
+- 공통 Rust 계층이 CommandIntent 후보·대상·방향과 상태 전이를 결정한다. 화면은 키·클릭을 공개 선택으로 변환하고 정렬과 확대만 로컬 처리한다. 기존 TUI의 원시 관측 소비도 P7에 교체한다. 같은 입력의 규칙·아이템·몬스터·월드·턴·RNG·이벤트·저장·리플레이는 모두 공통 Rust 구현을 사용한다.
+
+### Commands v1
+
+[Tauri Commands](https://v2.tauri.app/develop/calling-rust/)의 invoke에는 기능별 진입점만 등록한다. 모든 u64는 10진 문자열이다.
+
+|호출|계약|
+|---|---|
+|game_view(v)|첫 연결과 새로고침에서 현재 sessionId·revision·nextRequestId·PublicView 또는 타이틀을 조회한다. 무턴이며 세션을 생성하거나 초기화하지 않는다|
+|game_new(header, build)|seed와 허용 직업·종족·성향 또는 legacy를 검증해 새 세션으로 전환한다|
+|game_submit(header, actionId, choice)|리비전에 묶인 불투명 선택 ID와 허용 입력을 다시 검사하고 GameClient.submit을 한 번 호출한다|
+|game_save / game_load(header, slotId, expectedVersion)|등록한 슬롯과 불투명 파일 버전으로 충돌을 검사한다. 신규 버전 기대값은 null이다|
+|game_close(header)|명시적 종료 확인 후 타이틀로 복귀한다. 자동 저장하지 않는다|
+
+header = {v:1, sessionId, requestId, expectedRevision}. 타이틀도 세션 ID를 갖는다. 송신자·버전·세션·순서·리비전·대상을 확인한다. 1부터 단조 증가하는 요청 번호를 접수하면 거절도 번호를 소비한다. Duplicate/OutOfOrder/Stale/InvalidChoice는 월드·턴·RNG 불변이다. 승인된 Submit은 무턴이라도 revision을 1 증가시킨다. New/Load/Close 성공은 새 세션 ID와 revision 0을 발급한다. Save는 게임 리비전을 변경하지 않는다. 저장 호환 질문에서 선택 거절로 Playing으로 전이하는 경우도 revision을 1 증가시키고 거절 응답에 갱신한 view를 제공한다. 같은 상태의 거절은 번호만 소비한다.
+
+응답은 {v, sessionId, requestId?, nextRequestId, revision, status, turn, turnAdvanced, view?, slotVersion?, errorCode?}다. status는 ok/rejected/error다. 10초 지연 시 입력을 잠그고 game_view로 처리 완료 여부를 확인한다. 응답이 불명확한 명령을 자동 재전송하지 않는다. 새로고침은 기존 세션을 다시 표시한다. 엔진 중단 시 마지막 정상 저장 복구와 미저장 손실을 안내한다.
+
+### 공개 데이터와 권한
+
+PublicView는 플레이어 HUD·관측 지형과 마지막 기억·현재 지각 가능한 개체의 공개 표현·알려진 아이템 속성·슬롯·공개 로그·명령 선택지로 한정한다. 미식별 종류는 외형만, 미상 수치는 값 없이 표현한다. 시야 밖 몬스터의 내부 정보·좌표, 숨은 문, 미관측 변화, RNG, 내부 ID, 해시와 경로를 내보내지 않는다. 미식별 종류에 따라 선택 ID·정렬·오류가 달라져 정체가 새지 않도록 한다. 원시 Observation, legal_actions, TurnOutcome, 저장·리플레이는 Rust 내부 전용이다.
+
+[공식 권한 문서](https://v2.tauri.app/security/capabilities/)에 따라 invoke_handler 등록만으로 권한이 제한된다고 가정하지 않는다. AppManifest::commands로 앱 명령을 명시하고 로컬 main WebView에만 필요한 권한을 부여한다. 발신 창과 출처, 크기·타입·범위·미지 필드를 Rust에서 검증한다. 원격 탐색·임의 파일/셸·범용 명령과 전역 API를 차단하고 로컬 자산과 필요한 IPC만 CSP에 허용한다. 오류·이벤트·콘솔·AI 요약에도 같은 공개 경계를 적용한다.
+
+### 저장과 실패 복구
+
+Classic --save-dir와 Desktop의 네이티브 경로 선택은 공통 Rust 저장소에 연결한다. 기본 교환 파일은 quick-save.json이다. 프론트엔드는 등록된 슬롯 ID만 사용한다. 슬롯별 프로세스 간 잠금 안에서 Rust가 원본 SHA-256과 슬롯 버전의 대응을 확인하고 같은 폴더 임시본 검증 후 원자 교체한다. Conflict/Busy는 덮어쓰지 않고 재조회·다른 슬롯을 제공한다. 손상·미지원 버전은 기존 세션 교체 전에 거절한다. 이전 앱에서 새 형식을 읽는 것은 보장하지 않는다. Unix 0600과 Windows parent directory DACL을 구분한다.
+
+### P7 구현 세부 결정
+
+[명령 계약](docs/V04_P7_SESSION.md)에서 대상·방향을 포함한 구체적 선택마다 불투명 actionId를 발급한다. v1 choice는 null로 고정한다. 접수 전의 발신 권한·형식·용량 오류는 invoke 거절이고 요청 번호를 소비하지 않는다. 새 세션은 요청 1·revision 0부터 시작한다. SHA-256 슬롯 지문은 프로세스별 난수와 슬롯에 묶인 토큰으로만 교환한다. 활성 중인 슬롯의 파일을 교체해도 잠금이 유지되도록 별도 잠금 파일을 쓴다. 이 잠금은 공통 슬롯 규약에 참여하는 두 앱 사이의 보장이다.
+
+### P8 공개 선택 연결
+
+A52-IMP-03은 Rust가 같은 관측에서 실제 용기와 개체를 대조해 각 contents 행의 takeActionId에 해당 선택 ID를 넣는다. 사용 불가이면 null이다. 화면은 이름·배열 위치·내부 번호로 명령을 추정하지 않는다. 명령 분류·방향·소지품 문자와 생성 가능한 조합은 Rust가 제공한다. 화면은 현재 응답의 선택과 버전만 사용한다. 정렬·필터는 행과 ID를 함께 옮기며 세션·리비전 변경 시 낡은 선택을 폐기한다. 감사 52의 loot0.json 복사본에서 두 돌의 상태, 꺼낸 뒤 남은 물건, 턴과 저장 결과를 키·클릭으로 비교한다.
+
+### 감사 54 · 슬롯 조회와 쓰기 승인
+
+Desktop의 각 슬롯은 Rust 호스트가 마지막으로 저장 또는 명시적 Load에 성공한 버전을 유지한다. game_view는 현재 디스크의 읽기 토큰과 쓰기 보호 여부만 반환한다. 조회·프런트 재시작·다른 슬롯의 성공으로 승인 버전을 바꾸지 않는다. 확인되지 않은 기존 저장은 먼저 Load해야 한다. Busy와 응답 지연은 변경의 증거가 아니다. 재조회 결과가 승인 상태와 같으면 명시적 재시도만 허용한다. Classic의 열기·저장·불러오기 계약을 유지한다.
+
+<!-- V04-SUPERSEDED -->
+<details>
+<summary>변경 이력 · ADR-0043 Electron 초안 · 2026-12-12 폐기</summary>
+
+## ADR-0043 공통 실행과 공개 데이터
+
+V04 개발 기준. [GameClient](crates/aihack-runtime/src/client.rs)의 observation/revision/run_state/submit을 Rust 내부에 유지한다. 같은 workspace·lock·content hash에서 공통 SessionAdapter를 빌드한다. Classic은 직접 호출해 단일 EXE를 유지한다. Desktop main은 패키지 내부 Rust 자식 하나를 관리한다. 기존 Headless는 정책·재생 검증용이다. JS 규칙 복제는 수정 누락, 원시 Observation 직렬화는 미식별 종류·내부 이벤트 노출, 네트워크 서버는 별도 접근 경계를 만들므로 제외했다.
+
+### 내부 프로토콜 v1 설계
+
+- UTF-8 JSON Lines, 요청당 한 응답, 한 번에 하나, 줄당 최대 4 MiB. stdout은 응답 전용, stderr는 민감 정보 없는 진단 전용이다. Hello에서 protocol=1, build SHA, contentHash 일치 후 Rust가 새 sessionId를 발급한다. 불일치 시 실행을 중단한다.
+- 요청 {v:1, sessionId:string, requestId:decimal-string, expectedRevision:decimal-string, op, payload}. ID는 세션 내 1부터 증가하는 u64 문자열이다. New(seed 문자열, role/race/alignment 또는 legacy), View(), Submit(actionId, 공개 선택값), Save(slot, expectedDigest), Load(slot, expectedDigest), Close()만 허용한다. 슬롯은 등록된 불투명 ID다.
+- 응답 {v, sessionId, requestId, revision, status, turn:string, turnAdvanced:bool, view?, digest?, error?}. status는 ok/rejected/error, 오류는 code와 안전한 사용자 메시지다. 세션 ID→요청 순서→리비전→선택 유효성을 확인한다. 소비한 번호 재전송은 Duplicate, 건너뜀은 OutOfOrder, 낡은 뷰는 Stale로 거절하고 View로 재동기화한다. 전송 실패 시 자동 재실행하지 않는다.
+- 리비전은 0부터 시작해 성공한 New·Load·승인된 Submit마다 1 증가한다. 턴과 별개이고 로드 시 되감지 않는다. 조회·저장·거절은 불변이다. 승인된 행동 실패도 TurnOutcome 기준이다. 오류 시 기존 세션을 보존한다.
+- PublicView는 공개 지형·기억 시점·지각 가능한 개체와 관계·플레이어 HUD·알려진 아이템 속성과 장비 위치·공개 로그·상태별 명령/방향/대상·비활성 사유만 담는다. actionId는 해당 revision에서만 유효하고 Rust에서 CommandIntent로 해석·재검증한다. 원시 종류·RNG·내부 ID·비가시 좌표·경로·비밀값은 전달하지 않는다. 두 화면 모두 이 공개 모델을 소비한다. 비교용 내부 해시는 테스트 관측기로만 읽는다.
+
+### 저장과 오류 복구
+
+Classic --save-dir 및 Desktop 사용자가 선택한 공유 폴더를 동일 Rust 저장소에 연결한다. 기본 교환 파일은 quick-save.json. 슬롯별 프로세스 간 배타 잠금 안에서 원본 SHA-256(신규는 null)을 비교한 뒤 같은 폴더 임시본 검증·원자 교체를 수행한다. Conflict/Busy는 덮어쓰지 않고 다시 읽기 또는 새 슬롯을 제공한다. 손상·미지원 버전은 후보 세션 검증 단계에서 거절한다. 이전 버전에서 새 저장을 역으로 읽는 보장은 없다. 종료 자동 저장 없음. 자식 종료·10초 응답 지연 시 입력을 잠그고 재연결 또는 마지막 정상 저장을 사용자가 선택한다. 미저장 손실 가능성을 표시한다.
+
+[Electron 보안 지침](https://www.electronjs.org/docs/latest/tutorial/security)에 따라 로컬 리소스만 로드하고 isolation·sandbox 활성, Node 통합 비활성, CSP·발신 프레임과 스키마 검사, preload의 기능별 API만 허용한다. 임의 IPC·셸·경로·외부 탐색을 차단한다. AI 패널은 선택형이며 기존 로컬 정책과 Rust 승인 경계를 유지한다.
+
+</details>
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Design Decisions v2
 
 > Archive chain
@@ -1031,3 +1142,5 @@ Consequences:
 - 라이선스 정비 완료는 독립 R8 기술 감사 `PASS`나 외부 게시 실행을 자동 승인하지 않는다.
 - 이 결정과 프로젝트 기록은 qualified legal opinion이나 법률 자문을 대체하지 않는다.
 - Release verification update (2026-08-23): `audit_report_21.md`가 report 20을, `audit_report_24.md`와 implementation SHA `2519bc8e0ede81c39f46b5778e62a41d4ca66901`의 Actions run `32107862171`이 report 23/24를 historical closed했다. final multi-audit report 1의 첫 시정은 `docs/audit/audit_report_25.md`가 production 결함을 재현해 partial evidence로 강등했으며, report 25 시정·same-SHA CI·독립 재감사 전까지 전체 PASS나 외부 게시를 승인하지 않는다.
+
+</details>

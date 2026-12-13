@@ -26,13 +26,13 @@ fn workspace_declares_ngpl_v030_without_crates_io_publication() {
         "apps/aihack-headless/Cargo.toml",
     ] {
         let content = project_file(manifest);
-        assert!(content.contains("version = \"0.3.0\""), "{manifest}");
+        assert!(content.contains("version = \"0.4.0\""), "{manifest}");
         assert!(content.contains("license = \"NGPL\""), "{manifest}");
         assert!(content.contains("publish = false"), "{manifest}");
         assert!(!content.contains("UNLICENSED"), "{manifest}");
         for dependency in content.lines().filter(|line| line.contains("{ path =")) {
             assert!(
-                dependency.contains("version = \"0.3.0\""),
+                dependency.contains("version = \"0.4.0\""),
                 "{manifest}: {dependency}"
             );
         }
@@ -223,7 +223,7 @@ fn owner_approval_and_bundle_carried_modification_evidence_are_traceable() {
 
     let modifications = project_file("MODIFICATIONS.md");
     for phrase in [
-        "2025-05-20..2026-12-06",
+        "2025-05-20..2026-12-13",
         "src/**",
         "crates/**",
         "apps/**",
@@ -238,12 +238,12 @@ fn owner_approval_and_bundle_carried_modification_evidence_are_traceable() {
     }
 
     let metadata = project_file("RELEASE-METADATA");
-    assert!(metadata.contains("version=0.3.0"));
+    assert!(metadata.contains("version=0.4.0"));
     assert!(metadata.contains("commit=$Format:%H$"));
     assert!(metadata.contains("candidate_date=$Format:%cs$"));
     assert!(metadata.contains("owner_approval=AIHACK-OWNER-2026-07-20-NGPL-01"));
-    assert!(metadata.contains("modification_notice=AIHACK-MODIFICATIONS-2026-12-06-01"));
-    validate_approval_modification_references(&approval, "AIHACK-MODIFICATIONS-2026-12-06-01")
+    assert!(metadata.contains("modification_notice=AIHACK-MODIFICATIONS-2026-12-13-01"));
+    validate_approval_modification_references(&approval, "AIHACK-MODIFICATIONS-2026-12-13-01")
         .unwrap();
 }
 
@@ -252,13 +252,13 @@ fn approval_record_rejects_stale_modification_notice_reference() {
     let approval = project_file("PROJECT_OWNER_LICENSE_APPROVAL.md");
     assert!(validate_approval_modification_references(
         &approval,
-        "AIHACK-MODIFICATIONS-2026-12-06-01"
+        "AIHACK-MODIFICATIONS-2026-12-13-01"
     )
     .is_ok());
     let stale = format!("{approval}\nstale ref: AIHACK-MODIFICATIONS-2026-08-24-01\n");
     assert!(validate_approval_modification_references(
         &stale,
-        "AIHACK-MODIFICATIONS-2026-12-06-01"
+        "AIHACK-MODIFICATIONS-2026-12-13-01"
     )
     .is_err());
 }
@@ -389,7 +389,7 @@ fn release_packaging_includes_license_notice_and_complete_source() {
         "SHA256SUMS",
         "git status --porcelain",
         "git archive",
-        "aihack-0.3.0-source",
+        "aihack-0.4.0-source",
     ] {
         assert!(linux.contains(required), "build.sh 누락: {required}");
         assert!(windows.contains(required), "build.bat 누락: {required}");
@@ -438,7 +438,7 @@ fn release_packaging_includes_license_notice_and_complete_source() {
     );
     for reference in [
         "owner_approval=AIHACK-OWNER-2026-07-20-NGPL-01",
-        "modification_notice=AIHACK-MODIFICATIONS-2026-12-06-01",
+        "modification_notice=AIHACK-MODIFICATIONS-2026-12-13-01",
     ] {
         assert!(linux.contains(reference), "build.sh 누락: {reference}");
         assert!(windows.contains(reference), "build.bat 누락: {reference}");

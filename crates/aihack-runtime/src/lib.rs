@@ -1,5 +1,6 @@
 //! Content bootstrap과 게임 실행을 조합하고 adapter에는 안정된 client 계약만 제공한다.
 
+pub mod adapter;
 pub mod appearance;
 pub mod bootstrap;
 pub mod causal;
@@ -10,6 +11,7 @@ pub mod save;
 pub mod session;
 pub mod snapshot;
 pub mod systems;
+pub mod terrain;
 #[cfg(feature = "testing")]
 #[doc(hidden)]
 pub mod testing;

@@ -1,6 +1,6 @@
 [package]
 name = "aihack-runtime"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.94"
 license = "NGPL"
@@ -11,11 +11,13 @@ default = []
 testing = []
 
 [dependencies]
-aihack-core = { path = "../aihack-core", version = "0.3.0" }
-aihack-content = { path = "../aihack-content", version = "0.3.0" }
-aihack-ai-contract = { path = "../aihack-ai-contract", version = "0.3.0" }
+aihack-core = { path = "../aihack-core", version = "0.4.0" }
+aihack-content = { path = "../aihack-content", version = "0.4.0" }
+aihack-ai-contract = { path = "../aihack-ai-contract", version = "0.4.0" }
 cap-fs-ext = "4.0.3"
 cap-std = "4.0.3"
 cap-tempfile = "4.0.3"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
+sha2 = "0.10.9"
+getrandom = "0.4"

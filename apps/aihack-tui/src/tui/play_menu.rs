@@ -7,25 +7,61 @@ use ratatui::layout::Rect;
 
 pub(super) const PAGE_SIZE: usize = 10;
 
+fn number_key(index: usize) -> char {
+    char::from(b"1234567890"[index % PAGE_SIZE])
+}
+
 pub(super) struct Entry {
     pub key: char,
     pub label: String,
     pub candidate: U,
 }
 
+enum MenuKind {
+    List,
+    Direction,
+    Confirm,
+}
+
 pub(super) struct PlayMenu {
+    kind: MenuKind,
     pub title: String,
     pub entries: Vec<Entry>,
     pub page: usize,
+    details: Vec<String>,
 }
 
 impl PlayMenu {
     pub fn new(title: &str, entries: Vec<Entry>) -> Self {
         Self {
+            kind: MenuKind::List,
             title: title.into(),
             entries,
             page: 0,
+            details: Vec::new(),
         }
+    }
+
+    pub fn confirmation(title: &str, entries: Vec<Entry>) -> Self {
+        Self {
+            kind: MenuKind::Confirm,
+            ..Self::new(title, entries)
+        }
+    }
+
+    pub fn allows_followup(&self) -> bool {
+        !matches!(self.kind, MenuKind::Confirm)
+    }
+
+    fn direction(title: &str, entries: Vec<Entry>) -> Self {
+        Self {
+            kind: MenuKind::Direction,
+            ..Self::new(title, entries)
+        }
+    }
+
+    pub fn is_direction(&self) -> bool {
+        matches!(self.kind, MenuKind::Direction)
     }
 
     pub fn visible(&self) -> &[Entry] {
@@ -35,7 +71,7 @@ impl PlayMenu {
 
     pub fn area(&self, width: u16, height: u16) -> Rect {
         let w = width.min(72);
-        let h = (self.visible().len() as u16 + 3).min(height);
+        let h = ((self.visible().len() + self.details.len()) as u16 + 3).min(height);
         Rect::new((width - w) / 2, (height - h) / 2, w, h)
     }
 
@@ -43,13 +79,26 @@ impl PlayMenu {
         let mut lines: Vec<_> = self
             .visible()
             .iter()
-            .map(|entry| format!("[{}] {}", entry.key, entry.label))
+            .map(|entry| {
+                if entry.key == ' ' {
+                    format!("    {}", entry.label)
+                } else {
+                    format!("[{}] {}", entry.key, entry.label)
+                }
+            })
             .collect();
-        lines.push(format!(
-            "Page {}/{}  [<] Prev [>] Next",
-            self.page + 1,
-            self.entries.len().div_ceil(PAGE_SIZE).max(1)
-        ));
+        if self.entries.is_empty() {
+            lines.push("No available choices in this state.".into());
+        } else if self.is_direction() {
+            lines.push("Arrows / keypad 789 46 123 / ykulnjbh".into());
+        } else {
+            lines.push(format!(
+                "Page {}/{}  [<] Prev [>] Next",
+                self.page + 1,
+                self.entries.len().div_ceil(PAGE_SIZE).max(1)
+            ));
+        }
+        lines.extend(self.details.iter().cloned());
         lines.push("[Esc] Cancel / Close".into());
         lines
     }
@@ -58,8 +107,9 @@ impl PlayMenu {
         match key {
             '<' => Some(U::MenuPage(false)),
             '>' => Some(U::MenuPage(true)),
+            ' ' => None,
             _ => self
-                .entries
+                .visible()
                 .iter()
                 .find(|entry| entry.key == key)
                 .map(|entry| entry.candidate),
@@ -73,7 +123,9 @@ impl PlayMenu {
         }
         let row = y.checked_sub(area.y + 1)? as usize;
         if let Some(entry) = self.visible().get(row) {
-            return Some(entry.candidate);
+            let column = usize::from(x - area.x);
+            return (entry.key != ' ' && column < 4 + entry.label.chars().count())
+                .then_some(entry.candidate);
         }
         if row == self.visible().len() {
             let line = &self.lines()[row];
@@ -86,7 +138,7 @@ impl PlayMenu {
             }
             return None;
         }
-        (row == self.visible().len() + 1).then_some(U::CloseOverlay)
+        (row == self.visible().len() + self.details.len() + 1).then_some(U::CloseOverlay)
     }
 }
 
@@ -196,17 +248,33 @@ pub(super) fn action_menu(
                 } => d,
                 _ => continue,
             };
-            let key = "ykulnjbh"
-                .chars()
-                .find(|k| super::direction_for_key(*k) == Some(direction))
-                .unwrap();
+            let key = super::input::DIRECTIONS
+                .into_iter()
+                .find(|(_, _, _, d)| *d == direction)
+                .expect("direction binding")
+                .0;
+            // 벽이나 보이지 않는 방향의 후보는 성공 가능한 문 위치를 뜻하지 않는다.
+            let target = observation.player_pos.offset(direction.delta());
+            let uncertain = matches!(
+                command,
+                C::Open(_) | C::Close(_) | C::Kick(_) | C::Apply { .. }
+            ) && !observation.visible_tiles.iter().any(|t| {
+                t.visible
+                    && t.pos == target
+                    && !(matches!(command, C::Kick(_))
+                        && t.tile == aihack_ai_contract::TileKind::Wall)
+            });
             entries.push(Entry {
                 key,
-                label: format!("{direction:?}"),
+                label: if uncertain {
+                    format!("Try {direction:?}")
+                } else {
+                    format!("{direction:?}")
+                },
                 candidate: U::Command(command),
             });
         }
-        return PlayMenu::new("Choose direction", entries);
+        return PlayMenu::direction("Choose direction", entries);
     }
     if key == 'Z' {
         const MENU_KEYS: &[char] = &[
@@ -255,17 +323,15 @@ pub(super) fn action_menu(
         );
     }
     if key == 'x' {
-        let mut idx = 0u8;
+        let mut idx = 0usize;
         for command in &commands {
             if let C::TakeOff { slot } = *command {
+                entries.push(Entry {
+                    key: number_key(idx),
+                    label: format!("Take off {}", slot.label()),
+                    candidate: U::Command(*command),
+                });
                 idx += 1;
-                if idx <= 9 {
-                    entries.push(Entry {
-                        key: char::from(b'0' + idx),
-                        label: format!("Take off {}", slot.label()),
-                        candidate: U::Command(command.to_owned()),
-                    });
-                }
             }
         }
         return PlayMenu::new("Take off equipped", entries);
@@ -275,7 +341,11 @@ pub(super) fn action_menu(
             let current = observation.player.current_shop_debt;
             let total = observation.player.shop_debt;
             entries.push(Entry {
-                key: 'P',
+                key: if observation.inventory.iter().any(|i| i.letter.0 == 'P') {
+                    '!'
+                } else {
+                    'P'
+                },
                 label: if current > 0 && total > current {
                     format!("Pay shop debt ({current}g; total {total}g)")
                 } else if current > 0 {
@@ -286,39 +356,15 @@ pub(super) fn action_menu(
                 candidate: U::Command(C::Pay),
             });
         }
-        let mut buy_index = 0u8;
+        let mut buy_index = 0usize;
         for command in &commands {
             if let C::Buy { kind } = command {
+                entries.push(Entry {
+                    key: number_key(buy_index),
+                    label: aihack_runtime::adapter::shop_label(observation, *kind),
+                    candidate: U::Command(*command),
+                });
                 buy_index += 1;
-                if buy_index <= 9 {
-                    let identified = observation
-                        .campaign
-                        .as_ref()
-                        .is_none_or(|campaign| campaign.identified_items.contains(kind));
-                    let name = if identified {
-                        super::input::item_label(*kind)
-                    } else {
-                        aihack_runtime::appearance::appearance_for_kind(observation.seed, *kind)
-                            .map(str::to_owned)
-                            .unwrap_or_else(|| super::input::item_label(*kind))
-                    };
-                    let price_suffix = aihack_runtime::shop_buy_price(*kind)
-                        .map(|base| {
-                            let price = observation
-                                .campaign
-                                .as_ref()
-                                .and_then(|c| c.attributes)
-                                .map(|attrs| attrs.cha_buy_price(base))
-                                .unwrap_or(base);
-                            format!(" ({price}g)")
-                        })
-                        .unwrap_or_default();
-                    entries.push(Entry {
-                        key: char::from(b'0' + buy_index),
-                        label: format!("Buy {name}{price_suffix}"),
-                        candidate: U::Command(*command),
-                    });
-                }
             }
         }
         for item in &observation.inventory {
@@ -373,22 +419,28 @@ pub(super) fn action_menu(
                 containers.push(container);
             }
         }
-        for (idx, container) in containers.into_iter().take(9).enumerate() {
+        for (idx, container) in containers.into_iter().enumerate() {
             let label = observation
                 .inventory
                 .iter()
                 .find(|item| item.item == container)
-                .map(item_observation_label)
+                .map(|item| {
+                    format!(
+                        "{} (inventory {})",
+                        item_observation_label(item),
+                        item.letter.0
+                    )
+                })
                 .or_else(|| {
                     observation
                         .visible_entities
                         .iter()
                         .find(|e| e.entity == container)
-                        .and_then(|e| e.name.clone())
+                        .and_then(|e| e.name.as_ref().map(|name| format!("{name} (floor)")))
                 })
-                .unwrap_or_else(|| format!("Container #{}", container.0));
+                .unwrap_or_else(|| "Container (floor)".into());
             entries.push(Entry {
-                key: char::from(b'1' + idx as u8),
+                key: number_key(idx),
                 label,
                 candidate: U::ChooseContainer(container),
             });
@@ -493,7 +545,7 @@ pub(super) fn action_menu(
                     });
                 } else {
                     entries.push(Entry {
-                        key: key_char,
+                        key: ' ',
                         label: format!(
                             "{} [{} / cap {} | prac {}/{}]",
                             skill_obs.category.display_name(),
@@ -512,7 +564,7 @@ pub(super) fn action_menu(
     if key == 'q' && commands.contains(&C::Drink) {
         entries.push(Entry {
             key: '0',
-            label: "Drink from fountain/sink [g]".into(),
+            label: "Drink from fountain/sink".into(),
             candidate: U::Command(C::Drink),
         });
     }
@@ -540,10 +592,9 @@ pub(super) fn action_menu(
 }
 
 pub(super) fn spell_direction_menu(observation: &Observation, spell: SpellKind) -> PlayMenu {
-    let entries = "ykulnjbh"
-        .chars()
-        .filter_map(|key| {
-            let direction = super::direction_for_key(key)?;
+    let entries = super::input::DIRECTIONS
+        .into_iter()
+        .filter_map(|(key, _, _, direction)| {
             let command = C::Cast {
                 spell,
                 direction: Some(direction),
@@ -555,7 +606,7 @@ pub(super) fn spell_direction_menu(observation: &Observation, spell: SpellKind) 
             })
         })
         .collect();
-    PlayMenu::new("Cast direction", entries)
+    PlayMenu::direction("Cast direction", entries)
 }
 
 pub(super) fn container_menu(observation: &Observation, container: EntityId) -> PlayMenu {
@@ -571,15 +622,20 @@ pub(super) fn container_menu(observation: &Observation, container: EntityId) -> 
                 })
         })
         .collect();
-    for (idx, ci) in take_items.into_iter().take(9).enumerate() {
+    for (idx, ci) in take_items.into_iter().enumerate() {
         let qty = if ci.quantity > 1 {
             format!("{}x ", ci.quantity)
         } else {
             String::new()
         };
+        let tags = ci
+            .facts
+            .as_ref()
+            .map(|f| super::input::fact_tags(f).join(" "))
+            .unwrap_or_default();
         entries.push(Entry {
-            key: char::from(b'1' + idx as u8),
-            label: format!("Take {qty}{}", ci.name),
+            key: number_key(idx),
+            label: format!("Take {qty}{} {tags}", ci.name),
             candidate: U::Command(C::ContainerTake {
                 container,
                 item: ci.item,
@@ -651,7 +707,7 @@ pub(super) fn engrave_text_menu(observation: &Observation, method: EngravingMeth
     PlayMenu::new("Engrave text", entries)
 }
 
-fn can_prompt_identify(observation: &Observation, scroll: EntityId) -> bool {
+pub(super) fn can_prompt_identify(observation: &Observation, scroll: EntityId) -> bool {
     let is_identified_scroll = observation.inventory.iter().any(|item| {
         item.item == scroll
             && item.kind == crate::domain::item::ItemKind::ScrollIdentify
@@ -697,9 +753,8 @@ pub(super) fn wish_menu_from_obs(observation: &Observation, wand: EntityId) -> P
             _ => None,
         })
         .enumerate()
-        .take(9)
         .map(|(idx, (command, wish))| Entry {
-            key: char::from(b'1' + idx as u8),
+            key: number_key(idx),
             label: wish_label(wish),
             candidate: U::Command(command),
         })
@@ -828,10 +883,23 @@ pub(super) fn item_menu(observation: &Observation, item: EntityId) -> PlayMenu {
             }
         }
     }
-    PlayMenu::new("Item action", entries)
+    let mut menu = PlayMenu::new("Item action", entries);
+    if let Some(inv) = observation.inventory.iter().find(|i| i.item == item) {
+        if let Some(facts) = &inv.facts {
+            menu.details.push(format!(
+                "{} x{} {}",
+                inv.letter.0,
+                inv.quantity,
+                super::input::item_name(inv)
+            ));
+            menu.details.extend(super::input::bill_tag(facts));
+            menu.details.push(super::input::fact_tags(facts).join(" "));
+        }
+    }
+    menu
 }
 
-pub(super) fn commands_menu(observation: &Observation) -> PlayMenu {
+pub(super) fn commands_menu(observation: &Observation, llm_enabled: bool) -> PlayMenu {
     let mut entries: Vec<_> = [
         ('s', "Search", C::Search),
         (',', "Pickup", C::Pickup),
@@ -898,11 +966,15 @@ pub(super) fn commands_menu(observation: &Observation) -> PlayMenu {
         ('X', "Enhance"),
         ('m', "Chat"),
     ] {
-        entries.push(Entry {
-            key,
-            label: label.into(),
-            candidate: U::BeginAction(key),
-        });
+        if observation.legal_actions.iter().any(|&c| belongs(c, key))
+            || (key == 'X' && observation.campaign.is_some())
+        {
+            entries.push(Entry {
+                key,
+                label: label.into(),
+                candidate: U::BeginAction(key),
+            });
+        }
     }
     for (key, label, candidate) in [
         ('i', "Inventory", U::Command(C::ShowInventory)),
@@ -914,6 +986,11 @@ pub(super) fn commands_menu(observation: &Observation) -> PlayMenu {
         ('J', "Judge", U::LlmJudge),
         ('F', "Debug", U::ToggleDebug),
     ] {
+        if (key == 'i' && !observation.legal_actions.contains(&C::ShowInventory))
+            || (!llm_enabled && matches!(key, 'G' | 'A' | 'J'))
+        {
+            continue;
+        }
         entries.push(Entry {
             key,
             label: label.into(),

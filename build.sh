@@ -60,7 +60,7 @@ if [ "$RUN_TESTS" = "true" ]; then
 fi
 
 if [ "$BUILD_TYPE" = "release" ]; then
-    cargo build --workspace --locked --release --all-targets
+    cargo build --workspace --locked --release
     SOURCE_DIR="target/release"
 else
     cargo build --workspace --locked --all-targets
@@ -107,9 +107,9 @@ done
 if [ "$BUILD_TYPE" = "release" ]; then
     release_commit=$(git rev-parse HEAD)
     candidate_date=$(git show -s --format=%cs HEAD)
-    printf 'product=AIHack\nversion=0.3.0\ncommit=%s\ncandidate_date=%s\nsource_license=NGPL\nmodification_notice=AIHACK-MODIFICATIONS-2026-12-06-01\nowner_approval=AIHACK-OWNER-2026-07-20-NGPL-01\n' \
+    printf 'product=AIHack\nversion=0.4.0\ncommit=%s\ncandidate_date=%s\nsource_license=NGPL\nmodification_notice=AIHACK-MODIFICATIONS-2026-12-13-01\nowner_approval=AIHACK-OWNER-2026-07-20-NGPL-01\n' \
         "$release_commit" "$candidate_date" >"$PACKAGE_DIR/RELEASE-METADATA"
-    source_archive="$PACKAGE_DIR/aihack-0.3.0-source.tar.gz"
+    source_archive="$PACKAGE_DIR/aihack-0.4.0-source.tar.gz"
     git archive --format=tar.gz --output="$source_archive" HEAD
     if [ ! -s "$source_archive" ]; then
         echo "대응 소스 archive 검증에 실패했습니다: $source_archive" >&2

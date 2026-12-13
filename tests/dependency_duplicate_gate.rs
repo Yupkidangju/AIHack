@@ -41,7 +41,7 @@ fn validate_budget(
         }
     }
     if budget["owner"] != "Dependency owner / Release manager"
-        || budget["reviewed_on"] != "2026-11-26"
+        || budget["reviewed_on"] != "2026-12-13"
         || !budget["shipped_scope"]
             .as_str()
             .is_some_and(|scope| scope.contains("workspace --all-targets"))
@@ -105,7 +105,7 @@ fn new_family_version_or_budget_reduction_fails_closed() {
         serde_json::from_str(&project_file("dependency-duplicate-budget.json")).unwrap();
 
     let mut reduced = live.clone();
-    reduced["max_duplicate_families"] = serde_json::json!(23);
+    reduced["max_duplicate_families"] = serde_json::json!(actual.len() - 1);
     assert!(validate_budget(&reduced, &actual).is_err());
 
     let mut version_drift = live.clone();

@@ -112,37 +112,12 @@ pub fn is_passable_for_actor(world: &GameWorld, actor: EntityId, direction: Dire
     true
 }
 
-pub fn is_passable_for_legal_action(world: &GameWorld, direction: Direction) -> bool {
-    world.carried_weight() <= world.carrying_capacity()
-        && is_passable_for_actor(world, world.player_id, direction)
-}
-
 pub fn is_bump_attack_for_legal_action(world: &GameWorld, direction: Direction) -> bool {
     let from = world.player_pos();
     let to = from.offset(direction.delta());
     world
         .entities
         .alive_hostile_at(world.current_level(), to)
-        .is_some()
-        && is_walkable_or_attackable_destination(
-            world,
-            world.player_id,
-            world.current_level(),
-            from,
-            to,
-            direction,
-        )
-}
-
-pub fn is_friendly_swap_for_legal_action(world: &GameWorld, direction: Direction) -> bool {
-    if world.campaign.is_none() || world.carried_weight() > world.carrying_capacity() {
-        return false;
-    }
-    let from = world.player_pos();
-    let to = from.offset(direction.delta());
-    world
-        .entities
-        .alive_friendly_at(world.current_level(), to)
         .is_some()
         && is_walkable_or_attackable_destination(
             world,
@@ -182,35 +157,6 @@ pub fn swap_player_with_friendly(
         .entities
         .set_actor_location(friendly_id, level, from);
     Ok((from, to))
-}
-
-pub fn is_boulder_push_for_legal_action(world: &GameWorld, direction: Direction) -> bool {
-    if world.campaign.is_none() || world.carried_weight() > world.carrying_capacity() {
-        return false;
-    }
-    let level = world.current_level();
-    let from = world.player_pos();
-    let to = from.offset(direction.delta());
-    if world.map(level).tile(to).ok() != Some(TileKind::Boulder) {
-        return false;
-    }
-    if world.entities.alive_actor_at(level, to).is_some() {
-        return false;
-    }
-    if aihack_core::movement::validate_path(world, world.player_id, level, from, direction).is_err()
-    {
-        return false;
-    }
-    let beyond = to.offset(direction.delta());
-    if world.entities.alive_actor_at(level, beyond).is_some() {
-        return false;
-    }
-    matches!(
-        world.map(level).tile(beyond),
-        Ok(TileKind::Floor
-            | TileKind::Trap(aihack_core::domain::tile::TrapKind::Pit)
-            | TileKind::HiddenTrap(aihack_core::domain::tile::TrapKind::Pit))
-    )
 }
 
 pub fn push_boulder(

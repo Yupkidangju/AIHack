@@ -155,6 +155,17 @@ impl BranchGraph {
     }
 }
 
+/// 마지막 관측의 공개 정보만 저장한다. 원본 맵이나 행위자를 참조하지 않는다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RememberedTile {
+    pub pos: Pos,
+    pub tile: TileKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engraving: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub altar_alignment: Option<crate::campaign::Alignment>,
+}
+
 /// level map과 식별자를 함께 보관한다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameLevel {
@@ -162,6 +173,8 @@ pub struct GameLevel {
     pub map: GameMap,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub explored: Vec<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remembered: Vec<RememberedTile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lit_tiles: Vec<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -209,6 +222,15 @@ impl GameLevel {
     }
 
     pub fn mark_explored(&mut self, positions: &[Pos]) {
+        self.remember(positions, true);
+    }
+
+    /// 지도 마법은 지형만 갱신하며 멀리 있는 각인과 제단 정보를 읽지 않는다.
+    pub fn mark_mapped(&mut self, positions: &[Pos]) {
+        self.remember(positions, false);
+    }
+
+    fn remember(&mut self, positions: &[Pos], details: bool) {
         if positions.is_empty() {
             return;
         }
@@ -220,6 +242,39 @@ impl GameLevel {
             if self.map.contains(pos) {
                 let idx = (pos.y as usize * self.map.width as usize) + pos.x as usize;
                 self.explored[idx] = true;
+                let Ok(tile) = self.map.tile(pos) else {
+                    continue;
+                };
+                let tile = tile.observation_equivalent();
+                let at = self
+                    .remembered
+                    .binary_search_by_key(&(pos.y, pos.x), |t| (t.pos.y, t.pos.x));
+                let previous = at.ok().map(|i| &self.remembered[i]);
+                let engraving = if details {
+                    self.engravings
+                        .iter()
+                        .find(|e| e.pos == pos)
+                        .map(|e| e.text.clone())
+                } else {
+                    previous.and_then(|t| t.engraving.clone())
+                };
+                let altar_alignment = if tile != TileKind::Altar {
+                    None
+                } else if details {
+                    self.altar_alignment(pos)
+                } else {
+                    previous.and_then(|t| t.altar_alignment)
+                };
+                let memory = RememberedTile {
+                    pos,
+                    tile,
+                    engraving,
+                    altar_alignment,
+                };
+                match at {
+                    Ok(i) => self.remembered[i] = memory,
+                    Err(i) => self.remembered.insert(i, memory),
+                }
             }
         }
     }
@@ -256,6 +311,7 @@ impl LevelRegistry {
                     id: PHASE5_LEVEL1_ID,
                     map: GameMap::fixture_phase2(),
                     explored: Vec::new(),
+                    remembered: Vec::new(),
                     lit_tiles: Vec::new(),
                     special_room: None,
                     engravings: Vec::new(),
@@ -266,6 +322,7 @@ impl LevelRegistry {
                     id: PHASE5_LEVEL2_ID,
                     map: GameMap::fixture_phase5_level2(),
                     explored: Vec::new(),
+                    remembered: Vec::new(),
                     lit_tiles: Vec::new(),
                     special_room: None,
                     engravings: Vec::new(),
@@ -285,6 +342,7 @@ impl LevelRegistry {
                     id: LevelId::main(definition.depth()),
                     map: GameMap::from_level_data(definition)?,
                     explored: Vec::new(),
+                    remembered: Vec::new(),
                     lit_tiles: Vec::new(),
                     special_room: None,
                     engravings: Vec::new(),

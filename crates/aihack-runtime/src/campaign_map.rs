@@ -92,16 +92,8 @@ fn seed_for_level(seed: u64, id: LevelId) -> u64 {
     seed ^ (id.depth as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ branch_salt
 }
 
-/// Combat RNG와 독립인 Generator v3 (`80x21`).
-/// 가변 6개 방, 스패닝 트리 + 루프 통로, 어둠/조명, 특수방, 문·비밀문·함정을 배치하고 BFS 도달성을 보장한다.
-pub(crate) fn generate(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> {
-    match id.branch {
-        BranchId::Sokoban => return generate_sokoban(id),
-        BranchId::Quest => return generate_quest(seed, id),
-        BranchId::Gehennom => return generate_gehennom(seed, id),
-        BranchId::Planes => return generate_planes(seed, id),
-        BranchId::Main | BranchId::Mines => {}
-    }
+// 생성과 표시에서 같은 방 배치를 사용한다. 나머지 생성 RNG는 방 추첨 직후부터 이어간다.
+fn dungeon_rooms(seed: u64, id: LevelId) -> ([RoomRect; 6], u64) {
     let mut state = seed_for_level(seed, id);
 
     // 3 columns x 2 rows 구역에 6개 가변 방을 비중첩 배치한다.
@@ -157,6 +149,20 @@ pub(crate) fn generate(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), 
         };
     }
 
+    (rooms, state)
+}
+
+/// Combat RNG와 독립인 Generator v3 (`80x21`).
+/// 가변 6개 방, 스패닝 트리 + 루프 통로, 어둠/조명, 특수방, 문·비밀문·함정을 배치하고 BFS 도달성을 보장한다.
+pub(crate) fn generate(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> {
+    match id.branch {
+        BranchId::Sokoban => return generate_sokoban(id),
+        BranchId::Quest => return generate_quest(seed, id),
+        BranchId::Gehennom => return generate_gehennom(seed, id),
+        BranchId::Planes => return generate_planes(seed, id),
+        BranchId::Main | BranchId::Mines => {}
+    }
+    let (rooms, mut state) = dungeon_rooms(seed, id);
     let mut grid = vec![TileKind::Wall; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
     let mut lit_tiles = vec![false; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
     let mut in_room = vec![false; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
@@ -588,6 +594,7 @@ pub(crate) fn generate(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), 
             id,
             map: GameMap::from_level_data(&Layout(overrides))?,
             explored: Vec::new(),
+            remembered: Vec::new(),
             lit_tiles,
             special_room,
             engravings: Vec::new(),
@@ -671,6 +678,7 @@ fn build_branch_level(
             id,
             map: GameMap::from_level_data(&Layout(overrides))?,
             explored: Vec::new(),
+            remembered: Vec::new(),
             lit_tiles,
             special_room,
             engravings: Vec::new(),
@@ -681,23 +689,164 @@ fn build_branch_level(
     ))
 }
 
+type Bounds = (i16, i16, i16, i16);
+
+fn plane_centers() -> [Pos; 6] {
+    [
+        Pos { x: 10, y: 10 },
+        Pos { x: 28, y: 5 },
+        Pos { x: 50, y: 5 },
+        Pos { x: 70, y: 10 },
+        Pos { x: 50, y: 15 },
+        Pos { x: 28, y: 15 },
+    ]
+}
+
+fn branch_rooms(seed: u64, id: LevelId) -> ([Pos; 6], Vec<Bounds>) {
+    let mut state = seed_for_level(seed, id);
+    match id.branch {
+        BranchId::Sokoban => {
+            let centers = [
+                Pos { x: 8, y: 10 },
+                Pos { x: 24, y: 5 },
+                Pos { x: 52, y: 5 },
+                Pos { x: 70, y: 10 },
+                Pos { x: 52, y: 15 },
+                Pos { x: 24, y: 15 },
+            ];
+            (
+                centers,
+                vec![
+                    (4, 6, 14, 14),
+                    (20, 3, 28, 7),
+                    (48, 3, 56, 7),
+                    (66, 6, 75, 14),
+                    (48, 13, 56, 17),
+                    (20, 13, 28, 17),
+                ],
+            )
+        }
+        BranchId::Quest => {
+            let jitter_x = (next_rng(&mut state) % 3) as i16 - 1;
+            let centers = [
+                Pos { x: 10, y: 10 },
+                Pos {
+                    x: 30 + jitter_x,
+                    y: 5,
+                },
+                Pos {
+                    x: 52 + jitter_x,
+                    y: 5,
+                },
+                Pos { x: 70, y: 10 },
+                Pos {
+                    x: 52 + jitter_x,
+                    y: 15,
+                },
+                Pos {
+                    x: 30 + jitter_x,
+                    y: 15,
+                },
+            ];
+            (
+                centers,
+                centers
+                    .map(|c| (c.x - 5, c.y - 3, c.x + 5, c.y + 3))
+                    .to_vec(),
+            )
+        }
+        BranchId::Gehennom => {
+            let offset = (next_rng(&mut state) % 2) as i16;
+            let centers = [
+                Pos { x: 9, y: 10 },
+                Pos {
+                    x: 28 + offset,
+                    y: 5,
+                },
+                Pos {
+                    x: 50 + offset,
+                    y: 5,
+                },
+                Pos { x: 70, y: 10 },
+                Pos {
+                    x: 50 + offset,
+                    y: 15,
+                },
+                Pos {
+                    x: 28 + offset,
+                    y: 15,
+                },
+            ];
+            let rooms = centers
+                .iter()
+                .enumerate()
+                .map(|(idx, c)| {
+                    let (top, bottom) = match idx {
+                        1 | 2 => (3, 2),
+                        4 | 5 => (2, 3),
+                        _ => (3, 3),
+                    };
+                    (c.x - 5, c.y - top, c.x + 5, c.y + bottom)
+                })
+                .collect();
+            (centers, rooms)
+        }
+        BranchId::Planes if id.depth == 5 => {
+            let centers = [
+                Pos { x: 10, y: 10 },
+                Pos { x: 60, y: 4 },
+                Pos { x: 60, y: 10 },
+                Pos { x: 60, y: 16 },
+                Pos { x: 38, y: 10 },
+                Pos { x: 24, y: 10 },
+            ];
+            (
+                centers,
+                vec![
+                    (5, 6, 46, 14),
+                    (52, 2, 68, 6),
+                    (52, 8, 68, 12),
+                    (52, 14, 68, 18),
+                ],
+            )
+        }
+        BranchId::Planes => {
+            let centers = plane_centers();
+            let rooms = if id.depth == 2 {
+                vec![(3, 2, 76, 18)]
+            } else {
+                centers
+                    .map(|c| (c.x - 4, c.y - 2, c.x + 4, c.y + 2))
+                    .to_vec()
+            };
+            (centers, rooms)
+        }
+        BranchId::Main | BranchId::Mines => unreachable!("dungeon_rooms"),
+    }
+}
+
+fn carve_rooms(seed: u64, id: LevelId, grid: &mut [TileKind], lit_tiles: &mut [bool]) -> [Pos; 6] {
+    let (centers, rooms) = branch_rooms(seed, id);
+    for (x1, y1, x2, y2) in rooms {
+        carve_floor_rect(grid, lit_tiles, x1, y1, x2, y2, true);
+    }
+    centers
+}
+
+pub(crate) fn room_bounds(seed: u64, id: LevelId) -> Vec<Bounds> {
+    match id.branch {
+        BranchId::Main | BranchId::Mines => dungeon_rooms(seed, id)
+            .0
+            .map(|r| (r.x1, r.y1, r.x2, r.y2))
+            .to_vec(),
+        _ => branch_rooms(seed, id).1,
+    }
+}
+
 fn generate_sokoban(id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> {
     let mut grid = vec![TileKind::Wall; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
     let mut lit_tiles = vec![false; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
-    let centers = [
-        Pos { x: 8, y: 10 },
-        Pos { x: 24, y: 5 },
-        Pos { x: 52, y: 5 },
-        Pos { x: 70, y: 10 },
-        Pos { x: 52, y: 15 },
-        Pos { x: 24, y: 15 },
-    ];
-    carve_floor_rect(&mut grid, &mut lit_tiles, 4, 6, 14, 14, true);
-    carve_floor_rect(&mut grid, &mut lit_tiles, 20, 3, 28, 7, true);
-    carve_floor_rect(&mut grid, &mut lit_tiles, 48, 3, 56, 7, true);
-    carve_floor_rect(&mut grid, &mut lit_tiles, 66, 6, 75, 14, true);
-    carve_floor_rect(&mut grid, &mut lit_tiles, 48, 13, 56, 17, true);
-    carve_floor_rect(&mut grid, &mut lit_tiles, 20, 13, 28, 17, true);
+    let centers = carve_rooms(0, id, &mut grid, &mut lit_tiles);
     carve_floor_rect(&mut grid, &mut lit_tiles, 15, 9, 65, 11, true);
     carve_floor_rect(&mut grid, &mut lit_tiles, 34, 8, 60, 12, true);
     carve_l_corridor(
@@ -778,41 +927,9 @@ fn generate_sokoban(id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> 
 }
 
 fn generate_quest(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> {
-    let mut state = seed_for_level(seed, id);
     let mut grid = vec![TileKind::Wall; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
     let mut lit_tiles = vec![false; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
-    let jitter_x = (next_rng(&mut state) % 3) as i16 - 1;
-    let centers = [
-        Pos { x: 10, y: 10 },
-        Pos {
-            x: 30 + jitter_x,
-            y: 5,
-        },
-        Pos {
-            x: 52 + jitter_x,
-            y: 5,
-        },
-        Pos { x: 70, y: 10 },
-        Pos {
-            x: 52 + jitter_x,
-            y: 15,
-        },
-        Pos {
-            x: 30 + jitter_x,
-            y: 15,
-        },
-    ];
-    for c in centers {
-        carve_floor_rect(
-            &mut grid,
-            &mut lit_tiles,
-            c.x - 5,
-            c.y - 3,
-            c.x + 5,
-            c.y + 3,
-            true,
-        );
-    }
+    let centers = carve_rooms(seed, id, &mut grid, &mut lit_tiles);
     carve_l_corridor(&mut grid, &mut lit_tiles, centers[0], centers[1], true);
     carve_l_corridor(&mut grid, &mut lit_tiles, centers[1], centers[2], true);
     carve_l_corridor(&mut grid, &mut lit_tiles, centers[2], centers[3], true);
@@ -838,38 +955,9 @@ fn generate_quest(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), Conte
 }
 
 fn generate_gehennom(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> {
-    let mut state = seed_for_level(seed, id);
     let mut grid = vec![TileKind::Wall; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
     let mut lit_tiles = vec![false; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
-    let offset = (next_rng(&mut state) % 2) as i16;
-    let centers = [
-        Pos { x: 9, y: 10 },
-        Pos {
-            x: 28 + offset,
-            y: 5,
-        },
-        Pos {
-            x: 50 + offset,
-            y: 5,
-        },
-        Pos { x: 70, y: 10 },
-        Pos {
-            x: 50 + offset,
-            y: 15,
-        },
-        Pos {
-            x: 28 + offset,
-            y: 15,
-        },
-    ];
-    for (idx, c) in centers.iter().copied().enumerate() {
-        let (y1, y2) = match idx {
-            1 | 2 => (c.y - 3, c.y + 2),
-            4 | 5 => (c.y - 2, c.y + 3),
-            _ => (c.y - 3, c.y + 3),
-        };
-        carve_floor_rect(&mut grid, &mut lit_tiles, c.x - 5, y1, c.x + 5, y2, true);
-    }
+    let centers = carve_rooms(seed, id, &mut grid, &mut lit_tiles);
     carve_floor_rect(&mut grid, &mut lit_tiles, 14, 9, 65, 11, true);
     for c in [centers[1], centers[2]] {
         carve_l_corridor(&mut grid, &mut lit_tiles, c, Pos { x: c.x, y: 9 }, true);
@@ -919,25 +1007,13 @@ fn generate_gehennom(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), Co
 }
 
 fn generate_planes(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), ContentError> {
-    let _ = seed_for_level(seed, id);
     let mut grid = vec![TileKind::Wall; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
     let mut lit_tiles = vec![false; (CAMPAIGN_MAP_WIDTH * CAMPAIGN_MAP_HEIGHT) as usize];
 
     if id.depth == 5 {
         // Astral Plane: entry west hall leading to 3 distinct High Altar chapels on east
-        let centers = [
-            Pos { x: 10, y: 10 },
-            Pos { x: 60, y: 4 },
-            Pos { x: 60, y: 10 },
-            Pos { x: 60, y: 16 },
-            Pos { x: 38, y: 10 },
-            Pos { x: 24, y: 10 },
-        ];
-        carve_floor_rect(&mut grid, &mut lit_tiles, 5, 6, 46, 14, true);
+        let centers = carve_rooms(seed, id, &mut grid, &mut lit_tiles);
         carve_floor_rect(&mut grid, &mut lit_tiles, 46, 9, 68, 11, true);
-        carve_floor_rect(&mut grid, &mut lit_tiles, 52, 2, 68, 6, true);
-        carve_floor_rect(&mut grid, &mut lit_tiles, 52, 8, 68, 12, true);
-        carve_floor_rect(&mut grid, &mut lit_tiles, 52, 14, 68, 18, true);
         carve_floor_rect(&mut grid, &mut lit_tiles, 48, 3, 52, 17, true);
 
         grid[branch_tile_idx(centers[0])] = TileKind::StairsUp;
@@ -954,28 +1030,11 @@ fn generate_planes(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), Cont
         );
     }
 
-    let centers = [
-        Pos { x: 10, y: 10 },
-        Pos { x: 28, y: 5 },
-        Pos { x: 50, y: 5 },
-        Pos { x: 70, y: 10 },
-        Pos { x: 50, y: 15 },
-        Pos { x: 28, y: 15 },
-    ];
+    let centers = plane_centers();
     match id.depth {
         1 => {
             // Plane of Earth: mostly Wall cavern with carved winding tunnels
-            for c in centers {
-                carve_floor_rect(
-                    &mut grid,
-                    &mut lit_tiles,
-                    c.x - 4,
-                    c.y - 2,
-                    c.x + 4,
-                    c.y + 2,
-                    true,
-                );
-            }
+            carve_rooms(seed, id, &mut grid, &mut lit_tiles);
             carve_l_corridor(&mut grid, &mut lit_tiles, centers[0], centers[1], true);
             carve_l_corridor(&mut grid, &mut lit_tiles, centers[1], centers[2], true);
             carve_l_corridor(&mut grid, &mut lit_tiles, centers[2], centers[3], true);
@@ -985,7 +1044,7 @@ fn generate_planes(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), Cont
         }
         2 => {
             // Plane of Air: expansive sky arena
-            carve_floor_rect(&mut grid, &mut lit_tiles, 3, 2, 76, 18, true);
+            carve_rooms(seed, id, &mut grid, &mut lit_tiles);
             for wall_x in [20_i16, 40, 58] {
                 for wall_y in [4_i16, 16] {
                     grid[branch_tile_idx(Pos {
@@ -1009,17 +1068,7 @@ fn generate_planes(seed: u64, id: LevelId) -> Result<(GameLevel, [Pos; 6]), Cont
                     lit_tiles[idx] = true;
                 }
             }
-            for c in centers {
-                carve_floor_rect(
-                    &mut grid,
-                    &mut lit_tiles,
-                    c.x - 4,
-                    c.y - 2,
-                    c.x + 4,
-                    c.y + 2,
-                    true,
-                );
-            }
+            carve_rooms(seed, id, &mut grid, &mut lit_tiles);
             carve_floor_rect(&mut grid, &mut lit_tiles, 10, 9, 70, 11, true);
             carve_floor_rect(&mut grid, &mut lit_tiles, 27, 5, 29, 15, true);
             carve_floor_rect(&mut grid, &mut lit_tiles, 49, 5, 51, 15, true);

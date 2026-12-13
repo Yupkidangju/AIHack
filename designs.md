@@ -1,3 +1,77 @@
+# AIHack 인터페이스 설계
+
+R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/audit_report_39.md) 8e3e7eb Windows CONDITIONAL PASS · v0.4.0 UNVERIFIED · publication HOLD
+
+[P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
+
+~~~text
+Title -> CharacterCreation -> Playing <-> Inventory / Direction / More
+  | Load                        | -> GameOver / Victory -> Title
+  + Legacy ---------------------+
+Classic TUI ----------------------> Rust SessionAdapter -> GameClient
+Desktop Canvas + DOM -> invoke -> Tauri Commands -> State -> SessionAdapter
+PublicView <- SessionAdapter <- GameSession (aihack-runtime)
+~~~
+
+[공통 경계](DESIGN_DECISIONS.md)와 [행동표](docs/V04_BEHAVIOR.md)를 따른다. 현재 시작법은 [README](README.md)에 있다. 생성 화면은 기사 선택을 기본으로 표시하며 직업 변경과 구형 2층 진입을 제공한다.
+
+## P2 시작·맵 경계
+
+직업을 바꾸지 않으면 기사로 시작한다. Enter와 확인 클릭은 동일하며 Tab은 다음 직업, 0과 [0] Legacy는 구형 시작이다. 생성 화면에서만 0을 해석한다. 타이틀 L로 두 형식을 계속 읽는다.
+
+생성기가 쓰는 방 영역을 표시에도 재사용한다. 캠페인의 방 밖 연결 바닥은 #, 방 내부와 구형 바닥은 점, 벽은 공개 이웃으로 방향을 정한다. 문·계단·특수 지형은 우선 표시한다. 관측하지 않은 지형은 그리지 않는다. 카메라 중심을 맵 안으로 제한하고 더 큰 화면은 중앙 정렬한다. 양방향 좌표 변환은 같은 유효 영역을 쓰며 여백 입력을 무시한다. 60×24 미만에서는 기존 크기 안내를 표시하고 복구 시 세션·선택을 유지한다.
+
+Audit 42 · 지도 유효 영역은 로드·이동한 현재 층의 실제 너비와 높이로 정한다. 관측 타일 범위나 기본 맵 크기로 추정하지 않는다. 생성 중 후보 계산은 선택값을 읽기만 하며 거부된 키는 직업·종족·성향과 다음 확인 대상을 바꾸지 않는다.
+
+## P3 시야·기억·진영
+
+실명·안대는 현재 칸, 캠페인의 무광원 암실은 거리 2, 나머지는 거리 8 이내의 차폐된 시야를 사용한다. 적외선·텔레파시의 개체 감지와 지형 공개는 분리한다. 미관측 상태는 마지막 공개 타일과 당시 각인·제단만 흐리게 표시한다. 마법 지도는 공개 지형만 갱신한다. 미상·펫·평화·상인·적대는 진영 데이터와 문자 설명으로 구분한다. 자동 라벨은 맵 셀에 쓰지 않고 조사 패널에서 제공한다. 한 줄 로그에는 본인 행동과 중요한 피격을 우선한다. M 기록·디버그·AI도 같은 공개 경계를 따른다.
+
+### Audit 44 공개 경계
+
+명령 후보는 실행을 보장하지 않는 공개 시도 목록이다. 보이는 벽과 발견 전 숨은 문은 같은 벽으로 취급하고 두 경우 모두 발차기를 시도할 수 있다. 보이지 않는 인접 칸에는 마지막 기억만으로 현재 상태를 단정하지 않는다. 맵 안의 미관측 방향은 이동·열기·닫기·발차기 시도를 동일하게 제시한다. 방향 도구와 대각선 경로에도 같은 경계를 적용한다. 마비 등 현재 플레이어의 제약은 유지한다. 엔진이 실제 지형으로 최종 승인·턴·효과를 결정한다.
+
+투척은 물건이 착지한 시점에 직접 보였을 때만 좌표를 공개한다. 실명·안대는 발밑 착지라도 좌표 없이 투척 사실만 표시한다. 이후의 시야와 무관하게 LOG·M·F9·AI가 같은 결과를 받는다.
+
+## P4 명령과 선택
+
+Playing의 직접 키와 메뉴 안 단축키를 구분한다. 목록은 한 페이지 최대 10행이고 표시된 키와 클릭이 같은 후보를 가리킨다. 페이지 밖 키는 실행하지 않는다. 숫자 선택이 필요한 용기·내용물은 페이지마다 1~9, 0을 재사용한다. 물건 문자는 그대로 두고 지불 키와 판매 문자의 충돌을 피한다. 메뉴를 열거나 페이지를 넘기거나 Esc로 닫으면 턴을 쓰지 않는다. 선택할 수 없는 상태와 거절 결과는 내부 식별자·미관측 지형을 노출하지 않고 설명한다. Q 확인은 저장 없이 클라이언트를 종료한다. 엔진 Quit의 사망 처리와 구분한다.
+
+A41-IMP-01에 따라 Tab과 BackTab은 이미 시작한 이동·대기 반복을 끊지 않으며 직전 직업·방향 선택 키의 전환 보호도 해제하지 않는다. 서로 다른 물건과 방향의 연속 입력은 허용하되 같은 키 반복과 Release는 화면을 넘겨 확정하지 않는다. 생성·종료 등에는 기존 전환 보호를 유지한다.
+
+### Audit 46 · 음용 입력과 사용 불가 안내
+
+일반 Playing에서 g는 현재 칸의 분수·싱크대 물 마시기다. q 메뉴에서 물 마시기 행은 0만 표시한다. 물약은 가방 문자를 유지하며 화면에 표시된 각 키와 해당 행 클릭은 같은 대상을 선택한다. g 물약이 없으면 메뉴 안 g는 아무 행동도 하지 않는다.
+
+현재 후보가 없는 일반 Playing의 직접 명령은 독립 Press에서만 짧은 무턴 안내를 표시한다. 미지원 입력·모달·페이지 밖 항목·전환 차단·Release·Repeat에는 새 안내를 만들지 않는다. 이미 제출한 명령의 거절이나 빈 메뉴 안내와 구분하며 실제 맵·내부 식별자·원시 오류를 노출하지 않는다.
+
+## P5 아이템 공개 표현
+
+가방·선택·상세·바닥·용기에서 외형 또는 확인된 이름과 개별 공개 상태를 같이 사용한다. 착용 위치는 키와 이름 가까이에 표시한다. 60열에서 긴 이름에 부가 정보가 잘리면 물건을 선택해 상태를 확인할 수 있어야 한다. 미상 BUC와 알려진 uncursed를 구분하고 강화 가능한 장비는 알려진 0도 +0으로 표시한다. 충전량은 개체 감정 전 수치를 생략하며 0은 확인된 빈 상태로 표시한다. HUD와 클릭 행의 대응을 유지한다. 가방이 가득 찬 경우에도 미확인 BUC·강화만 다른 물건은 상점의 구매 행과 키 순서가 같다. 미결제 습득 기록은 수량·해당 합계와 점포 채무를 이름 앞에 표시한다.
+
+## 입력과 표현
+
+Playing과 방향 질문에서 ↑↓←→는 북남서동, 789/46/123은 yku/hl/bjn, NumLock off의 Home/PgUp/End/PgDn은 각각 북서/북동/남서/남동이다. 5는 Playing에서만 점 대기이며 방향 질문에서 확정하지 않는다. 패드와 숫자열을 구분하지 못하면 두 입력을 같은 숫자로 처리한다. 텍스트→모달·목록·직업 번호·페이지→방향 질문→일반 입력 순으로 한 곳에서만 소비한다. Esc는 선택 취소, 전환·확정은 Press만, 이동 반복은 Playing 안에서만 허용한다. Release 없이 반복되는 터미널도 검사한다.
+
+A40-IMP-01 · Playing에서 이동·대기로 받아들인 같은 키의 Press만 해당 Repeat를 시작할 수 있다. 직업·방향 선택에 이어진 Repeat는 idle 시간과 관계없이 이동·대기로 처리하지 않는다. Tab·역방향 Tab은 포커스만 바꾸고 전환 보호를 해제하지 않는다. 합성 Release도 보호를 풀지 않는다. Press만 전달하는 터미널은 500ms 이상 조용하고 idle 2회 이상인 뒤 같은 키의 Press를 새 입력으로 본다. 이 조건 뒤에 도착한 자동 반복 Press와 실제 재입력은 이벤트만으로 구별할 수 없다. 서로 다른 빠른 비반복 명령의 기존 보호 정책은 유지한다.
+
+방향 질문에는 RunState::AwaitingDirection과 PlayMenu의 방향·주문 방향 모달이 모두 포함된다. 모달 종류를 타입으로 구분해 방향 모달 안에서는 PgUp/PgDn을 대각선으로 먼저 처리하고 일반 목록에서는 페이지로만 처리한다. 모달 제목 문자열로 분기하지 않는다. Apply의 점(현재 칸)은 유지한다. 지원하지 않는 방향은 모달에 머물며 일반 이동으로 흘리지 않는다.
+
+미탐험은 공백, 기억은 흐린 마지막 공개 지형, 현재는 방 점·통로 #·벽 - 또는 |·닫힌 문 +·열린 문 /, 숨은 문은 발견 전 벽이다. 플레이어→지각한 행위자→보이는 물건→지형 순으로 한 칸을 그린다. 겹친 정보와 펫/평화/적대/미상은 조사 패널에 문자로도 제공한다. 라벨은 맵 밖에 둔다. 감각만으로 보이지 않는 지형이나 현재 위치를 추론해 공개하지 않는다.
+
+Classic은 80×24에서 HUD·맵·로그를 유지하고 좁아지면 플레이어 중심으로 잘라 패널을 전환한다. 표시 불가 시 크기 안내와 종료·복구만 허용한다. 지도 원점과 셀 크기로 화면 좌표를 역변환하고 여백 클릭을 무시한다. 리사이즈는 무턴이며 선택과 포커스를 유지한다.
+
+Desktop에서 새 게임을 확정하기 직전 최신 슬롯을 조회한다. 숫자키·Enter·버튼·Legacy 모두 쓸 수 있는 슬롯이 없으면 저장 불가와 진행 손실을 고지한다. 기본 포커스는 취소다. 취소와 Esc는 생성 화면을 유지하며 기존 저장 선택과 저장 없이 시작은 별도 동작이다. 저장 창은 두 슬롯 보호와 일시적 잠금을 구분하고 실제 선택 가능한 경우에만 다른 슬롯을 안내한다. 조회와 취소로 기존 파일을 승인하거나 교체하지 않는다.
+
+Desktop은 Tauri v2.13 + Rust + TypeScript + React + Vite, 중앙 Canvas 지도(기본 100%, 50~200%), 좌측 캐릭터·장비, 우측 가방 검색·정렬·명령·주문, 하단 메시지·선택 AI를 둔다. 1024 CSS px 미만에서는 보조 패널을 탭으로 전환한다. 조사 툴팁은 키보드로도 열고 닫으며 DOM에 현재 칸 설명과 중요 로그를 제공한다. Tab 순환·초점 표시·닫은 뒤 원위치·대비·동작 감소를 지원한다. 거절 사유와 재시도 가능 여부를 표시하고 저장 충돌·세션 오류는 확인 전 진행을 막는다.
+
+복원된 방향·가방 질문은 원래 행동과 취소를 표시하며 대상이 없어도 취소할 수 있다. 질문이 닫힌 거절 응답은 새 화면으로 전환하고 이전 선택을 폐기한다. Classic에서 잠금 해제 후 저장을 재시도할 수 있고 L은 현재 진행을 교체한다고 안내한다. P8은 로컬 main 창에 영문 Classic 용어, 픽셀 아트와 고대비 색상, 키보드로 조작 가능한 DOM과 Canvas를 사용한다. 가방의 용기 내용물은 상태와 꺼내기 선택을 한 행에 표시한다. AI는 기본 비활성으로 외부 요청을 보내지 않는다. WebView2 시작 전에 실패하면 네이티브 대화상자에서 런타임 설치·복구 경로와 Classic 대안을 안내한다. 새로고침은 game_view로 세션과 포커스를 다시 구성하고 진행 중 명령은 재전송하지 않는다. 저장 버튼과 S는 같은 슬롯의 writeProtected를 사용한다. Busy는 잠금 해제 후 다시 조회하며 저장 충돌은 명시적 Load 또는 다른 슬롯으로 안내한다. Pack·Actions·전체 명령에서 BUC 상태 이름은 대소문자를 무시하고 단어로 검색한다. Canvas와 DOM은 PublicView만 렌더링한다.
+
+<!-- V03-HISTORY -->
+
+<details>
+<summary>이전 원문 · 당시 상태와 계획은 작성 시점에 한정</summary>
+
 # AIHack Design Specification v2
 
 > Archive chain
@@ -380,3 +454,5 @@ cargo test --workspace --locked --test llm_soft_adjudication
 | complete corresponding source | 해당 binary를 만든 동일 commit의 path/type/exported-content complete tree | `build.sh`/`build.bat`의 `git archive`와 verifier의 `ExpectedCommit` 독립 재생성 byte equality |
 
 `legacy_nethack_port_reference/`, `target/`, `output/`은 source archive에서 제외한다. release script는 untracked file을 포함해 worktree가 dirty하면 중단하고, workspace 내부의 새 random staging root에서 single-link file만 만든 뒤 verifier PASS 후 directory rename으로 `output/`을 승격한다. 기존 output root의 symlink/junction/reparse와 expected-name hard link는 외부 inode에 쓰지 않으며 verifier가 거부한다. 양 OS verifier는 공통 format-aware parser로 ZIP/TAR raw name, regular/directory type, link target 부재, file/directory prefix와 extraction 결과를 검사한다. absolute path, `.`/`..`, 빈 component, Windows 금지문자·control, trailing dot/space, classic·superscript device와 `CONIN$`/`CONOUT$`, Unicode normalization/casefold collision을 거부하며 excluded first component도 같은 canonical 규칙으로 차단한다. symlink/hardlink/device/FIFO는 허용하지 않는다. 검증된 archive를 임시 root에 추출해 exact manifest를 대조하고, 같은 `ExpectedCommit`에서 같은 format으로 새로 만든 `git archive`와 byte-identical하지 않으면 omission/substitution/safe extra/mode·type mutation을 모두 거부한다. metadata의 `candidate_date`와 modification period 시작/종료는 strict Gregorian `YYYY-MM-DD`, year `0001..9999`, `start <= candidate <= end`를 양 OS에서 동일하게 만족해야 한다. 이 packaging 계약의 로컬 PASS는 독립 R8 감사나 외부 게시 승인을 뜻하지 않는다.
+
+</details>

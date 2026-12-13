@@ -11,22 +11,12 @@ pub use aihack_core::vision::DEFAULT_VISION_RADIUS;
 pub const DARK_VISION_RADIUS: i16 = 2;
 
 pub fn visible_positions(world: &GameWorld) -> Vec<Pos> {
-    if world.status_timers.blind > 0 || crate::systems::tools::is_player_blindfolded(world) {
-        return vec![world.player_pos()];
-    }
+    let max_radius = sight_radius(world);
     let origin = world.player_pos();
+    if max_radius == 0 {
+        return vec![origin];
+    }
     let level = world.current_level();
-    let max_radius = if world.campaign.is_some()
-        && !crate::systems::tools::has_active_light_source(world)
-        && world
-            .levels
-            .get(level)
-            .is_some_and(|lvl| !lvl.is_lit(origin))
-    {
-        DARK_VISION_RADIUS
-    } else {
-        DEFAULT_VISION_RADIUS
-    };
     visible_positions_on_level(world, level, origin)
         .into_iter()
         .filter(|pos| origin.chebyshev_distance(*pos) <= max_radius)
@@ -75,11 +65,41 @@ pub fn monster_has_line_of_sight_to_player(world: &GameWorld, monster: EntityId)
         && has_line_of_sight_on_level(world, monster_level, monster_pos, player_pos)
 }
 
-pub fn is_visible(world: &GameWorld, pos: Pos) -> bool {
+fn sight_radius(world: &GameWorld) -> i16 {
     if world.status_timers.blind > 0 || crate::systems::tools::is_player_blindfolded(world) {
-        return pos == world.player_pos();
+        0
+    } else if world.campaign.is_some()
+        && !crate::systems::tools::has_active_light_source(world)
+        && world
+            .levels
+            .get(world.current_level())
+            .is_some_and(|l| !l.is_lit(world.player_pos()))
+    {
+        DARK_VISION_RADIUS
+    } else {
+        DEFAULT_VISION_RADIUS
     }
-    is_visible_from(world, world.player_pos(), pos)
+}
+
+pub fn is_visible(world: &GameWorld, pos: Pos) -> bool {
+    let distance = world.player_pos().chebyshev_distance(pos);
+    distance <= DEFAULT_VISION_RADIUS
+        && world.current_map().contains(pos)
+        && distance <= sight_radius(world)
+        && has_line_of_sight(world, world.player_pos(), pos)
+}
+
+pub(crate) fn can_see_actor(world: &GameWorld, actor: EntityId) -> bool {
+    let Some(entity) = world.entities.get(actor) else {
+        return false;
+    };
+    let Some((_, _, level, pos, _, _)) = entity.actor() else {
+        return false;
+    };
+    // 사망 확정 직후에도 마지막으로 보이던 위치에서 사망 결과를 알린다.
+    level == world.current_level()
+        && is_visible(world, pos)
+        && (entity.actor_invisible() != Some(true) || world.has_see_invisible())
 }
 
 pub fn is_visible_from(world: &GameWorld, from: Pos, pos: Pos) -> bool {

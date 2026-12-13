@@ -1,5 +1,11 @@
 # AIHack Provenance and License Gate
 
+## 0.4.0 배포 검증 · 2026-12-13
+
+[감사 58 후속 SDK 로더와 글꼴 검토](docs/V04_RELEASE_CANDIDATE.md)에서 Microsoft.Web.WebView2 1.0.3800.47의 x64 로더와 고지 원문을 대조했다.
+
+[P10 고지 범위와 추가 검토](docs/V04_P10_RELEASE.md)를 따른다. 기존 NGPL 결정과 소유자 기록은 그대로 유지한다. 신규 Desktop 의존성과 실제 배포물에 대한 독립 검토 및 게시 승인은 별도다.
+
 ## Stage 7.3 (Audit 38 시정) 콘텐츠 동기화 기록 (2026-12-06)
 
 `docs/audit/audit_report_38.md` (`DBG-F010`, `XPF-F003`) 시정에 따라 `crates/aihack-content/src/data/items.toml`의 `item.wand.magic_missile`과 `item.wand.fire`에 `unidentified_pool="wand"`를 추가해 18종 전체 완드의 미식별 외형 풀을 일치시켰다. 기존 아이템 id·기본 스탯과 `monsters.toml`·`main_1.toml`·`main_2.toml`은 변경하지 않았으며 NetHack 원본 텍스트나 `legacy_nethack_port_reference/` 자산을 복사하지 않았다. LF `items.toml` SHA256은 `b41be10c0062df65bfd4ca868217a906f2276dc59335698f212d70c975cd493f`에서 `0131f95df9337d6b7802240f6f36e34b4ea75c39d79eceff95ac9296623811d9`로 갱신된다. 아래 소유자 승인 기록(`AIHACK-OWNER-2026-07-20-NGPL-01`)의 일자·주체를 새 승인으로 대체하지 않으며 외부 release/게시 승인은 별개다.
