@@ -16,6 +16,10 @@ WSL에서 Windows CRLF 메타데이터와 변경 기간을 읽을 때 Linux 번�
 
 [제품 안내 및 검증 절차](V04_RELEASE_CANDIDATE.md)에 따라 제품 ZIP에는 전용 README를 넣는다. 저장소 R8과 내보낸 소스 R8은 서로 다른 명령이다. 기존 03029cf는 감사 당시의 미리보기로 보존한다. A57-DBG-01은 종결됐다.
 
+## 현재 배포 범위
+
+[최종 배포 범위](V04_RELEASE_CANDIDATE.md)를 우선한다. 일반 Windows 11 x64를 대상으로 호스팅 작업은 컴파일·패키지·기동과 종료를, 로컬 Windows는 실제 플레이와 교환을 담당한다.
+
 ## 후보를 만드는 방법
 
 루트에서 Windows x64 MSVC Rust 1.94.1, Python 3.11 이상, Node 24, npm, WebView2를 사용한다. 최초 또는 새 CI 체크아웃에서는 apps/aihack-desktop에서 npm ci를 실행한다. P9 교환과 기존 build.bat 및 build.sh 검증을 유지한다. [CI](../.github/workflows/ci.yml)는 양 OS quality와 병렬로 같은 커밋의 [Windows 제품 작업](../.github/workflows/desktop.yml)을 호출한다. 검증을 마친 파일만 CI artifact에 보존하며 태그와 GitHub Release는 생성하지 않는다.

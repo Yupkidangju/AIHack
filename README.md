@@ -10,7 +10,7 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 ## 한국어
 
-Windows x64에서 Classic은 aihack.exe, Desktop은 aihack-desktop.exe를 실행한다. Desktop은 Microsoft Edge WebView2 Runtime이 필요하다. 오프라인에서는 다른 PC에서 [Evergreen Standalone Installer x64](https://developer.microsoft.com/microsoft-edge/webview2/)를 준비하거나 Classic을 사용한다. 두 앱은 번갈아 같은 --save-dir을 지정하고 L로 불러온다. [패키지와 검증 조건](docs/V04_P10_RELEASE.md)을 참고한다. preview 파일은 검증용이다.
+Windows 11 x64에서 Classic은 aihack.exe, Desktop은 aihack-desktop.exe를 실행한다. Desktop은 Microsoft Edge WebView2 Runtime이 필요하다. 오프라인에서는 다른 PC에서 [Evergreen Standalone Installer x64](https://developer.microsoft.com/microsoft-edge/webview2/)를 준비하거나 Classic을 사용한다. 두 앱은 번갈아 같은 --save-dir을 지정하고 L로 불러온다. [패키지와 검증 조건](docs/V04_P10_RELEASE.md)을 참고한다. preview 파일은 검증용이다.
 
 캠페인에서 i → 가방 문자를 누르면 장비 위치와 확인된 강화·사용 횟수, 미결제 금액을 볼 수 있다. BUC?는 축복·저주 여부가 미확인이라는 뜻이다.
 

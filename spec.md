@@ -8,6 +8,8 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 2026-12-12 변경 기준은 [ADR-0044](DESIGN_DECISIONS.md)다. Desktop은 Tauri v2.13 / Rust / TypeScript / React / Vite / Canvas를 사용한다. Tauri Rust 백엔드는 aihack-runtime의 GameSession과 GameClient를 직접 사용하고 Classic과 같은 SessionAdapter의 명령·PublicView 계약을 따른다. 게임 로직·아이템·몬스터·월드·RNG·저장·리플레이의 유일한 구현은 공통 Rust 엔진이다. WebView에는 공개된 데이터와 선택지만 전달한다. [P7 명령 및 슬롯 경계](docs/V04_P7_SESSION.md)를 따른다. 복원 질문은 행동 설명과 무턴 취소를 제공한다. 거절로 질문이 닫히면 턴과 RNG는 유지하고 선택 리비전을 갱신한다. [P8 플레이 화면](docs/V04_P8_DESKTOP.md)은 Rust가 제공한 생성 조건과 선택만 사용하고, 동일 이름의 내용물도 해당 행의 takeActionId로 실행한다. Desktop의 슬롯 조회와 쓰기 승인을 분리한다. 일시적인 잠금은 승인 버전을 바꾸지 않으며 WebView 재로딩은 충돌 보호를 해제하지 않는다. 새 게임을 시작할 때 Desktop에서 사용 가능한 저장 슬롯이 없으면 진행 손실을 안내하고 취소·기존 저장 선택·저장 없이 시작을 구분한다. [P9 저장 교환](docs/V04_P9_EXCHANGE.md)은 양방향으로 같은 행동을 이어가면 승인·거절과 저장 결과 및 다음 난수 결과가 단일 실행과 같아야 한다. 공개 이력의 명백한 탐험·시야 모순은 로드 전에 거절한다. 외부 편집 이력의 진위는 보장하지 않는다.
 
+배포 대상은 Windows 11 x64 일반 사용자용 Classic과 Desktop이다. 플랫폼을 추가할 때도 지원을 명시한 일반 소비자 환경에서 컴파일·실행·게임 진행·저장과 배포물 검증에 집중한다. 특수한 OS 구성이나 외부 런타임 손상·재설치를 매 릴리즈의 필수 조건으로 삼지 않는다. Linux는 기존 호환성 검사로 유지하고 macOS는 현재 배포 대상에서 제외한다.
+
 [P10 패키지](docs/V04_P10_RELEASE.md)는 정식 후보와 미커밋 미리보기를 구분하고 사용자 ZIP마다 제품 EXE 하나와 고지를 제공한다. Classic 단일 EXE와 Headless의 독립 빌드·실행을 유지한다. Windows x64 Desktop은 WebView2가 있는 환경에서 앱 EXE 하나로 실행하는 것을 목표로 한다. 런타임 부재·초기화 실패는 네이티브 안내 후 안전 종료한다. [독립 빌드와 배포 조건](BUILD_GUIDE.md)을 만족하기 전에는 단독 실행을 보장하지 않는다.
 
 현재 Cargo 0.3.0의 Rust TUI·Headless와 고유 캠페인을 유지한다. [캠페인](docs/campaign_spec.md)의 최신 보정, 아래 기존 §8~10의 턴·타입·공식, §13~14의 호환·저장 원칙과 §16 보안 경계를 승계한다. 예전 단계별 수치·출시 일정은 적용하지 않는다. Unix 0600과 Windows parent directory DACL의 차이를 보존한다.
