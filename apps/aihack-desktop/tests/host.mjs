@@ -1,5 +1,7 @@
 import { chromium } from "playwright-core";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import {
   existsSync,
   readFileSync,
@@ -46,10 +48,53 @@ export async function waitForPort(
   throw Error("No isolated WebView2 debug endpoint");
 }
 
+// On hosted Windows, the runtime can be installed without creating a port file.
+// Use one loopback port per disposable profile and require a real CDP handshake.
+async function allocatePort() {
+  const listener = createServer();
+  await new Promise((ok, fail) => {
+    listener.once("error", fail);
+    listener.listen(0, "127.0.0.1", ok);
+  });
+  const port = listener.address().port;
+  await new Promise((ok) => listener.close(ok));
+  return port;
+}
+
+async function waitForBrowser(port, child, deadline) {
+  const origin = "http://127.0.0.1:" + port;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode != null)
+      throw Error("Desktop exited before CDP startup: " + child.exitCode);
+    try {
+      const response = await fetch(origin + "/json/version", {
+        redirect: "error",
+        signal: AbortSignal.timeout(1200),
+      });
+      const data = await response.json();
+      if (
+        response.ok &&
+        data.webSocketDebuggerUrl?.startsWith(
+          "ws://127.0.0.1:" + port + "/devtools/browser/",
+        )
+      )
+        return port;
+    } catch {
+      // Edge may still be starting. Do not replay any input or launch another app.
+    }
+    await delay(200);
+  }
+  throw Error("No loopback WebView2 endpoint for isolated app");
+}
+
 export async function start(name, fixture, alternate, saveDir, cwd) {
   mkdirSync(logs, { recursive: true });
   const run = mkdtempSync(join(logs, name + "-"));
-  const profile = join(run, "profile"),
+  const explicit = process.env.AIHACK_TEST_CDP === "loopback";
+  const requested = explicit ? await allocatePort() : 0;
+  const profile = explicit
+      ? mkdtempSync(join(tmpdir(), "aihack-edge-"))
+      : join(run, "profile"),
     saved = join(saveDir ?? run, "quick-save.json");
   if (fixture)
     writeFileSync(
@@ -69,7 +114,9 @@ export async function start(name, fixture, alternate, saveDir, cwd) {
     ...process.env,
     WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-      "--remote-debugging-port=0 --remote-debugging-address=127.0.0.1 --no-first-run",
+      "--remote-debugging-port=" +
+      requested +
+      " --remote-debugging-address=127.0.0.1 --no-first-run",
   };
   if (!existsSync(exe)) throw Error("Build Desktop first: " + exe);
   const child = spawn(exe, ["--save-dir", saveDir ?? run], {
@@ -87,7 +134,9 @@ export async function start(name, fixture, alternate, saveDir, cwd) {
   }
   try {
     const deadline = Date.now() + 90000;
-    const port = await waitForPort(profile, child, deadline);
+    const port = explicit
+      ? await waitForBrowser(requested, child, deadline)
+      : await waitForPort(profile, child, deadline);
     browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, {
       timeout: Math.max(1, Math.min(15000, deadline - Date.now())),
     });
@@ -115,6 +164,30 @@ export async function start(name, fixture, alternate, saveDir, cwd) {
     await page.bringToFront();
     return { page, shot, close, run, saved, errors, child };
   } catch (e) {
+    if (explicit && child.pid) {
+      console.error(
+        "Desktop status",
+        child.exitCode,
+        "profile initialized",
+        existsSync(join(profile, "EBWebView")),
+      );
+      try {
+        const details = execFileSync(
+          "powershell.exe",
+          [
+            "-NoProfile",
+            "-Command",
+            "Get-Process -Id " +
+              child.pid +
+              " -ErrorAction SilentlyContinue | Select-Object ProcessName,MainWindowTitle,Responding,SessionId | ConvertTo-Json",
+          ],
+          { windowsHide: true, timeout: 5000, encoding: "utf8" },
+        );
+        console.error(details);
+      } catch {
+        /* Process may have exited. */
+      }
+    }
     await close();
     throw e;
   }
