@@ -19,7 +19,7 @@ cargo test --workspace --all-targets --locked
 
 [P10 실행 절차와 검사 경계](docs/V04_P10_RELEASE.md)를 따른다. Windows 루트에서 python -B scripts/test_products.py → python -B scripts/package_products.py --preview → python -B scripts/check_portable.py 생성경로 순으로 검증한다.
 
-정식 후보는 동일 커밋의 Classic ZIP(콘텐츠 내장 aihack.exe), Desktop ZIP(WebView2 사용, UI 내장 앱 EXE 목표), 대응 소스 ZIP과 SHA256SUMS다. 각 사용자 ZIP에 LICENSE·NOTICE·MODIFICATIONS.md·승인 및 RELEASE-METADATA·의존성 고지를 포함한다. 기존 검증용 Headless는 별도 유지한다. [출처](PROVENANCE.md)와 NGPL complete corresponding source, 신규 lock·빌드 스크립트·의존성 조건을 점검한다. legacy_nethack_port_reference는 제외한다. 루트와 Desktop의 Cargo.lock을 각각 cargo audit과 cargo audit --no-fetch -f apps/aihack-desktop/src-tauri/Cargo.lock으로 검사한다. 0.4.0 및 2026-12-13 변경 ID와 날짜·소스 검사 표본을 함께 적용했다. 게시 자동 실행은 제외한다.
+정식 후보는 동일 커밋의 Classic ZIP(콘텐츠 내장 aihack.exe), Desktop ZIP(WebView2 사용, UI 내장 앱 EXE 목표), 대응 소스 ZIP과 SHA256SUMS다. 각 사용자 ZIP에 LICENSE·NOTICE·MODIFICATIONS.md·승인 및 RELEASE-METADATA·의존성 고지를 포함한다. 기존 검증용 Headless는 별도 유지한다. [출처](PROVENANCE.md)와 NGPL complete corresponding source, 신규 lock·빌드 스크립트·의존성 조건을 점검한다. legacy_nethack_port_reference는 제외한다. 루트와 Desktop의 Cargo.lock을 각각 cargo audit과 cargo audit --no-fetch -f apps/aihack-desktop/src-tauri/Cargo.lock으로 검사한다. 0.4.0 및 2026-12-14 변경 ID와 날짜·소스 검사 표본을 함께 적용했다. 게시 자동 실행은 제외한다.
 
 ## P9 저장 교환 재현
 

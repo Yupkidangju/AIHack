@@ -18,7 +18,7 @@ WSL에서 Windows CRLF 메타데이터와 변경 기간을 읽을 때 Linux 번�
 
 ## 후보를 만드는 방법
 
-루트에서 Windows x64 MSVC Rust 1.94.1, Python 3.11 이상, Node 24, npm, WebView2를 사용한다. 최초 또는 새 CI 체크아웃에서는 apps/aihack-desktop에서 npm ci를 실행한다. P9 교환과 기존 build.bat 및 build.sh 검증을 유지한다. [CI](../.github/workflows/ci.yml)는 양 OS quality 성공 후 같은 커밋의 [Windows 제품 작업](../.github/workflows/desktop.yml)을 호출한다. 검증을 마친 파일만 CI artifact에 보존하며 태그와 GitHub Release는 생성하지 않는다.
+루트에서 Windows x64 MSVC Rust 1.94.1, Python 3.11 이상, Node 24, npm, WebView2를 사용한다. 최초 또는 새 CI 체크아웃에서는 apps/aihack-desktop에서 npm ci를 실행한다. P9 교환과 기존 build.bat 및 build.sh 검증을 유지한다. [CI](../.github/workflows/ci.yml)는 양 OS quality와 병렬로 같은 커밋의 [Windows 제품 작업](../.github/workflows/desktop.yml)을 호출한다. 검증을 마친 파일만 CI artifact에 보존하며 태그와 GitHub Release는 생성하지 않는다.
 
 ~~~powershell
 python -B scripts/test_products.py

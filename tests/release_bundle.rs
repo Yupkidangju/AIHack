@@ -9,8 +9,8 @@ use std::{
 
 static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(1);
 const OWNER_APPROVAL_ID: &str = "AIHACK-OWNER-2026-07-20-NGPL-01";
-const MODIFICATION_NOTICE_ID: &str = "AIHACK-MODIFICATIONS-2026-12-13-01";
-const CANDIDATE_DATE: &str = "2026-12-13";
+const MODIFICATION_NOTICE_ID: &str = "AIHACK-MODIFICATIONS-2026-12-14-01";
+const CANDIDATE_DATE: &str = "2026-12-14";
 
 fn project_path(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(path)
@@ -109,7 +109,7 @@ impl BundleFixture {
         if matches!(case, BundleCase::StaleModificationPeriod) {
             replace_in_file(
                 &root.join("MODIFICATIONS.md"),
-                "Covered change period: `2025-05-20..2026-12-13`",
+                "Covered change period: `2025-05-20..2026-12-14`",
                 "Covered change period: `2025-05-20..2026-12-05`",
             );
         }
@@ -127,7 +127,7 @@ impl BundleFixture {
         if let Some(period) = edge_period {
             replace_in_file(
                 &root.join("MODIFICATIONS.md"),
-                "2025-05-20..2026-12-13",
+                "2025-05-20..2026-12-14",
                 period,
             );
             replace_in_file(
@@ -209,8 +209,8 @@ impl BundleFixture {
         }
         let status = Command::new("git")
             .args(["commit", "-qm", "release fixture"])
-            .env("GIT_AUTHOR_DATE", "2026-12-13T12:00:00+09:00")
-            .env("GIT_COMMITTER_DATE", "2026-12-13T12:00:00+09:00")
+            .env("GIT_AUTHOR_DATE", "2026-12-14T12:00:00+09:00")
+            .env("GIT_COMMITTER_DATE", "2026-12-14T12:00:00+09:00")
             .current_dir(&root)
             .status()
             .unwrap();
@@ -361,7 +361,7 @@ impl BundleFixture {
         let output = self.root.join("output");
         replace_in_file(
             &output.join("MODIFICATIONS.md"),
-            "Covered change period: `2025-05-20..2026-12-13`",
+            "Covered change period: `2025-05-20..2026-12-14`",
             &format!("Covered change period: `{start}..{end}`"),
         );
         replace_in_file(
@@ -384,7 +384,7 @@ impl BundleFixture {
             .success());
         replace_in_file(
             &unpacked.join("MODIFICATIONS.md"),
-            "Covered change period: `2025-05-20..2026-12-13`",
+            "Covered change period: `2025-05-20..2026-12-14`",
             &format!("Covered change period: `{start}..{end}`"),
         );
         replace_in_file(
@@ -593,7 +593,7 @@ fn verifier_rejects_non_calendar_candidate_and_period_matrix() {
         ("2026-02-30", "2025-05-20", "2026-12-31"),
         ("2025-02-29", "2025-01-01", "2025-12-31"),
         ("2026-11-25", "2026-00-00", "2026-99-99"),
-        ("2026-12-05", "2026-12-13", "2026-12-05"),
+        ("2026-12-05", "2026-12-14", "2026-12-05"),
         ("0000-06-15", "0000-01-01", "0000-12-31"),
     ] {
         let fixture = BundleFixture::new(BundleCase::Complete);

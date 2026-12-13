@@ -31,9 +31,9 @@
 
 ## A58-REL-01 · 후보 고정과 양 OS 증거
 
-1. 후보 예정일을 정한 뒤 루트에서 `python -B scripts/check_candidate.py --date YYYY-MM-DD`를 실행한다. 현재 2026-12-13까지다. 이후 날짜라면 MODIFICATIONS.md의 기간과 행별 변경일, Notice ID, RELEASE-METADATA, build.bat·build.sh, 양 OS의 verify_release_bundle, r8_checkpoint.sh, package_products.py의 NOTICE와 미리보기 기준일, license_compliance 및 release_bundle 계열 표본을 함께 갱신하고 변경 이력 날짜도 검토한다. 기존 소유자 승인 ID와 과거 감사문은 유지한다. 예정일 검사는 커밋을 만들지 않는다.
+1. 후보 예정일을 정한 뒤 루트에서 `python -B scripts/check_candidate.py --date YYYY-MM-DD`를 실행한다. 현재 2026-12-14까지다. 이후 날짜라면 MODIFICATIONS.md의 기간과 행별 변경일, Notice ID, RELEASE-METADATA, build.bat·build.sh, 양 OS의 verify_release_bundle, r8_checkpoint.sh, package_products.py의 NOTICE와 미리보기 기준일, license_compliance 및 release_bundle 계열 표본을 함께 갱신하고 변경 이력 날짜도 검토한다. 기존 소유자 승인 ID와 과거 감사문은 유지한다. 예정일 검사는 커밋을 만들지 않는다.
 2. 승인된 깨끗한 체크아웃에서 `python -B scripts/check_candidate.py --commit <40자리 SHA>`로 HEAD와 커밋 날짜를 검사한다. 같은 SHA의 Windows와 Linux에서 기존 검증 번들을 각각 build.bat --release와 bash build.sh --release로 생성한다. 두 환경의 기존 output에 개인 파일을 두지 않는다.
-3. CI는 각 소스 아카이브를 같은 커밋의 git archive와 대조하고 독립된 임시 폴더에 풀어 아래 소스 검사를 수행한다. Linux의 `--archive output/aihack-0.4.0-source.tar.gz` 또는 Windows의 `--archive output/aihack-0.4.0-source.zip`을 2번 명령에 추가하면 된다. Windows 제품 작업은 양 OS 작업이 끝난 뒤 같은 SHA로 두 제품 ZIP과 소스 ZIP·체크섬을 만든다. 출처가 다른 두 실행의 결과를 섞지 않는다.
+3. CI는 각 소스 아카이브를 같은 커밋의 git archive와 대조하고 독립된 임시 폴더에 풀어 아래 소스 검사를 수행한다. Linux의 `--archive output/aihack-0.4.0-source.tar.gz` 또는 Windows의 `--archive output/aihack-0.4.0-source.zip`을 2번 명령에 추가하면 된다. Windows 제품 작업은 양 OS 작업과 병렬로 같은 SHA에서 두 제품 ZIP과 소스 ZIP·체크섬을 만든다. 출처가 다른 두 실행의 결과를 섞지 않는다.
 4. 정식 재감사 자료에 SHA, Git 커밋 날짜, CI 실행 URL, OS별 verified 아티팩트와 windows-products 아티팩트, 내부·외부 SHA256SUMS, 후보 고지 검토 및 별도 장비 증거를 연결한다. GitHub Actions 실행과 독립 R8 판정, 사용자 게시 승인은 별도 단계다.
 
 ## A58-DBG-01 · 검증 대상별 명령
@@ -58,3 +58,9 @@ Windows 개발 장비의 Git Bash에서 python3는 WindowsApps 별칭으로 종�
 후보 a3f0744의 격리된 Windows Server 2022 Desktop Experience 평가판에서 런타임이 없는 상태의 안내와 종료 1, 실제 오프라인 설치, 두 제품의 1→2→3턴 교환을 확인했다. WebView2 159.0.4402.55의 등록을 유지하고 VM에서 실행 파일만 일시 격리하면 안내 없이 종료 101이 발생했다. 원본과 3턴 저장은 보존했다. 이 후보의 게시를 보류한다.
 
 Tauri 2.13.0은 Ready 이벤트에서 setup 콜백의 오류를 panic으로 처리한다. 기존 버전 조회 이전 실패와 구분해 실제 초기화 콜백의 실패 회귀를 추가한다. 콜백 내부에서 네이티브 안내 후 종료 1로 처리하고, 격리된 Windows에서 동일 손상·파일 복원·재시작·저장 해시를 확인한다. 게임 규칙은 유지한다.
+
+## 2026-12-14 · 원격 실행기와 후보 날짜
+
+첫 후보 GitHub 실행 49116637186에서 Windows UI 28건이 각각 90초 동안 격리 프로필의 포트를 얻지 못했다. 그 로그에는 설치 상태가 없어서 원인을 런타임 부재로 단정하지 않는다. Windows 호스팅 실행기에서 WebView2 등록과 실행 파일을 먼저 확인하고 없으면 Chocolatey의 webview2-runtime 159.0.4402.55로 준비하고 설치된 Microsoft 서명을 확인한다. 패키지의 x64 설치 파일 SHA-256은 실환경에서 확인한 00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb와 같다. 실제 창 하나가 기동하는지 먼저 확인하고 전체 검사를 실행한다. 6ea86be 개발 장비 일괄 검사에서 discovery가 14턴에서 멈췄고 단독 재실행은 통과했다. 입력 재전송 없이 각 단계의 실제 메뉴와 턴을 기다린다.
+
+후보 날짜가 14일로 넘어가 고지 기간 및 ID와 검사를 동기화한다. 두 OS와 Desktop 작업을 병렬 실행하고 같은 SHA의 세 검사 결과가 모두 성공해야 게시 검토가 가능하다. 기존 VM의 실환경 검증은 6ea86be의 EXE 해시 기준이다. 후속 SHA에서 제품 소스와 EXE 동일성을 따로 대조한다. 기존 소유자 승인과 외부 게시 보류는 유지한다.

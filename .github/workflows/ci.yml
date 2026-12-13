@@ -83,5 +83,11 @@ jobs:
           if-no-files-found: error
 
   windows-products:
-    needs: quality
     uses: ./.github/workflows/desktop.yml
+
+  candidate:
+    needs: [quality, windows-products]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm all three checks passed on this SHA
+        run: echo "Verified candidate $GITHUB_SHA"

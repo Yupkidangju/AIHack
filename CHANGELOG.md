@@ -4,7 +4,7 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 [P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
 
-## [0.4.0] - 2026-12-13
+## [0.4.0] - 2026-12-14
 
 배포 검증 후보이며 게시 보류 상태다. Classic과 Tauri Desktop의 공유 저장, 별도 사용자 ZIP과 대응 소스 검증을 추가했다.
 

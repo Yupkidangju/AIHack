@@ -1,22 +1,22 @@
 # AIHack Modification Manifest
 
-Notice ID: `AIHACK-MODIFICATIONS-2026-12-13-01`
-Covered change period: `2025-05-20..2026-12-13`
+Notice ID: `AIHACK-MODIFICATIONS-2026-12-14-01`
+Covered change period: `2025-05-20..2026-12-14`
 Release version: `0.4.0`
 
 AIHack is an AI-assisted semantic rewrite derivative of NetHack 3.6.7. The following path scopes were newly created or changed for the AIHack Rust rewrite during the covered change period.
 
 | Distributed path scope | Change date | Modification notice |
 | --- | --- | --- |
-| `src/**` | 2025-05-20..2026-12-13 | Rust compatibility facade and project entry library |
-| `crates/**` | 2025-05-20..2026-12-13 | Deterministic core, content, AI contracts, LLM adapter and runtime rewrite |
-| `apps/**` | 2025-05-20..2026-12-13 | Classic TUI, Headless and Tauri Desktop with React/Canvas and shared Rust session |
-| `tests/**` | 2025-05-20..2026-12-13 | AIHack behavior, compatibility, security and release verification |
-| `scripts/**` | 2025-05-20..2026-12-13 | Build, checkpoint, deterministic fixture and PTY verification tooling |
-| `docs/**` | 2025-05-20..2026-12-13 | Compatibility, provenance and implementation documentation |
-| `.archive/**` | 2025-05-20..2026-12-13 | Immutable AIHack planning and design snapshots |
-| root Cargo/build/config files | 2025-05-20..2026-12-13 | Rust workspace, dependency, CI and release configuration |
-| root project documents | 2025-05-20..2026-12-13 | Specification, decisions, provenance, license and release guidance |
+| `src/**` | 2025-05-20..2026-12-14 | Rust compatibility facade and project entry library |
+| `crates/**` | 2025-05-20..2026-12-14 | Deterministic core, content, AI contracts, LLM adapter and runtime rewrite |
+| `apps/**` | 2025-05-20..2026-12-14 | Classic TUI, Headless and Tauri Desktop with React/Canvas and shared Rust session |
+| `tests/**` | 2025-05-20..2026-12-14 | AIHack behavior, compatibility, security and release verification |
+| `scripts/**` | 2025-05-20..2026-12-14 | Build, checkpoint, deterministic fixture and PTY verification tooling |
+| `docs/**` | 2025-05-20..2026-12-14 | Compatibility, provenance and implementation documentation |
+| `.archive/**` | 2025-05-20..2026-12-14 | Immutable AIHack planning and design snapshots |
+| root Cargo/build/config files | 2025-05-20..2026-12-14 | Rust workspace, dependency, CI and release configuration |
+| root project documents | 2025-05-20..2026-12-14 | Specification, decisions, provenance, license and release guidance |
 
 The exact file set covered by each scope is the tree identified by the expanded commit in `RELEASE-METADATA`. This manifest is carried inside the source archive and alongside released binaries, so modification evidence does not depend on distributed Git history or a `.git/` directory.
 

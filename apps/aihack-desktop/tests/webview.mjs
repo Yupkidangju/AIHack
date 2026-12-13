@@ -315,15 +315,23 @@ play("discovery", undefined, async ({ page: p, shot }) => {
     .split(/\r?\n/)
     .slice(0, 4);
   steps.push("109 Main2 lllllll");
+  await p.locator("canvas:focus").waitFor();
+  let expected = 0;
   for (const line of steps) {
     const [turn, level, keys] = line.split(" ");
+    let selecting = false;
     for (const key of keys) {
       await press(p, key);
-      await p.waitForFunction(
-        () =>
-          document.querySelector("main").getAttribute("aria-busy") === "false",
-      );
+      // The previous frame can still report idle before the new action renders.
+      if (!selecting && "weoq".includes(key)) {
+        await p.getByRole("dialog").waitFor();
+        selecting = true;
+      } else {
+        await waitTurn(p, ++expected);
+        selecting = false;
+      }
     }
+    assert.equal(expected, Number(turn));
     await waitTurn(p, Number(turn));
     const r = await snapshot();
     assert.equal(r.view.level.branch + r.view.level.depth, level);

@@ -19,6 +19,11 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Prepare WebView2 on the hosted runner
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./scripts/ci-webview.ps1
       - name: Check product boundaries
         shell: pwsh
         run: ./scripts/check-p7.ps1
@@ -43,6 +48,9 @@ jobs:
       - name: Build portable executable
         working-directory: apps/aihack-desktop
         run: npm run tauri build -- --no-bundle -- --locked
+      - name: Confirm isolated WebView2 startup before running the suite
+        working-directory: apps/aihack-desktop
+        run: node tests/preflight.mjs
       - name: Test Windows WebView2
         working-directory: apps/aihack-desktop
         run: npm run test:e2e

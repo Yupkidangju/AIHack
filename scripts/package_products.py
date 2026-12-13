@@ -21,7 +21,7 @@ LEGAL = ("LICENSE", "NOTICE", "MODIFICATIONS.md", "PROJECT_OWNER_LICENSE_APPROVA
 META = "RELEASE-METADATA"
 PRODUCTS = {"classic": "aihack.exe", "desktop": "aihack-desktop.exe"}
 OWNER = "AIHACK-OWNER-2026-07-20-NGPL-01"
-NOTICE = "AIHACK-MODIFICATIONS-2026-12-13-01"
+NOTICE = "AIHACK-MODIFICATIONS-2026-12-14-01"
 
 
 def require(ok, why):
@@ -69,7 +69,7 @@ def check_versions():
 
 def identity(preview):
     if preview:
-        return "WORKTREE-" + digest(sums(snapshot())), "2026-12-13"
+        return "WORKTREE-" + digest(sums(snapshot())), "2026-12-14"
     require(not git("status", "--porcelain", "--untracked-files=all"),
             "Release requires a clean checkout. Use --preview for local testing.")
     commit = git("rev-parse", "HEAD").strip()
