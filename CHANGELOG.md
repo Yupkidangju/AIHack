@@ -10,6 +10,8 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 - 제품 ZIP에 단독 실행·복구 안내를 넣고 Desktop의 WebView2 SDK 로더 고지를 추가했다. 배포 소스에서 실제 커밋과 날짜를 확인하는 R8 절차를 분리했다.
 
+- Desktop에서 WebView2 설치 정보가 남아 있어도 창 초기화가 실패하면 오프라인 설치·복구 안내를 표시하고 종료한다.
+
 ## 개발판 V04-P9
 
 - Classic과 Desktop에서 탐험 기록상 볼 수 없었던 이동이나 최대 시야 거리 밖의 투척 착지를 목격했다고 기록한 저장을 거절한다.

@@ -31,9 +31,15 @@ def exercise(exe, root, mode):
     if mode == "damaged":
         browser.mkdir()
         (browser / "msedgewebview2.exe").write_bytes(b"invalid test file")
-    env = dict(os.environ, WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=str(browser),
-               WEBVIEW2_USER_DATA_FOLDER=str(work / "profile"))
-    child = subprocess.Popen([exe, "--save-dir", str(work / "saves")], cwd=work, env=env)
+    env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(work / "profile"))
+    args = [exe, "--save-dir", str(work / "saves")]
+    if mode == "setup":
+        # Use an installed runtime and force an error inside Tauri's setup callback.
+        env.pop("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", None)
+        args.pop()
+    else:
+        env["WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"] = str(browser)
+    child = subprocess.Popen(args, cwd=work, env=env)
     found = []
 
     @callback
@@ -50,7 +56,7 @@ def exercise(exe, root, mode):
             u.EnumWindows(visit, 0)
             time.sleep(0.15)
         if not found:
-            raise RuntimeError(f"{mode}: native dialog missing")
+            raise RuntimeError(f"{mode}: native dialog missing (exit={child.poll()})")
         labels = []
         u.EnumChildWindows(found[0], callback(lambda hwnd, _: labels.append(title(hwnd)) or True), 0)
         message = " ".join(labels)
@@ -69,5 +75,5 @@ def exercise(exe, root, mode):
 
 
 if __name__ == "__main__":
-    for condition in ("missing", "damaged"):
+    for condition in ("missing", "damaged", "setup"):
         exercise(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), condition)

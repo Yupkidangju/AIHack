@@ -146,6 +146,25 @@ fn startup_error() -> ! {
     eprintln!("{message}");
     std::process::exit(1)
 }
+fn setup_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let mut args = std::env::args_os().skip(1);
+    let directory = match (args.next(), args.next(), args.next()) {
+        (None, None, None) => app.path().app_local_data_dir()?.join("saves"),
+        (Some(flag), Some(dir), None) if flag == "--save-dir" && !dir.is_empty() => {
+            PathBuf::from(dir)
+        }
+        _ => return Err("Invalid arguments".into()),
+    };
+    app.manage(DesktopState::start(directory)?);
+    WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+        .title("AIHack")
+        .inner_size(1360., 860.)
+        .min_inner_size(640., 480.)
+        .center()
+        .on_navigation(local)
+        .build()?;
+    Ok(())
+}
 pub fn run() {
     #[cfg(windows)]
     if tauri::webview_version().is_err() {
@@ -153,22 +172,11 @@ pub fn run() {
     }
     let result = configure(tauri::Builder::default())
         .setup(|app| {
-            let mut args = std::env::args_os().skip(1);
-            let directory = match (args.next(), args.next(), args.next()) {
-                (None, None, None) => app.path().app_local_data_dir()?.join("saves"),
-                (Some(flag), Some(dir), None) if flag == "--save-dir" && !dir.is_empty() => {
-                    PathBuf::from(dir)
-                }
-                _ => return Err("Invalid arguments".into()),
-            };
-            app.manage(DesktopState::start(directory)?);
-            WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-                .title("AIHack")
-                .inner_size(1360., 860.)
-                .min_inner_size(640., 480.)
-                .center()
-                .on_navigation(local)
-                .build()?;
+            // Tauri는 Ready 단계의 setup 오류를 panic으로 바꾼다.
+            // 런타임이 등록됐어도 WebView 생성이 실패하면 네이티브 안내로 종료한다.
+            if setup_desktop(app).is_err() {
+                startup_error();
+            }
             Ok(())
         })
         .run(tauri::generate_context!());
