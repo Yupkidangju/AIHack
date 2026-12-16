@@ -1,0 +1,78 @@
+직업,문자,내부 종류,정의 ID,현재 표시명,수량,단위 무게,소계,BUC,강화 원시값,잔량,물품 공격 프로필,기본 AC 보너스,현행 슬롯,권고 위치 미승인
+Knight,a,LongSword,item.weapon.long_sword,long sword,1,40,40,Uncursed,0,,1d8 hit+1,0,미착용,Melee
+Knight,b,ArmorLeather,item.armor.leather,leather armor,1,15,15,Uncursed,0,,,1,미착용,Body
+Knight,c,ArmorShield,item.armor.small_shield,small shield,1,25,25,Uncursed,0,,,1,미착용,Shield
+Knight,d,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Knight,e,PotionHealing,item.potion.healing,healing potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Scout,a,ShortSword,item.weapon.short_sword,short sword,1,15,15,Uncursed,0,,1d6 hit+1,0,미착용,Melee
+Scout,b,Dagger,item.weapon.dagger,dagger,1,10,10,Uncursed,0,,1d4 hit+1,0,미착용,가방
+Scout,c,ArmorBoots,item.armor.low_boots,low boots,1,10,10,Uncursed,0,,,1,미착용,Boots
+Scout,d,ScrollReveal,item.scroll.reveal,reveal scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Scout,e,FoodRation,item.food.ration,food ration,2,20,40,Uncursed,0,,,0,미착용,가방
+Scout,f,Rock,item.weapon.rock,rock,2,10,20,Uncursed,0,,1d3 hit+0,0,미착용,가방
+Mage,a,Dagger,item.weapon.dagger,dagger,1,10,10,Uncursed,0,,1d4 hit+1,0,미착용,Melee
+Mage,b,WandMagicMissile,item.wand.magic_missile,wand of magic missile,1,7,7,Uncursed,0,3,,0,미착용,가방
+Mage,c,WandSleep,item.wand.sleep,wand of sleep,1,7,7,Uncursed,0,6,,0,미착용,가방
+Mage,d,ArmorCloak,item.armor.cloak_protection,cloak of protection,1,10,10,Uncursed,0,,,1,미착용,Cloak
+Mage,e,ScrollCharging,item.scroll.charging,charging scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Mage,f,ScrollReveal,item.scroll.reveal,reveal scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Mage,g,PotionHealing,item.potion.healing,healing potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Mage,h,FoodLembasWafer,item.food.lembas_wafer,lembas wafer,1,5,5,Uncursed,0,,,0,미착용,가방
+Cleric,a,Mace,item.weapon.mace,mace,1,20,20,Uncursed,0,,1d6 hit+1,0,미착용,Melee
+Cleric,b,ArmorShield,item.armor.small_shield,small shield,1,25,25,Uncursed,0,,,1,미착용,Shield
+Cleric,c,PotionExtraHealing,item.potion.extra_healing,extra healing potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Cleric,d,ScrollIdentify,item.scroll.identify,identify scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Cleric,e,ScrollRemoveCurse,item.scroll.remove_curse,remove curse scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Cleric,f,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Valkyrie,a,LongSword,item.weapon.long_sword,long sword,1,40,40,Uncursed,0,,1d8 hit+1,0,미착용,Melee
+Valkyrie,b,Dagger,item.weapon.dagger,dagger,1,10,10,Uncursed,0,,1d4 hit+1,0,미착용,가방
+Valkyrie,c,ArmorShield,item.armor.small_shield,small shield,1,25,25,Uncursed,0,,,1,미착용,Shield
+Valkyrie,d,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Valkyrie,e,PotionHealing,item.potion.healing,healing potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Wizard,a,Quarterstaff,item.weapon.quarterstaff,quarterstaff,1,40,40,Uncursed,0,,1d6 hit+1,0,미착용,Melee
+Wizard,b,ArmorCloak,item.armor.cloak_protection,cloak of protection,1,10,10,Uncursed,0,,,1,미착용,Cloak
+Wizard,c,WandMagicMissile,item.wand.magic_missile,wand of magic missile,1,7,7,Uncursed,0,3,,0,미착용,가방
+Wizard,d,ScrollIdentify,item.scroll.identify,identify scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Wizard,e,RingSearching,item.ring.searching,ring of searching,1,3,3,Uncursed,0,,,0,미착용,가방
+Wizard,f,FoodLembasWafer,item.food.lembas_wafer,lembas wafer,2,5,10,Uncursed,0,,,0,미착용,가방
+Rogue,a,ShortSword,item.weapon.short_sword,short sword,1,15,15,Uncursed,0,,1d6 hit+1,0,미착용,가방
+Rogue,b,Dagger,item.weapon.dagger,dagger,1,10,10,Uncursed,0,,1d4 hit+1,0,미착용,Melee
+Rogue,c,ArmorLeather,item.armor.leather,leather armor,1,15,15,Uncursed,0,,,1,미착용,Body
+Rogue,d,LockPick,item.tool.lock_pick,lock pick,1,4,4,Uncursed,0,,,0,미착용,가방
+Rogue,e,Sack,item.tool.sack,sack,1,15,15,Uncursed,0,,,0,미착용,가방
+Rogue,f,PotionInvisibility,item.potion.invisibility,invisibility potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Rogue,g,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Priest,a,Mace,item.weapon.mace,mace,1,20,20,Uncursed,0,,1d6 hit+1,0,미착용,Melee
+Priest,b,ArmorCloak,item.armor.cloak_protection,cloak of protection,1,10,10,Uncursed,0,,,1,미착용,Cloak
+Priest,c,PotionWater,item.potion.water,potion of water,1,20,20,Blessed,0,,,0,미착용,가방
+Priest,d,PotionExtraHealing,item.potion.extra_healing,extra healing potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Priest,e,ScrollRemoveCurse,item.scroll.remove_curse,remove curse scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Priest,f,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Samurai,a,Katana,item.weapon.katana,katana,1,40,40,Uncursed,0,,1d10 hit+2,0,미착용,Melee
+Samurai,b,ShortSword,item.weapon.short_sword,short sword,1,15,15,Uncursed,0,,1d6 hit+1,0,미착용,가방
+Samurai,c,ArmorLeather,item.armor.leather,leather armor,1,15,15,Uncursed,0,,,1,미착용,Body
+Samurai,d,PotionSpeed,item.potion.speed,speed potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Samurai,e,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Barbarian,a,BattleAxe,item.weapon.battle_axe,battle-axe,1,120,120,Uncursed,0,,1d8 hit+0,0,미착용,Melee
+Barbarian,b,ArmorLeather,item.armor.leather,leather armor,1,15,15,Uncursed,0,,,1,미착용,Body
+Barbarian,c,FoodLembasWafer,item.food.lembas_wafer,lembas wafer,1,5,5,Uncursed,0,,,0,미착용,가방
+Ranger,a,ElvenDagger,item.weapon.elven_dagger,elven dagger,1,10,10,Uncursed,0,,1d5 hit+2,0,미착용,Melee
+Ranger,b,Spear,item.weapon.spear,spear,1,30,30,Uncursed,0,,1d6 hit+1,0,미착용,가방
+Ranger,c,Rock,item.weapon.rock,rock,3,10,30,Uncursed,0,,1d3 hit+0,0,미착용,가방
+Ranger,d,ArmorCloak,item.armor.cloak_protection,cloak of protection,1,10,10,Uncursed,0,,,1,미착용,Cloak
+Ranger,e,FoodLembasWafer,item.food.lembas_wafer,lembas wafer,2,5,10,Uncursed,0,,,0,미착용,가방
+Ranger,f,ScrollReveal,item.scroll.reveal,reveal scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Monk,a,ArmorCloak,item.armor.cloak_protection,cloak of protection,1,10,10,Uncursed,0,,,1,미착용,Cloak
+Monk,b,ArmorGloves,item.armor.leather_gloves,leather gloves,1,10,10,Uncursed,0,,,1,미착용,Gloves
+Monk,c,PotionHealing,item.potion.healing,healing potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Monk,d,PotionSpeed,item.potion.speed,speed potion,1,20,20,Uncursed,0,,,0,미착용,가방
+Monk,e,FoodRation,item.food.ration,food ration,1,20,20,Uncursed,0,,,0,미착용,가방
+Monk,f,ScrollIdentify,item.scroll.identify,identify scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Monk,g,Blindfold,item.tool.blindfold,blindfold,1,2,2,Uncursed,0,,,0,미착용,가방
+Archeologist,a,PickAxe,item.tool.pick_axe,pick-axe,1,35,35,Uncursed,0,,,0,미착용,가방
+Archeologist,b,Dagger,item.weapon.dagger,dagger,1,10,10,Uncursed,0,,1d4 hit+1,0,미착용,Melee
+Archeologist,c,OilLamp,item.tool.oil_lamp,oil lamp,1,20,20,Uncursed,0,150,,0,미착용,가방
+Archeologist,d,Sack,item.tool.sack,sack,1,15,15,Uncursed,0,,,0,미착용,가방
+Archeologist,e,ArmorLeather,item.armor.leather,leather armor,1,15,15,Uncursed,0,,,1,미착용,Body
+Archeologist,f,ScrollIdentify,item.scroll.identify,identify scroll,1,5,5,Uncursed,0,,,0,미착용,가방
+Archeologist,g,FoodLembasWafer,item.food.lembas_wafer,lembas wafer,1,5,5,Uncursed,0,,,0,미착용,가방

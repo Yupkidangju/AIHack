@@ -293,6 +293,9 @@ pub fn step_pet_ai(
     rng: &mut GameRng,
     pet_id: EntityId,
 ) -> Result<Vec<GameEvent>, String> {
+    if world.abilities.mount.is_some_and(|(id, _)| id == pet_id) {
+        return Ok(Vec::new());
+    }
     let mut events = Vec::new();
     let Some(pet_entity) = world.entities.get(pet_id) else {
         return Ok(events);

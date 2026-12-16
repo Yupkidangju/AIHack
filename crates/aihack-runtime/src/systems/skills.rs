@@ -118,10 +118,11 @@ pub(crate) fn enhance(
     }])
 }
 
-pub(crate) fn melee_skill_category(world: &GameWorld) -> SkillCategory {
-    world
-        .inventory
-        .equipped_melee
+pub(crate) fn melee_skill_category(
+    world: &GameWorld,
+    weapon: Option<aihack_core::ids::EntityId>,
+) -> SkillCategory {
+    weapon
         .and_then(|item_id| world.entities.item_data(item_id))
         .and_then(|data| SkillCategory::for_weapon_kind(data.kind))
         .unwrap_or(SkillCategory::BareHands)

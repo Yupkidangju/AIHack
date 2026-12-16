@@ -7,7 +7,9 @@
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "test:e2e": "node --test --test-concurrency=1 tests/endpoint.mjs tests/webview.mjs tests/audit54.mjs tests/audit55.mjs"
+    "test:gp14:audit89": "node tests/gp14-audit89.mjs",
+    "test:gp14": "node tests/gp14.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/endpoint.mjs tests/webview.mjs tests/audit54.mjs tests/audit55.mjs tests/audit60.mjs tests/gp1.mjs tests/gp2.mjs tests/gp3.mjs tests/gp3-boundaries.mjs tests/gp4.mjs tests/gp5.mjs tests/gp6.mjs tests/gp7.mjs tests/gp8.mjs tests/gp9.mjs tests/gp10.mjs tests/gp11.mjs tests/gp12.mjs tests/gp13.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

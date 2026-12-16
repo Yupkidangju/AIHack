@@ -70,7 +70,7 @@ fn catalog_tracks_actual_generated_sources_and_registered_data() {
             }
         }
     }
-    assert_eq!(I::ALL.len(), 130);
+    assert_eq!(I::ALL.len(), 133);
     for &kind in I::ALL {
         let id = kind.toml_id();
         assert_eq!(aihack_content::item_kind_from_id(id).unwrap(), kind);

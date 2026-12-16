@@ -42,6 +42,23 @@ pub use aihack_core::save::{
 pub type SavedWorldV1 = aihack_core::save::SavedWorldV1<EntityStore>;
 pub type SaveDataV1 = aihack_core::save::SaveDataV1<EntityStore>;
 
+/// 이름을 제외한 재생 시작 조건. 저장 재개는 파일의 장비 상태를 그대로 사용한다.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReplayStart {
+    pub replay_version: u8,
+    pub seed: u64,
+    pub origin: ReplayOrigin,
+    pub start_hash: aihack_ai_contract::SnapshotHash,
+}
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum ReplayOrigin {
+    EquippedV2(aihack_ai_contract::CommandIntent),
+    EquippedV3(aihack_ai_contract::CommandIntent),
+    Resume,
+}
+
 pub const MAX_SAVE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_REPLAY_LINES: usize = 100_000;
@@ -73,6 +90,23 @@ impl ArtifactStore {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(relative),
             Err(error) => Err(io_error(error)),
         }
+    }
+
+    /// 아직 없는 출력도 한 경로가 다른 파일의 상위 디렉터리가 될 수 없다.
+    pub fn paths_conflict(&self, left: &Path, right: &Path) -> Result<bool, GameError> {
+        if self.paths_refer_to_same_artifact(left, right)? {
+            return Ok(true);
+        }
+        let left = validate_relative_path(left)?;
+        let right = validate_relative_path(right)?;
+        Ok(left
+            .ancestors()
+            .skip(1)
+            .any(|parent| relative_paths_equal(parent, &right))
+            || right
+                .ancestors()
+                .skip(1)
+                .any(|parent| relative_paths_equal(parent, &left)))
     }
 
     /// 두 상대 경로가 같은 runtime artifact를 가리키는지 lexical form과 열린 file identity로 판정한다.
@@ -121,6 +155,50 @@ impl ArtifactStore {
     }
 
     pub fn read_replay_lines(&self, path: &Path) -> Result<Vec<ReplayLineV1>, GameError> {
+        let (start, lines) = self.read_replay(path)?;
+        if start.is_some() {
+            return Err(GameError::Serialization(
+                "replay requires start header handling".into(),
+            ));
+        }
+        Ok(lines)
+    }
+
+    pub fn write_replay(
+        &self,
+        path: &Path,
+        start: &ReplayStart,
+        lines: &[ReplayLineV1],
+    ) -> Result<(), GameError> {
+        let relative = self.validate_path(path)?;
+        let path = relative.as_path();
+        if self.file_identity_if_exists(path)?.is_some()
+            && !self
+                .read_bounded(path, MAX_REPLAY_BYTES, "replay bytes")?
+                .is_empty()
+        {
+            return Err(GameError::Serialization(
+                "use an empty destination for a versioned replay".into(),
+            ));
+        }
+        validate_count("replay lines", lines.len(), MAX_REPLAY_LINES)?;
+        for line in lines {
+            validate_events(&line.outcome.events)?;
+        }
+        let mut payload =
+            serde_json::to_vec(start).map_err(|e| GameError::Serialization(e.to_string()))?;
+        validate_count("replay line bytes", payload.len(), MAX_REPLAY_LINE_BYTES)?;
+        payload.push(b'\n');
+        payload.extend(encode_replay_lines(lines)?);
+        validate_count("replay bytes", payload.len(), MAX_REPLAY_BYTES)?;
+        self.write_atomic(path, &payload)
+    }
+
+    pub fn read_replay(
+        &self,
+        path: &Path,
+    ) -> Result<(Option<ReplayStart>, Vec<ReplayLineV1>), GameError> {
+        let mut start = None;
         let file = self.open_read_file(path)?;
         let metadata_len = file.metadata().map_err(io_error)?.len();
         if metadata_len > MAX_REPLAY_BYTES as u64 {
@@ -147,12 +225,25 @@ impl ArtifactStore {
             let encoded = buffer.trim_end_matches(['\r', '\n']);
             validate_count("replay line bytes", encoded.len(), MAX_REPLAY_LINE_BYTES)?;
             validate_count("replay lines", lines.len() + 1, MAX_REPLAY_LINES)?;
+            if lines.is_empty() && start.is_none() {
+                let first: serde_json::Value = serde_json::from_str(encoded)
+                    .map_err(|e| GameError::Serialization(e.to_string()))?;
+                if first.get("replay_version").is_some() {
+                    let header: ReplayStart = serde_json::from_str(encoded)
+                        .map_err(|e| GameError::Serialization(e.to_string()))?;
+                    if header.replay_version != 2 {
+                        return Err(GameError::Serialization("unknown replay version".into()));
+                    }
+                    start = Some(header);
+                    continue;
+                }
+            }
             let line: ReplayLineV1 = serde_json::from_str(encoded)
                 .map_err(|error| GameError::Serialization(error.to_string()))?;
             validate_events(&line.outcome.events)?;
             lines.push(line);
         }
-        Ok(lines)
+        Ok((start, lines))
     }
 
     pub fn save_session(&self, session: &GameSession, path: &Path) -> Result<(), GameError> {
@@ -377,6 +468,11 @@ impl GameSession {
             event_log: self.event_log.clone(),
             public_event_indices: self.public_event_indices.clone(),
             seen_landings: self.seen_landings.clone(),
+            item_notes: self.item_notes.clone(),
+            hero_name: self.hero_name.clone(),
+            auto_pickup: self.auto_pickup,
+            journal: self.journal.clone(),
+            prayer_luck: self.prayer_luck.clone(),
         }
     }
 
@@ -388,7 +484,7 @@ impl GameSession {
         save: SaveDataV1,
         registry: &aihack_content::ContentRegistry,
     ) -> Result<Self, GameError> {
-        let save = if save.world.campaign.is_some() {
+        let mut save = if save.world.campaign.is_some() {
             match save.schema_version {
                 SAVE_SCHEMA_VERSION_V4 => save,
                 SAVE_SCHEMA_VERSION_V3 => upgrade_p12_v3_save_to_v4(save, registry)?,
@@ -408,8 +504,9 @@ impl GameSession {
             }
             save
         };
+        crate::adapter::field::journal::restore_keys(&mut save.journal);
         validate_save_data_with_registry(&save, registry)?;
-        Ok(Self {
+        let game = Self {
             inner: SessionState {
                 meta: GameMeta { seed: save.seed },
                 rng: GameRng::from_state(save.rng_state),
@@ -420,8 +517,17 @@ impl GameSession {
             },
             public_event_indices: save.public_event_indices,
             seen_landings: save.seen_landings,
+            item_notes: save.item_notes,
+            hero_name: save.hero_name,
+            auto_pickup: save.auto_pickup,
+            journal: save.journal,
+            prayer_luck: save.prayer_luck,
             transaction_aborted: false,
-        })
+        };
+        if !game.valid_abilities() {
+            return Err(GameError::Serialization("invalid ability state".into()));
+        }
+        Ok(game)
     }
 }
 
@@ -578,6 +684,11 @@ fn upgrade_p12_v3_save_to_v4(
         event_log: save.event_log,
         public_event_indices: save.public_event_indices,
         seen_landings: save.seen_landings,
+        item_notes: save.item_notes,
+        hero_name: save.hero_name,
+        auto_pickup: false,
+        journal: save.journal,
+        prayer_luck: save.prayer_luck,
     })
 }
 
@@ -585,6 +696,20 @@ pub(crate) fn validate_save_data_with_registry(
     save: &SaveDataV1,
     registry: &aihack_content::ContentRegistry,
 ) -> Result<(), GameError> {
+    if !crate::adapter::field::journal::valid(save) {
+        return Err(GameError::Serialization("invalid journal".into()));
+    }
+    if let Some(name) = &save.hero_name {
+        if save.world.campaign.is_none()
+            || crate::creation::normalize_name(name)
+                .ok()
+                .flatten()
+                .as_ref()
+                != Some(name)
+        {
+            return Err(GameError::Serialization("invalid hero name".into()));
+        }
+    }
     validate_count("event log", save.event_log.len(), MAX_SAVE_EVENTS)?;
     validate_count(
         "entity store",
@@ -622,6 +747,53 @@ pub(crate) fn validate_save_data_with_registry(
             .is_some_and(|&i| i >= save.event_log.len())
     {
         return invalid_world("invalid public event indices".to_owned());
+    }
+    // 구형 기도는 기존 운이 3을 넘더라도 결과를 3으로 제한한다.
+    let min_delta = if save.world.campaign.is_some() {
+        -2
+    } else {
+        3 - i16::MAX
+    };
+    for (index, delta) in &save.prayer_luck {
+        if save.public_event_indices.binary_search(index).is_err()
+            || !matches!(
+                save.event_log.get(*index),
+                Some(GameEvent::PrayerOffered { .. })
+            )
+            || !(min_delta..=1).contains(delta)
+        {
+            return invalid_world("invalid prayer history".into());
+        }
+    }
+    for (index, note) in &save.item_notes {
+        let action_message = match save.event_log.get(..=*index) {
+            Some([.., GameEvent::TurnStarted { .. }, GameEvent::Message { .. }]) => true,
+            Some([.., GameEvent::TurnStarted { .. }, change, message]) => {
+                crate::systems::tools::is_tool_feedback(change, message)
+            }
+            _ => false,
+        };
+        if save.public_event_indices.binary_search(index).is_err()
+            || note.is_empty()
+            || note.len() > 256
+            || note.chars().any(char::is_control)
+            || !action_message
+                && !matches!(
+                    save.event_log.get(*index),
+                    Some(
+                        GameEvent::ItemPickedUp { .. }
+                            | GameEvent::ItemDropped { .. }
+                            | GameEvent::ItemThrown { .. }
+                            | GameEvent::ItemConsumed { .. }
+                            | GameEvent::ItemEquipped { .. }
+                            | GameEvent::ScrollRead { .. }
+                            | GameEvent::WandZapped { .. }
+                            | GameEvent::ItemIdentified { .. }
+                    )
+                )
+        {
+            return invalid_world("invalid item history".into());
+        }
     }
     if save.seen_landings.len() > save.public_event_indices.len()
         || save.seen_landings.windows(2).any(|p| p[0] >= p[1])
@@ -1543,6 +1715,64 @@ fn validate_inventory(world: &SavedWorldV1) -> Result<(), GameError> {
             validate_equipped_item_in_slot(world, item, slot)?;
         }
     }
+    let inv = &world.inventory;
+    if inv.dual
+        && (inv.equipped_shield.is_some()
+            || [inv.equipped_melee, inv.secondary].iter().any(|id| {
+                id.is_none_or(|x| {
+                    !world
+                        .entities
+                        .item_data(x)
+                        .is_some_and(|d| crate::gear::one_hand(d.kind))
+                        || world.entities.get(x).is_none_or(|e| {
+                            e.item_artifact_id().is_some() || e.item_unpaid() == Some(true)
+                        })
+                })
+            }))
+    {
+        return invalid_world("invalid dual slots".into());
+    }
+    // 구판은 두 손 제약이 없었다. 신규 조합만 거절하고 기존 장비는 임의 변경하지 않는다.
+    if inv.equipped_shield.is_some()
+        && (inv.secondary.is_some()
+            || inv.quiver.is_some()
+            || inv
+                .equipped_melee
+                .and_then(|id| world.entities.item_data(id))
+                .is_some_and(|d| d.kind == aihack_core::domain::item::ItemKind::RuneBow))
+        && inv
+            .equipped_melee
+            .and_then(|id| world.entities.item_data(id))
+            .is_some_and(|d| crate::gear::requires_both(d.kind))
+    {
+        return invalid_world("two-handed weapon with shield".into());
+    }
+    if (inv.secondary.is_some() || inv.quiver.is_some()) && world.campaign.is_none() {
+        return invalid_world("invalid hand configuration".into());
+    }
+    for (item, ammo) in [(inv.secondary, false), (inv.quiver, true)] {
+        let Some(id) = item else { continue };
+        if !seen_equipped.insert(id)
+            || !inv.contains(id)
+            || !world.entities.item_data(id).is_some_and(|data| {
+                if ammo {
+                    matches!(
+                        data.kind,
+                        aihack_core::domain::item::ItemKind::Rock
+                            | aihack_core::domain::item::ItemKind::RuneArrow
+                    )
+                } else {
+                    data.class == ItemClass::Weapon
+                }
+            })
+            || world
+                .entities
+                .get(id)
+                .is_none_or(|e| e.item_unpaid() == Some(true) || e.item_artifact_id().is_some())
+        {
+            return invalid_world("invalid reserved inventory item".into());
+        }
+    }
     let mut bonus: i16 = 0;
     for equipped in world.inventory.all_defense_items() {
         let base = world
@@ -1711,8 +1941,8 @@ fn validate_platform_path_component(
 fn relative_paths_equal(left: &Path, right: &Path) -> bool {
     #[cfg(windows)]
     {
-        left.to_string_lossy()
-            .eq_ignore_ascii_case(&right.to_string_lossy())
+        // 생성 전에는 파일 ID가 없으므로 비ASCII 대소문자 별칭도 먼저 대조한다.
+        left.to_string_lossy().to_uppercase() == right.to_string_lossy().to_uppercase()
     }
     #[cfg(not(windows))]
     {

@@ -34,7 +34,7 @@ impl TerrainView {
             }
             let glyph = match tile.tile.observation_equivalent() {
                 TileKind::Wall | TileKind::HiddenDoor => '|',
-                TileKind::Floor | TileKind::HiddenTrap(_) => {
+                TileKind::Floor | TileKind::HiddenTrap(_) | TileKind::Disarmed(_) => {
                     let corridor = rooms.as_ref().is_some_and(|bounds| {
                         !bounds.iter().any(|&(x1, y1, x2, y2)| {
                             (x1..=x2).contains(&pos.x) && (y1..=y2).contains(&pos.y)

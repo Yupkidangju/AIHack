@@ -1,0 +1,34 @@
+# GP-11 · 상점 전용. 기존 던전 생성표에는 참여하지 않는다.
+[[item]]
+id="item.weapon.rune_bow"
+kind="weapon"
+glyph=")"
+weight=15
+slot="melee"
+hit_bonus=0
+damage="1d2"
+damage_small="1d2"
+damage_large="1d2"
+base_price=30
+name="rune bow"
+color="cyan"
+material="wood"
+stackable=false
+tags=["weapon","launcher"]
+
+[[item]]
+id="item.weapon.rune_arrow"
+kind="weapon"
+glyph=")"
+weight=1
+slot="melee"
+hit_bonus=0
+damage="1d2"
+damage_small="1d2"
+damage_large="1d2"
+base_price=10
+name="rune arrow"
+color="cyan"
+material="wood"
+stackable=true
+tags=["weapon","ammo"]

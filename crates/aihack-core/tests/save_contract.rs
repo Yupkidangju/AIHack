@@ -36,6 +36,7 @@ fn saved_world_roundtrip_preserves_persisted_state_and_resets_runtime_death_caus
         ascension_pursuit_stage: 0,
         intrinsic_resistances: Resistances::NONE,
         status_timers: StatusTimers::default(),
+        abilities: Default::default(),
         weapon_skills: BTreeMap::new(),
         spell_skill: BTreeMap::new(),
         skill_practice: BTreeMap::new(),

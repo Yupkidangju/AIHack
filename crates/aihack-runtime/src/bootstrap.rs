@@ -176,7 +176,7 @@ fn resolve_unoccupied_floor_item_pos(
     resolve_safe_floor_pos(&level.map, preferred)
 }
 
-fn starting_kit_for_role(
+pub(crate) fn starting_kit_for_role(
     role: aihack_core::campaign::Role,
 ) -> &'static [(ItemKind, u16, aihack_core::domain::item::BucStatus)] {
     use aihack_core::{campaign::Role, domain::item::BucStatus};
@@ -1658,6 +1658,7 @@ pub fn initial_world(registry: &ContentRegistry) -> Result<WorldState<EntityStor
         ascension_pursuit_stage: 0,
         intrinsic_resistances: Resistances::NONE,
         status_timers: StatusTimers::default(),
+        abilities: Default::default(),
         weapon_skills: BTreeMap::new(),
         spell_skill: BTreeMap::new(),
         skill_practice: BTreeMap::new(),

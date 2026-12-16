@@ -45,6 +45,8 @@ archive와 output의 `RELEASE-METADATA`는 `owner_approval=AIHACK-OWNER-2026-07-
 
 이 방식은 저장소가 채택한 보수적 engineering distribution contract다. 본 승인 기록은 변호사 또는 별도 qualified license reviewer의 법률 의견이라고 주장하지 않는다.
 
+현행 변경 고지 참조는 `AIHACK-MODIFICATIONS-2026-12-17-01`이다. 이는 수정 범위의 식별자이며 승인 ID와 기존 결정 및 게시 조건은 유지한다.
+
 ## 4. Approval boundary
 
 이 결정은 라이선스 방향과 프로젝트 내부 배포 계약을 승인하지만 다음을 자동 승인하지 않는다.

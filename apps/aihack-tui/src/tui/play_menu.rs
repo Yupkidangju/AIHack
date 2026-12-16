@@ -187,9 +187,34 @@ fn item_of(command: C) -> Option<EntityId> {
         | C::Wish { item, .. }
         | C::Apply { item, .. }
         | C::Dip { item, .. }
+        | C::Engrave {
+            method: EngravingMethod::Item(item),
+            ..
+        }
         | C::Invoke { item } => Some(item),
         _ => None,
     }
+}
+
+// 현재 위치도 가능하더라도 방향 후보가 있으면 사용자가 대상을 정한다.
+pub(super) fn apply_candidate(observation: &Observation, item: EntityId) -> Option<U> {
+    let mut here = None;
+    for &command in &observation.legal_actions {
+        if let C::Apply {
+            item: source,
+            direction,
+        } = command
+        {
+            if source != item {
+                continue;
+            }
+            if direction.is_some() {
+                return Some(U::ChooseItem { action: 'a', item });
+            }
+            here = Some(U::Command(command));
+        }
+    }
+    here
 }
 
 pub(super) fn action_menu(
@@ -197,6 +222,23 @@ pub(super) fn action_menu(
     key: char,
     selected: Option<EntityId>,
 ) -> PlayMenu {
+    if key == ',' {
+        let entries = observation
+            .legal_actions
+            .iter()
+            .copied()
+            .filter(|cmd| matches!(cmd, C::Pickup | C::PickupItem { .. }))
+            .enumerate()
+            .filter_map(|(i, c)| {
+                Some(Entry {
+                    key: number_key(i),
+                    label: aihack_runtime::adapter::action_label(observation, c)?,
+                    candidate: U::Command(c),
+                })
+            })
+            .collect();
+        return PlayMenu::new("Underfoot", entries);
+    }
     let commands: Vec<_> = observation
         .legal_actions
         .iter()
@@ -277,23 +319,7 @@ pub(super) fn action_menu(
         return PlayMenu::direction("Choose direction", entries);
     }
     if key == 'Z' {
-        const MENU_KEYS: &[char] = &[
-            '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h',
-            'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's',
-        ];
-        let spells: Vec<SpellKind> = SpellKind::ALL
-            .iter()
-            .copied()
-            .filter(|spell| {
-                commands
-                    .iter()
-                    .any(|command| matches!(command, C::Cast { spell: s, .. } if s == spell))
-            })
-            .collect();
-        for (index, spell) in spells.into_iter().enumerate() {
-            let Some(&key_char) = MENU_KEYS.get(index) else {
-                break;
-            };
+        for (key_char, spell) in aihack_runtime::adapter::spell_bindings(observation) {
             let fail_pct = observation
                 .campaign
                 .as_ref()
@@ -356,15 +382,25 @@ pub(super) fn action_menu(
                 candidate: U::Command(C::Pay),
             });
         }
+        let mut extra = Vec::new();
         let mut buy_index = 0usize;
         for command in &commands {
             if let C::Buy { kind } = command {
-                entries.push(Entry {
-                    key: number_key(buy_index),
+                // 기존 판매 문자와 페이지 경계를 유지한다.
+                let (rows, key) = match kind {
+                    ItemKind::RuneBow => (&mut extra, '+'),
+                    ItemKind::RuneArrow => (&mut extra, '-'),
+                    _ => {
+                        let key = number_key(buy_index);
+                        buy_index += 1;
+                        (&mut entries, key)
+                    }
+                };
+                rows.push(Entry {
+                    key,
                     label: aihack_runtime::adapter::shop_label(observation, *kind),
                     candidate: U::Command(*command),
                 });
-                buy_index += 1;
             }
         }
         for item in &observation.inventory {
@@ -376,6 +412,7 @@ pub(super) fn action_menu(
                 });
             }
         }
+        entries.extend(extra);
         return PlayMenu::new(
             &format!("Shop (Gold: {})", observation.player.gold),
             entries,
@@ -383,26 +420,11 @@ pub(super) fn action_menu(
     }
     if key == 'a' {
         for item in &observation.inventory {
-            let has_dir = commands
-                .iter()
-                .any(|c| matches!(c, C::Apply { item: i, direction: Some(_) } if *i == item.item));
-            if has_dir {
+            if let Some(candidate) = apply_candidate(observation, item.item) {
                 entries.push(Entry {
                     key: item.letter.0,
                     label: item_observation_label(item),
-                    candidate: U::ChooseItem {
-                        action: 'a',
-                        item: item.item,
-                    },
-                });
-            } else if let Some(command) = commands
-                .iter()
-                .find(|c| matches!(c, C::Apply { item: i, direction: None } if *i == item.item))
-            {
-                entries.push(Entry {
-                    key: item.letter.0,
-                    label: item_observation_label(item),
-                    candidate: U::Command(*command),
+                    candidate,
                 });
             }
         }
@@ -431,13 +453,7 @@ pub(super) fn action_menu(
                         item.letter.0
                     )
                 })
-                .or_else(|| {
-                    observation
-                        .visible_entities
-                        .iter()
-                        .find(|e| e.entity == container)
-                        .and_then(|e| e.name.as_ref().map(|name| format!("{name} (floor)")))
-                })
+                .or_else(|| aihack_runtime::adapter::floor_target(observation, container))
                 .unwrap_or_else(|| "Container (floor)".into());
             entries.push(Entry {
                 key: number_key(idx),
@@ -817,6 +833,7 @@ pub(super) fn item_menu(observation: &Observation, item: EntityId) -> PlayMenu {
         ('z', "Zap"),
         ('a', "Apply"),
         ('v', "Dip"),
+        ('E', "Engrave"),
         ('V', "Invoke"),
         ('$', "Sell"),
         ('O', "Offer"),
@@ -839,15 +856,14 @@ pub(super) fn item_menu(observation: &Observation, item: EntityId) -> PlayMenu {
                     .is_some_and(|i| i.identified && i.kind == ItemKind::WandWishing)
             {
                 U::ChooseWish(item)
-            } else if matches!(key, 't' | 'z')
-                || (key == 'a'
-                    && observation.legal_actions.iter().any(
-                        |c| matches!(c, C::Apply { item: i, direction: Some(_) } if *i == item),
-                    ))
-            {
+            } else if key == 'a' {
+                apply_candidate(observation, item)?
+            } else if matches!(key, 't' | 'z') {
                 U::ChooseItem { action: key, item }
             } else if key == 'v' {
                 U::ChooseDipSource(item)
+            } else if key == 'E' {
+                U::ChooseEngraveMethod(EngravingMethod::Item(item))
             } else if key == 'r' && can_prompt_identify(observation, item) {
                 U::ChooseIdentifyTarget(item)
             } else {
@@ -912,11 +928,23 @@ pub(super) fn commands_menu(observation: &Observation, llm_enabled: bool) -> Pla
         ('.', "Wait", C::Wait),
     ]
     .into_iter()
-    .filter(|(_, _, c)| observation.legal_actions.contains(c))
+    .filter(|(_, _, c)| *c == C::Pray || observation.legal_actions.contains(c))
     .map(|(key, label, c)| Entry {
-        key,
-        label: label.into(),
-        candidate: U::Command(c),
+        key: if observation.legal_actions.contains(&c) {
+            key
+        } else {
+            ' '
+        },
+        label: if c == C::Pray {
+            aihack_runtime::adapter::prayer_status(observation)
+        } else {
+            label.into()
+        },
+        candidate: if c == C::Pickup {
+            super::input::key_to_candidate(key, observation).unwrap_or(U::CloseOverlay)
+        } else {
+            U::Command(c)
+        },
     })
     .collect();
     if observation.legal_actions.contains(&C::EnterBranch) {
@@ -1003,4 +1031,44 @@ pub(super) fn commands_menu(observation: &Observation, llm_enabled: bool) -> Pla
         candidate: U::ShowMessages,
     });
     PlayMenu::new("COMMANDS", entries)
+}
+
+// 최소 60열에서 단축키 4칸을 남긴다. 줄을 나눈 뒤 페이지와 클릭 좌표를 함께 계산한다.
+pub(super) fn history(obs: &Observation) -> PlayMenu {
+    let mut entries = Vec::new();
+    for (i, index) in (0..obs.last_events.len()).rev().enumerate() {
+        let text = aihack_runtime::adapter::history_line(obs, index);
+        let mut rest = text.as_str();
+        let mut key = char::from(b'0' + i as u8);
+        loop {
+            let end = rest
+                .char_indices()
+                .nth(56)
+                .map_or(rest.len(), |(limit, _)| {
+                    if rest[limit..].starts_with(' ') {
+                        limit
+                    } else {
+                        rest[..limit].rfind(' ').filter(|n| *n > 0).unwrap_or(limit)
+                    }
+                });
+            entries.push(Entry {
+                key,
+                label: rest[..end].to_owned(),
+                candidate: U::CloseOverlay,
+            });
+            rest = rest[end..].trim_start();
+            if rest.is_empty() {
+                break;
+            }
+            key = ' ';
+        }
+    }
+    for condition in aihack_runtime::adapter::Hud::project(obs).conditions {
+        entries.push(Entry {
+            key: ' ',
+            label: format!("Now: {}", condition.label),
+            candidate: U::CloseOverlay,
+        });
+    }
+    PlayMenu::new("Recent messages", entries)
 }

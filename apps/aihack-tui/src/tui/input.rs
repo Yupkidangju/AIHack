@@ -165,6 +165,10 @@ pub fn inventory_panel_ctas(observation: &Observation) -> Vec<PanelCta> {
             );
             let candidate = if super::play_menu::can_prompt_identify(observation, item.item) {
                 Some(UiCommandCandidate::ChooseIdentifyTarget(item.item))
+            } else if let Some(candidate) =
+                super::play_menu::apply_candidate(observation, item.item)
+            {
+                Some(candidate)
             } else {
                 primary_inventory_command(item)
                     .filter(|intent| observation.legal_actions.contains(intent))
@@ -303,6 +307,14 @@ pub fn key_to_candidate(key: char, observation: &Observation) -> Option<UiComman
         return llm_candidate;
     }
 
+    if key == ','
+        && observation
+            .legal_actions
+            .iter()
+            .any(|c| matches!(c, CommandIntent::PickupItem { .. }))
+    {
+        return Some(UiCommandCandidate::BeginAction(','));
+    }
     let command_candidate = |intent: CommandIntent| {
         observation
             .legal_actions
@@ -346,6 +358,11 @@ pub fn map_mouse_event(
         UiInputEvent::MouseClick { column, row } => {
             if let Some(pos) = viewport.terminal_to_world(column, row, layout.map) {
                 let player = viewport.player_pos;
+                if pos == player
+                    && observation.run_state == aihack_ai_contract::RunStateSummary::Playing
+                {
+                    return key_to_candidate('.', observation);
+                }
                 let dx = pos.x - player.x;
                 let dy = pos.y - player.y;
                 direction_from_delta(dx, dy)
@@ -464,10 +481,6 @@ fn primary_inventory_command(item: &ItemObservation) -> Option<CommandIntent> {
         Some(aihack_ai_contract::ItemClass::Scroll | aihack_ai_contract::ItemClass::Spellbook) => {
             Some(CommandIntent::Read { item: item.item })
         }
-        Some(aihack_ai_contract::ItemClass::Tool) => Some(CommandIntent::Apply {
-            item: item.item,
-            direction: None,
-        }),
         _ => None,
     }
 }
@@ -564,7 +577,7 @@ pub(crate) fn item_label(kind: crate::domain::item::ItemKind) -> String {
     aihack_runtime::item_display_name(kind)
 }
 
-fn direction_from_delta(dx: i16, dy: i16) -> Option<crate::core::Direction> {
+pub(super) fn direction_from_delta(dx: i16, dy: i16) -> Option<crate::core::Direction> {
     match (dx, dy) {
         (-1, -1) => Some(crate::core::Direction::NorthWest),
         (0, -1) => Some(crate::core::Direction::North),

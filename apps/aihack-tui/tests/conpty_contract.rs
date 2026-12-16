@@ -137,15 +137,17 @@ fn assert_process_save_resume(campaign: bool, move_east: bool) {
     // 실제 CLI의 Title → Creation → Playing 전이를 포함한다.
     assert!(expected.submit(CommandIntent::Wait).accepted);
     assert!(
-        expected
-            .submit(if campaign {
+        if campaign {
+            expected.start_equipped(
                 CommandIntent::StartCampaign {
                     role: aihack_ai_contract::Role::Knight,
-                }
-            } else {
-                CommandIntent::Wait
-            })
-            .accepted
+                },
+                "",
+            )
+        } else {
+            expected.submit(CommandIntent::Wait)
+        }
+        .accepted
     );
     for _ in 0..2 {
         let intent = if move_east {

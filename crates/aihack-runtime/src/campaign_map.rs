@@ -1276,6 +1276,11 @@ fn validate_persisted_map_inner(
                     true
                 }
                 (TileKind::Trap(k), TileKind::Trap(k2)) if k == k2 => true,
+                (TileKind::HiddenTrap(k) | TileKind::Trap(k), TileKind::Disarmed(k2))
+                    if k == k2 && id.branch != BranchId::Sokoban =>
+                {
+                    true
+                }
                 (TileKind::StairsUp, TileKind::StairsUp)
                 | (TileKind::StairsDown, TileKind::StairsDown)
                 | (TileKind::Shop, TileKind::Shop)

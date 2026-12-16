@@ -29,6 +29,8 @@ export type Action = {
   kind: string;
   letter?: string;
   direction?: string;
+  targetKey?: string;
+  spell?: string;
 };
 export type MapData = {
   width: number;
@@ -52,6 +54,7 @@ export type MapData = {
   }[];
 };
 export type Build = {
+  loads: ([number, number] | null)[];
   role: string;
   races: string[];
   alignments: string[];
@@ -97,24 +100,65 @@ type Player = {
   hallucinating: boolean;
 };
 export type View = {
+  blockedMoves: Record<string, string>;
+  overload: string | null;
+  prayer: string;
+  underfoot: string[];
   map: MapData;
-  hud: { player: Player; campaign: Hero | null };
+  hud: {
+    player: Player;
+    campaign: Hero | null;
+    conditions: { label: string; short: string }[];
+  };
   level: Level;
   inventory: Row[];
   contents: Row[];
   actions: Action[];
   log: string[];
+  prayerLogIndex?: number;
   state: string;
   score?: number;
   prompt?: { kind: string; action: string };
 };
 export type Slot = {
+  role?: string;
+  heroName?: string;
   slotId: string;
   writeProtected: boolean;
   version: string | null;
   error: string | null;
 };
+export type BookRow = {
+  editor?: { token: string; hint: string; value: string | null };
+  buc?: "Cursed" | "Uncursed" | "Blessed" | "BUC?";
+  label: string;
+  token: string | null;
+  limit: number;
+  letter: boolean;
+};
+export type BookPage = {
+  name: string;
+  keys: string;
+  help: string;
+  bulk: boolean;
+  rows: BookRow[];
+};
+export type PickRow = { token: string; amount: number; letter?: string };
 type Reply = {
+  progress?: {
+    shortcuts?: Record<string, string>;
+    enabled: boolean;
+    next: string | null;
+    message: string;
+  };
+  directory?: { pages: BookPage[]; max_picks: number };
+  completed?: {
+    done: number;
+    requested: number;
+    turns: number;
+    message: string;
+  };
+  heroName?: string;
   sessionId: string;
   nextRequestId: string;
   revision: string;
@@ -127,6 +171,8 @@ type Reply = {
   slotVersion?: string;
 };
 const messages: Record<string, string> = {
+  InvalidBinding: "Use an unassigned key from [ ] { } |.",
+  InvalidName: "Use up to 12 letters or numbers, with spaces or hyphens.",
   InvalidBuild: "Select an allowed character combination.",
   InvalidSeed: "Use an unsigned decimal seed up to 18446744073709551615.",
   ActionRejected: "Action rejected. No turn spent.",
@@ -144,7 +190,16 @@ export function useGame() {
   const [game, set] = useState<Reply>(),
     [busy, lock] = useState(false),
     [fault, fail] = useState(""),
-    [notice, tell] = useState("");
+    [feedback, announce] = useState({ text: "", preferPrayer: false });
+  const tell = useCallback((text: string, preferPrayer = false) => {
+    announce({ text, preferPrayer });
+  }, []);
+  const [nextStep, queue] = useState<string | null>(null);
+  const epoch = useRef(0);
+  const interrupt = useCallback(() => {
+    epoch.current++;
+    queue(null);
+  }, []);
   const active = useRef(false),
     current = useRef<Reply | undefined>(undefined);
   const install = (r: Reply) => {
@@ -160,6 +215,7 @@ export function useGame() {
   const recover = useCallback(
     async (announce = true) => {
       if (active.current) return;
+      interrupt();
       active.current = true;
       lock(true);
       try {
@@ -175,7 +231,7 @@ export function useGame() {
         lock(false);
       }
     },
-    [sync],
+    [sync, tell, interrupt],
   );
   useEffect(() => {
     sync().catch(() => fail(messages.Unavailable));
@@ -183,6 +239,8 @@ export function useGame() {
   const send = async (op: string, args: Record<string, unknown> = {}) => {
     const g = current.current;
     if (!g || active.current || fault) return false;
+    const ticket = epoch.current;
+    queue(null);
     active.current = true;
     lock(true);
     tell("");
@@ -205,6 +263,8 @@ export function useGame() {
         s.slotId === args.slotId && answer.slotVersion
           ? {
               ...s,
+              heroName: answer.heroName,
+              role: answer.view?.hud.campaign?.role,
               version: answer.slotVersion,
               error: null,
               writeProtected: false,
@@ -221,11 +281,32 @@ export function useGame() {
       });
       const code = answer.errorCode;
       if (ok) {
+        if (answer.completed) {
+          const { done, requested, turns, message } = answer.completed;
+          tell(
+            [done + "/" + requested + " complete", turns + " turns", message]
+              .filter(Boolean)
+              .join(" · "),
+            // 같은 턴에 뒤따르는 저장·거절 안내는 기도 위치를 상속하지 않는다.
+            turns > 0 &&
+              answer.turn !== g.turn &&
+              answer.view?.prayerLogIndex != null,
+          );
+        }
+        if (op === "submit" && answer.progress?.message) {
+          const { message, next } = answer.progress;
+          if (ticket === epoch.current) {
+            tell(message);
+            queue(next);
+          } else if (next) tell("Stopped");
+        }
         if (op === "save" || op === "load")
           tell(op === "save" ? "Game saved." : "Save restored.");
       } else if (
         code === "ActionRejected" ||
         code === "InvalidChoice" ||
+        code === "InvalidBinding" ||
+        code === "InvalidName" ||
         code === "InvalidBuild" ||
         code === "InvalidSeed"
       )
@@ -250,7 +331,31 @@ export function useGame() {
       lock(false);
     }
   };
-  return { game, busy, fault, notice, tell, send, recover, active };
+  // Esc/초점 상실은 전달된 한 건의 결과를 받은 뒤 Rust의 잔여 예약도 버린다.
+  useEffect(() => {
+    if (
+      !busy &&
+      !fault &&
+      !active.current &&
+      !nextStep &&
+      game?.progress?.next
+    ) {
+      void send("submit", { actionId: "flow:stop", choice: null });
+    }
+  }, [busy, fault, nextStep, game]);
+  return {
+    game,
+    busy,
+    fault,
+    notice: feedback.text,
+    preferPrayer: feedback.preferPrayer,
+    nextStep,
+    interrupt,
+    tell,
+    send,
+    recover,
+    active,
+  };
 }
 export const directions: Record<string, string> = {
   ArrowUp: "North",
@@ -299,6 +404,7 @@ export function moveKey(e: KeyboardEvent) {
     : directions[key];
 }
 export const shortcuts: Record<string, string> = {
+  Z: "Cast",
   s: "Search",
   ",": "Pickup",
   w: "Wield",

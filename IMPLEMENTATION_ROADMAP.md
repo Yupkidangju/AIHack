@@ -1,5 +1,9 @@
 # AIHack v0.4.0 실행 로드맵
 
+> [감사 84](docs/audit/audit_report_84.md) GP-11 및 A83-IMP-01·A83-DBG-01 종결. [감사 86](docs/audit/audit_report_86.md) GP-12 종결 · A85-IMP-01·02 종결 · [감사 88](docs/audit/audit_report_88.md) GP-13 종결 · A87 네 건 종결, [GP-14](docs/gameplay/GP-14.md) 감사 90 종결 · GP-1~14 완료 · 통합 재감사 대기.
+
+> 2026-12-15 · [GP-1~7](docs/GAMEPLAY_REWORK_ROADMAP.md)의 단계별 감사가 완료됐다. 후속 계획은 [GP-8~14 후속 로드맵](docs/GAMEPLAY_EXPANSION_ROADMAP.md)의 GP-8 잔여 이슈 → GP-9 F → GP-10 G → GP-11 E → GP-12 H → GP-13 J → GP-14 I 순이다. GP-12·14는 [A50-CAT-01 추적표](docs/gameplay/A50_CAT_01.csv)의 23종과 DemiLich를 인수한다. 감사 89로 공급 추적은 종결했고 감사 90에서 GP-14를 종결했다. 통합 재감사 전까지 배포는 보류한다. 아래 V04-P0~P10의 순서는 해당 버전에 한정한다.
+
 2026-12-12 KST · [제품](spec.md) · [근거](docs/V04_BASELINE.md) · [행동표](docs/V04_BEHAVIOR.md) · [독립 감사](audit_roadmap.md). 유일한 실행 순서다. P0은 문서·검사 한정, [Audit 41](docs/audit/audit_report_41.md)에서 P1 PASS. [Audit 43](docs/audit/audit_report_43.md)에서 P2 PASS. [Audit 45](docs/audit/audit_report_45.md)에서 P3 PASS. [Audit 47](docs/audit/audit_report_47.md)에서 P4 PASS. [P5 아이템](docs/V04_P5_ITEMS.md) [재감사 49](docs/audit/audit_report_49.md)에서 P5 PASS. [P6 진행 검증](docs/V04_P6_PROGRESS.md)과 [공급원 대장](docs/V04_P6_CATALOG.md) 작성. [재감사 51](docs/audit/audit_report_51.md)에서 A50-DBG-01 종결, P6 PASS. [P7 공통 세션과 명령](docs/V04_P7_SESSION.md) 구현 후 [재감사 53](docs/audit/audit_report_53.md)에서 P7 PASS. [재감사 55](docs/audit/audit_report_55.md)에서 감사 54 세 건 종결. [재감사 56](docs/audit/audit_report_56.md)에서 A55-IMP-01 해소 및 P8 PASS. [감사 57](docs/audit/audit_report_57.md)에서 [P9 교환](docs/V04_P9_EXCHANGE.md) PASS. [P10 배포 자동화](docs/V04_P10_RELEASE.md) 구현. [감사 59](docs/audit/audit_report_59.md)에서 A58-IMP-01·DBG-01 종결. 정식 후보 준비, P10 HOLD. [정식 후보 점검](docs/V04_RELEASE_CANDIDATE.md)과 독립 재감사 전 게시 보류. 아래 P 번호는 모두 V04 단계다. 직전 단계의 해당 경계가 완료돼야 다음 통합에 진입한다. 예상과 다른 계약은 먼저 문서에서 조정한다.
 
 |단계·인일|선행 조건과 영향 위치|작업 순서와 위험|완료 조건 및 검증|

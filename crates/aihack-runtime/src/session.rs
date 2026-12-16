@@ -1,3 +1,8 @@
+mod ability;
+mod interaction;
+mod item_history;
+mod manage;
+
 use std::ops::Deref;
 
 use aihack_ai_contract::{ClientRevision, Observation};
@@ -39,9 +44,14 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct GameSession {
     pub(crate) inner: SessionState<GameWorld>,
+    pub(crate) hero_name: Option<String>,
+    pub(crate) auto_pickup: bool,
+    pub(crate) journal: aihack_core::save::Journal,
     pub(crate) transaction_aborted: bool,
     pub(crate) public_event_indices: Vec<usize>,
     pub(crate) seen_landings: Vec<usize>,
+    pub(crate) item_notes: std::collections::BTreeMap<usize, String>,
+    pub(crate) prayer_luck: std::collections::BTreeMap<usize, i16>,
 }
 
 impl Deref for GameSession {
@@ -71,9 +81,14 @@ impl GameSession {
                 world: GameWorld::try_fixture_phase5_with_registry(registry)?,
                 event_log: Vec::new(),
             },
+            hero_name: None,
+            auto_pickup: false,
+            journal: Default::default(),
             transaction_aborted: false,
             public_event_indices: Vec::new(),
             seen_landings: Vec::new(),
+            item_notes: Default::default(),
+            prayer_luck: Default::default(),
         };
         crate::save::validate_save_data_with_registry(&session.to_save_data(), registry).map_err(
             |error| ContentError::Parse {
@@ -107,9 +122,14 @@ impl GameSession {
                 world: GameWorld::fixture_phase4(),
                 event_log: Vec::new(),
             },
+            hero_name: None,
+            auto_pickup: false,
+            journal: Default::default(),
             transaction_aborted: false,
             public_event_indices: Vec::new(),
             seen_landings: Vec::new(),
+            item_notes: Default::default(),
+            prayer_luck: Default::default(),
         }
     }
 
@@ -146,6 +166,50 @@ impl GameSession {
     }
 
     /// working copy에서 명령을 적용하고 invariant가 유효할 때만 전체 상태를 교체한다.
+    pub fn hero_name(&self) -> Option<&str> {
+        self.hero_name.as_deref()
+    }
+
+    /// 두 단계가 모두 성공할 때만 새 월드를 게시한다. 구판 명령과 복원은 이 경로를 거치지 않는다.
+    pub fn start_equipped(&mut self, intent: CommandIntent, name: &str) -> TurnOutcome {
+        self.start_with_policy(intent, name, true)
+    }
+    pub fn start_equipped_v2(&mut self, intent: CommandIntent, name: &str) -> TurnOutcome {
+        self.start_with_policy(intent, name, false)
+    }
+    fn start_with_policy(
+        &mut self,
+        intent: CommandIntent,
+        name: &str,
+        modern: bool,
+    ) -> TurnOutcome {
+        let role = match intent {
+            CommandIntent::StartCampaign { role }
+            | CommandIntent::StartCampaignWithBuild { role, .. }
+                if self.state == RunState::CharacterCreation =>
+            {
+                role
+            }
+            _ => return self.reject("InvalidBuild".into()),
+        };
+        let Ok(name) = crate::creation::normalize_name(name) else {
+            return self.reject("InvalidName".into());
+        };
+        let mut next = self.clone();
+        let mut out = next.submit(intent);
+        if !out.accepted {
+            return out;
+        }
+        if let Err(reason) = crate::creation::equip(&mut next.inner.world, role) {
+            return self.reject(reason);
+        }
+        next.inner.world.state_mut().abilities.modern = modern;
+        next.hero_name = name;
+        out.snapshot_hash = next.snapshot().stable_hash();
+        *self = next;
+        out
+    }
+
     pub fn submit(&mut self, intent: CommandIntent) -> TurnOutcome {
         let mut transaction = crate::transaction::TurnTransaction::prepare(self);
         let outcome = transaction.apply(intent);
@@ -177,7 +241,10 @@ impl GameSession {
             ));
         }
 
-        *self = transaction.commit();
+        let mut next = transaction.commit();
+        next.capture_item_notes(self, intent);
+        next.update_journal(intent, &outcome);
+        *self = next;
         outcome
     }
 
@@ -333,14 +400,35 @@ impl GameSession {
                 }
                 Err(error) => self.reject(error),
             },
+            CommandIntent::Interact(action) => self.interact(action),
+            CommandIntent::Gear(action) => {
+                if self.world.campaign.is_none() {
+                    return self.reject("Campaign equipment only.".into());
+                }
+                if let aihack_core::action::GearAction::Fire { item, direction } = action {
+                    if !crate::gear::can_fire(&self.world, item) {
+                        return self.reject("No prepared stack.".into());
+                    }
+                    return self.launch(item, direction, true);
+                }
+                match crate::gear::change(&mut self.inner.world, action) {
+                    Ok((event, true)) => self.accept_turn(vec![event]),
+                    Ok((event, false)) => self.accept_without_turn(vec![event]),
+                    Err(reason) => self.reject(reason),
+                }
+            }
+            CommandIntent::Manage { task, item, amount } => self.submit_manage(task, item, amount),
             CommandIntent::Wait => self.submit_wait(),
             CommandIntent::Quit => self.submit_quit(),
-            CommandIntent::Move(direction) => self.submit_move(direction),
+            CommandIntent::Move(direction) => self.submit_move(direction, false),
+            CommandIntent::Step(direction) => self.submit_move(direction, true),
+            CommandIntent::Fight(direction) => self.submit_fight(direction),
             CommandIntent::Search => self.submit_search(),
             CommandIntent::Kick(direction) => self.submit_kick(direction),
             CommandIntent::Open(direction) => self.submit_open(direction),
             CommandIntent::Close(direction) => self.submit_close(direction),
-            CommandIntent::Pickup => self.submit_pickup(),
+            CommandIntent::Pickup => self.submit_pickup(None),
+            CommandIntent::PickupItem { item } => self.submit_pickup(Some(item)),
             CommandIntent::Drop { item } => self.submit_drop(item),
             CommandIntent::Throw { item, direction } => self.submit_throw(item, direction),
             CommandIntent::ShowInventory => self.accept_without_turn(Vec::new()),
@@ -471,15 +559,46 @@ impl GameSession {
         )
     }
 
+    // 교환은 서로 반대인 두 이동과 메시지로 남는다. 구형 저장에도 동일하게 적용한다.
+    fn private_swap(&self, i: usize) -> bool {
+        if i < 2 || self.public_event_indices.binary_search(&(i - 1)).is_ok() {
+            return false;
+        }
+        matches!(
+            &self.event_log[i - 2..i],
+            [GameEvent::EntityMoved { entity, from, to },
+             GameEvent::EntityMoved { entity: other, from: b, to: a }]
+                if *entity == self.world.player_id() && other != entity && from == a && to == b
+        )
+    }
+
     pub fn observation(&self) -> Observation {
         let mut view =
             observation::from_world(self.meta.seed, self.turn, self.state, &[], &self.world);
+        view.item_notes = self
+            .public_event_indices
+            .iter()
+            .enumerate()
+            .filter_map(|(pos, index)| self.item_notes.get(index).cloned().map(|note| (pos, note)))
+            .collect();
+        view.prayer_luck = self
+            .public_event_indices
+            .iter()
+            .enumerate()
+            .filter_map(|(pos, index)| self.prayer_luck.get(index).map(|&delta| (pos, delta)))
+            .collect();
         view.last_events = self
             .public_event_indices
             .iter()
             .filter_map(|&i| {
                 let event = self.event_log.get(i)?;
                 Some(match event {
+                    GameEvent::Message { priority, .. } if self.private_swap(i) => {
+                        GameEvent::Message {
+                            priority: *priority,
+                            text: "You swap places with a creature.".into(),
+                        }
+                    }
                     // 원시 잔량은 재생 기록에 남긴다. 현재의 감정 여부로 과거 사용을 소급 공개하지 않는다.
                     GameEvent::WandZapped { direction, .. } if self.world.campaign.is_some() => {
                         GameEvent::Message {
@@ -500,7 +619,14 @@ impl GameSession {
         view
     }
 
-    fn record_events(&mut self, events: &[GameEvent], monster_start: usize, witnessed: &[bool]) {
+    fn record_events(
+        &mut self,
+        events: &[GameEvent],
+        monster_start: usize,
+        witnessed: &[bool],
+        suppressed: &[usize],
+        protected: usize,
+    ) {
         let offset = self.inner.event_log.len();
         let prior_count = self.public_event_indices.len();
         for (index, event) in events.iter().enumerate() {
@@ -509,7 +635,9 @@ impl GameSession {
                 .and_then(|i| witnessed.get(i))
                 .copied()
                 .unwrap_or(true);
-            if observation::event_is_public(&self.world, event, seen) {
+            if !suppressed.contains(&index)
+                && observation::event_is_public(&self.world, event, seen)
+            {
                 self.public_event_indices.push(offset + index);
             }
         }
@@ -518,13 +646,20 @@ impl GameSession {
         if added > limit && matches!(events.first(), Some(GameEvent::TurnStarted { .. })) {
             // 한 턴에 다수의 몬스터가 이동해도 턴 시작과 첫 행동 결과를 보존한다.
             self.public_event_indices.drain(..prior_count);
-            self.public_event_indices.drain(2..2 + (added - limit));
+            // 기도 직후의 신벌·치유는 같은 턴의 여러 만료 메시지보다 우선한다.
+            let keep = protected.min(limit);
+            self.public_event_indices
+                .drain(keep..keep + (added - limit));
         } else {
             let excess = self.public_event_indices.len().saturating_sub(limit);
             self.public_event_indices.drain(..excess);
         }
         self.seen_landings
             .retain(|i| self.public_event_indices.contains(i));
+        self.item_notes
+            .retain(|i, _| self.public_event_indices.binary_search(i).is_ok());
+        self.prayer_luck
+            .retain(|i, _| self.public_event_indices.binary_search(i).is_ok());
         self.inner.event_log.extend_from_slice(events);
     }
 
@@ -533,7 +668,86 @@ impl GameSession {
         self.accept_turn(vec![GameEvent::Waited { turn: next_turn }])
     }
 
-    fn submit_move(&mut self, direction: Direction) -> TurnOutcome {
+    fn submit_fight(&mut self, direction: Direction) -> TurnOutcome {
+        let from = self.world.player_pos();
+        let to = from.offset(direction.delta());
+        let level = self.world.current_level();
+        if !movement::is_walkable_or_attackable_destination(
+            &self.world,
+            self.world.player_id(),
+            level,
+            from,
+            to,
+            direction,
+        ) {
+            return self.reject("The way is blocked.".into());
+        }
+        if let Some(enemy) = self.world.entities.alive_hostile_at(level, to) {
+            return self.submit_bump_attack(enemy);
+        }
+        if self
+            .world
+            .entities
+            .alive_friendly_at(level, to)
+            .is_some_and(|id| crate::systems::vision::can_see_actor(&self.world, id))
+        {
+            return self.reject("Friendly target protected.".into());
+        }
+        self.accept_turn(vec![GameEvent::Message {
+            priority: MessagePriority::Info,
+            text: "You swing at empty air.".into(),
+        }])
+    }
+
+    fn finish_landing(&mut self, mut events: Vec<GameEvent>) -> TurnOutcome {
+        events.extend(crate::systems::npc::check_shop_theft_on_move_or_stairs(
+            &mut self.inner.world,
+            false,
+        ));
+        let (trap_events, triggered_trap) = {
+            let state = &mut self.inner;
+            match traps::trigger_player_trap_with_kind(&mut state.world, &mut state.rng) {
+                Ok(result) => result,
+                Err(error) => return self.abort_transaction(error),
+            }
+        };
+        events.extend(trap_events);
+        let player_id = self.world.player_id();
+        let death_events = match death::collect_death_events_if_hp_depleted(
+            &mut self.inner.world,
+            player_id,
+            DeathCause::Trap {
+                trap: triggered_trap.unwrap_or(TrapKind::Pit),
+            },
+        ) {
+            Ok(events) => events,
+            Err(error) => return self.abort_transaction(error),
+        };
+        events.extend(death_events);
+        if self.world.player_alive() {
+            let seed = self.meta.seed;
+            let (terrain_events, terrain_cause) = {
+                let state = &mut self.inner;
+                terrain::on_player_enter_tile(seed, &mut state.world, &mut state.rng)
+            };
+            events.extend(terrain_events);
+            if let Some(cause) = terrain_cause {
+                let terrain_death = match death::collect_death_events_if_hp_depleted(
+                    &mut self.inner.world,
+                    player_id,
+                    cause,
+                ) {
+                    Ok(events) => events,
+                    Err(error) => return self.abort_transaction(error),
+                };
+                events.extend(terrain_death);
+            }
+        }
+        self.inner.state = death::state_after_deaths_at(&self.world, self.turn.saturating_add(1));
+        self.accept_turn(events)
+    }
+
+    fn submit_move(&mut self, direction: Direction, cautious: bool) -> TurnOutcome {
         let (direction, stagger_event) =
             if self.world.status_timers.confused > 0 || self.world.status_timers.stunned > 0 {
                 if self.inner.rng.next_u64().is_multiple_of(2) {
@@ -553,6 +767,23 @@ impl GameSession {
             };
         let from = self.world.player_pos();
         let to = from.offset(direction.delta());
+        // 보이지 않았던 점유 칸과 혼란으로 바뀐 방향도 실제 도착 판정에서 다시 보호한다.
+        if cautious
+            && (self
+                .world
+                .entities
+                .alive_hostile_at(self.world.current_level(), to)
+                .is_some()
+                || self
+                    .world
+                    .entities
+                    .alive_friendly_at(self.world.current_level(), to)
+                    .is_some()
+                || self.world.current_map().tile(to).ok()
+                    == Some(aihack_core::domain::tile::TileKind::Boulder))
+        {
+            return self.reject("The way is blocked.".into());
+        }
         if let Some(defender) = self
             .world
             .entities
@@ -568,6 +799,8 @@ impl GameSession {
                 .entities
                 .alive_friendly_at(self.world.current_level(), to)
             {
+                // 턴 끝에 실명이 풀려도 교환 당시 보지 못한 상대는 공개하지 않는다.
+                let observed = crate::systems::vision::can_see_actor(&self.world, friendly);
                 return match movement::swap_player_with_friendly(
                     &mut self.inner.world,
                     friendly,
@@ -611,7 +844,18 @@ impl GameSession {
                         ));
                         self.inner.state =
                             death::state_after_deaths_at(&self.world, self.turn.saturating_add(1));
-                        self.accept_turn(events)
+                        let offset = self.event_log.len();
+                        let result = self.accept_turn(events);
+                        if !observed {
+                            // 교환 뒤 몬스터 단계에서 다시 움직이면 그 이동의 독립 판정을 유지한다.
+                            let swap = self.event_log[offset..].iter().position(|e| {
+                                matches!(e, GameEvent::EntityMoved { entity, .. } if *entity == friendly)
+                            });
+                            if let Some(index) = swap {
+                                self.public_event_indices.retain(|&i| i != offset + index);
+                            }
+                        }
+                        result
                     }
                     Err(error) => self.reject(format!("{error}")),
                 };
@@ -663,52 +907,7 @@ impl GameSession {
                     from,
                     to,
                 });
-                events.extend(crate::systems::npc::check_shop_theft_on_move_or_stairs(
-                    &mut self.inner.world,
-                    false,
-                ));
-                let (trap_events, triggered_trap) = {
-                    let state = &mut self.inner;
-                    match traps::trigger_player_trap_with_kind(&mut state.world, &mut state.rng) {
-                        Ok(result) => result,
-                        Err(error) => return self.abort_transaction(error),
-                    }
-                };
-                events.extend(trap_events);
-                let player_id = self.world.player_id();
-                let death_events = match death::collect_death_events_if_hp_depleted(
-                    &mut self.inner.world,
-                    player_id,
-                    DeathCause::Trap {
-                        trap: triggered_trap.unwrap_or(TrapKind::Pit),
-                    },
-                ) {
-                    Ok(events) => events,
-                    Err(error) => return self.abort_transaction(error),
-                };
-                events.extend(death_events);
-                if self.world.player_alive() {
-                    let seed = self.meta.seed;
-                    let (terrain_events, terrain_cause) = {
-                        let state = &mut self.inner;
-                        terrain::on_player_enter_tile(seed, &mut state.world, &mut state.rng)
-                    };
-                    events.extend(terrain_events);
-                    if let Some(cause) = terrain_cause {
-                        let terrain_death = match death::collect_death_events_if_hp_depleted(
-                            &mut self.inner.world,
-                            player_id,
-                            cause,
-                        ) {
-                            Ok(events) => events,
-                            Err(error) => return self.abort_transaction(error),
-                        };
-                        events.extend(terrain_death);
-                    }
-                }
-                self.inner.state =
-                    death::state_after_deaths_at(&self.world, self.turn.saturating_add(1));
-                self.accept_turn(events)
+                self.finish_landing(events)
             }
             Err(error) => {
                 if stagger_event.is_some()
@@ -726,49 +925,89 @@ impl GameSession {
 
     fn submit_bump_attack(&mut self, defender: EntityId) -> TurnOutcome {
         let attacker = self.world.player_id();
-        let state = &mut self.inner;
-        let Some(resolution) =
-            combat::resolve_attack(&mut state.world, &mut state.rng, attacker, defender)
-        else {
-            return self.reject("bump attack target is not attackable".to_string());
-        };
-        let mut events = vec![combat::attack_event(&resolution)];
-        if matches!(
-            self.world
-                .entities
-                .get(defender)
-                .and_then(|entity| entity.monster_passive()),
-            Some(MonsterPassive::ParalyzeOnMelee)
-        ) {
-            let gaze_blocked = self.world.campaign.is_some()
-                && (self.world.status_timers.blind > 0
-                    || crate::systems::tools::is_player_blindfolded(&self.world));
-            if gaze_blocked {
-                events.push(GameEvent::Message {
-                    priority: MessagePriority::Info,
-                    text: "Your blindness shields you from the floating eye's gaze!".to_string(),
-                });
-            } else {
-                self.inner.world.state_mut().paralysis_turns = self.world.paralysis_turns.max(2);
-                events.push(GameEvent::PassiveAttackTriggered {
-                    source: defender,
-                    target: attacker,
-                });
+        let hands = (
+            self.world.inventory.equipped_melee,
+            self.world.inventory.secondary,
+        );
+        let mut events = Vec::new();
+        for second in [false, true] {
+            if second
+                && (!self.world.inventory.dual
+                    || self.world.paralysis_turns > 0
+                    || hands
+                        != (
+                            self.world.inventory.equipped_melee,
+                            self.world.inventory.secondary,
+                        )
+                    || [attacker, defender].iter().any(|&id| {
+                        self.world
+                            .entities
+                            .actor_stats(id)
+                            .is_none_or(|s| s.hp <= 0)
+                            || self
+                                .world
+                                .entities
+                                .get(id)
+                                .is_none_or(|e| !e.is_alive_actor())
+                    }))
+            {
+                break;
             }
-        }
-        if resolution.hit
-            && self.world.campaign.is_some()
-            && matches!(
+            let state = &mut self.inner;
+            let Some(resolution) = combat::resolve_with_hand(
+                &mut state.world,
+                &mut state.rng,
+                attacker,
+                defender,
+                if second { hands.1 } else { hands.0 },
+            ) else {
+                if second {
+                    break;
+                }
+                return self.reject("bump attack target is not attackable".to_string());
+            };
+            events.push(combat::attack_event(&resolution));
+            if matches!(
                 self.world
                     .entities
                     .get(defender)
                     .and_then(|entity| entity.monster_passive()),
-                Some(MonsterPassive::SplitOnHit)
-            )
-        {
-            match crate::systems::monster_ai::try_split_on_hit(&mut self.inner.world, defender) {
-                Ok(split_events) => events.extend(split_events),
-                Err(error) => return self.abort_transaction(error),
+                Some(MonsterPassive::ParalyzeOnMelee)
+            ) {
+                let gaze_blocked = self.world.campaign.is_some()
+                    && (self.world.abilities.face > 0
+                        || self.world.status_timers.blind > 0
+                        || crate::systems::tools::is_player_blindfolded(&self.world));
+                if gaze_blocked {
+                    events.push(GameEvent::Message {
+                        priority: MessagePriority::Info,
+                        text: "Your blindness shields you from the floating eye's gaze!"
+                            .to_string(),
+                    });
+                } else {
+                    self.inner.world.state_mut().paralysis_turns =
+                        self.world.paralysis_turns.max(2);
+                    events.push(GameEvent::PassiveAttackTriggered {
+                        source: defender,
+                        target: attacker,
+                    });
+                }
+            }
+            if resolution.hit
+                && self.world.campaign.is_some()
+                && matches!(
+                    self.world
+                        .entities
+                        .get(defender)
+                        .and_then(|entity| entity.monster_passive()),
+                    Some(MonsterPassive::SplitOnHit)
+                )
+            {
+                match crate::systems::monster_ai::try_split_on_hit(&mut self.inner.world, defender)
+                {
+                    Ok(split_events) => events.extend(split_events),
+                    Err(error) => return self.abort_transaction(error),
+                }
             }
         }
         events.extend(engrave::erode_elbereth_on_attack(&mut self.inner.world));
@@ -785,12 +1024,17 @@ impl GameSession {
         self.accept_turn(events)
     }
 
-    fn submit_pickup(&mut self) -> TurnOutcome {
-        let floor_item = self
-            .world
-            .entities
-            .item_at(self.world.current_level(), self.world.player_pos());
-        match items::pickup(&mut self.inner.world) {
+    fn submit_pickup(&mut self, selected: Option<EntityId>) -> TurnOutcome {
+        let floor_item = selected.or_else(|| {
+            self.world
+                .entities
+                .item_at(self.world.current_level(), self.world.player_pos())
+        });
+        let result = match selected {
+            Some(item) => items::pickup_item(&mut self.inner.world, item),
+            None => items::pickup(&mut self.inner.world),
+        };
+        match result {
             Ok(event) => {
                 let mut events = vec![event];
                 if let Some(item) = floor_item {
@@ -871,8 +1115,17 @@ impl GameSession {
     }
 
     fn submit_throw(&mut self, item: EntityId, direction: Direction) -> TurnOutcome {
+        self.launch(item, direction, false)
+    }
+
+    fn launch(&mut self, item: EntityId, direction: Direction, prepared: bool) -> TurnOutcome {
         let state = &mut self.inner;
-        match projectiles::throw_item(&mut state.world, &mut state.rng, item, direction) {
+        let result = if prepared {
+            projectiles::launch(&mut state.world, &mut state.rng, item, direction, true)
+        } else {
+            projectiles::throw_item(&mut state.world, &mut state.rng, item, direction)
+        };
+        match result {
             Ok(events) => {
                 self.inner.state =
                     death::state_after_deaths_at(&self.world, self.turn.saturating_add(1));
@@ -993,13 +1246,14 @@ impl GameSession {
     }
 
     fn submit_pray(&mut self) -> TurnOutcome {
+        let luck_before = self.world.luck;
         if self.world.campaign.is_some() {
             let state = &mut self.inner;
             return match altar::resolve_campaign_pray(&mut state.world, &mut state.rng) {
                 Ok(events) => {
                     self.inner.state =
                         death::state_after_deaths_at(&self.world, self.turn.saturating_add(1));
-                    self.accept_turn(events)
+                    self.accept_prayer(events, luck_before)
                 }
                 Err(error) => self.reject(error),
             };
@@ -1013,7 +1267,22 @@ impl GameSession {
             entity: self.world.player_id(),
             cooldown_after: self.world.prayer_cooldown,
         }];
-        self.accept_turn(events)
+        self.accept_prayer(events, luck_before)
+    }
+
+    fn accept_prayer(&mut self, events: Vec<GameEvent>, luck_before: i16) -> TurnOutcome {
+        // 이후의 턴 처리와 분리하고 공개 기록에서 밀려난 사건은 저장하지 않는다.
+        let delta = self.world.luck - luck_before;
+        let offset = self.event_log.len();
+        let outcome = self.accept_turn(events);
+        if let Some(&index) = self
+            .public_event_indices
+            .iter()
+            .find(|&&i| i >= offset && matches!(self.event_log[i], GameEvent::PrayerOffered { .. }))
+        {
+            self.prayer_luck.insert(index, delta);
+        }
+        outcome
     }
 
     fn submit_offer(&mut self, item: EntityId) -> TurnOutcome {
@@ -1098,12 +1367,13 @@ impl GameSession {
     }
 
     fn submit_wish(&mut self, item: EntityId, wish: WishChoice) -> TurnOutcome {
+        let input = self.description(item, true);
         let next_turn = self.turn.saturating_add(1);
         let state = &mut self.inner;
-        match projectiles::wish(&mut state.world, &mut state.rng, item, wish) {
-            Ok(events) => {
+        match projectiles::wish_with_item(&mut state.world, &mut state.rng, item, wish) {
+            Ok((events, result)) => {
                 self.inner.state = death::state_after_deaths_at(&self.world, next_turn);
-                self.accept_turn(events)
+                self.accept_item_result(events, input, Some(result))
             }
             Err(error) => self.reject(error),
         }
@@ -1218,9 +1488,10 @@ impl GameSession {
     }
 
     fn submit_apply(&mut self, item: EntityId, direction: Option<Direction>) -> TurnOutcome {
+        let input = self.description(item, true);
         let state = &mut self.inner;
         match tools::apply(&mut state.world, &mut state.rng, item, direction) {
-            Ok(events) => self.accept_turn(events),
+            Ok(events) => self.accept_item_result(events, input, None),
             Err(error) => self.reject(error),
         }
     }
@@ -1252,13 +1523,15 @@ impl GameSession {
     }
 
     fn submit_dip(&mut self, item: EntityId, target: DipTarget) -> TurnOutcome {
+        let input = self.dip_inputs(item, target);
         let next_turn = self.turn.saturating_add(1);
         let seed = self.meta.seed;
         let state = &mut self.inner;
-        match dip::dip(seed, &mut state.world, &mut state.rng, item, target) {
-            Ok(events) => {
+        match dip::dip_with_result(seed, &mut state.world, &mut state.rng, item, target) {
+            Ok((events, result)) => {
                 state.state = death::state_after_deaths_at(&state.world, next_turn);
-                self.accept_turn(events)
+                let input = input.map(|source| source.describe(result.affected));
+                self.accept_item_result(events, input, result.transformed)
             }
             Err(error) => self.reject(error),
         }
@@ -1303,7 +1576,14 @@ impl GameSession {
 
     fn accept_turn(&mut self, mut events: Vec<GameEvent>) -> TurnOutcome {
         let next_turn = self.turn.saturating_add(1);
+        self.before_actors(&mut events);
         events.insert(0, GameEvent::TurnStarted { turn: next_turn });
+        let protected = if matches!(events.get(1), Some(GameEvent::PrayerOffered { .. })) {
+            events.len()
+        } else {
+            2
+        };
+        let mut suppressed = Vec::new();
         // 판정은 착지 직후, 실명 만료·광원 변화·몬스터 행동 전에 한 번만 한다.
         for (i, event) in events.iter().enumerate() {
             if let GameEvent::ItemThrown { to, .. } = event {
@@ -1367,36 +1647,52 @@ impl GameSession {
                 let moved_this_turn = events.iter().any(|e| {
                     matches!(e, GameEvent::EntityMoved { entity, .. } if *entity == self.world.player_id)
                 });
-                let mut levitation_expired = false;
-                {
-                    let state = self.inner.world.state_mut();
-                    let timers = &mut state.status_timers;
-                    let mut expiry_msgs = Vec::new();
-                    for (timer, msg) in [
-                        (&mut timers.blind, "You can see again."),
-                        (&mut timers.confused, "You feel less confused now."),
-                        (&mut timers.stunned, "You are no longer stunned."),
-                        (&mut timers.hallucinating, "Everything looks SO boring now."),
-                        (&mut timers.fast, "You feel yourself slowing down."),
-                        (&mut timers.levitation, "You float gently to the floor."),
-                        (&mut timers.invisible, "Your body returns to visibility."),
-                    ] {
-                        if *timer > 0 {
-                            *timer -= 1;
-                            if *timer == 0 {
-                                if msg == "You float gently to the floor." {
-                                    levitation_expired = true;
-                                }
-                                expiry_msgs.push(msg);
-                            }
+                // 타이머와 장비 효과는 독립적이다. 원시 이벤트의 순서와 내용은 유지한다.
+                let timers = &mut self.inner.world.state_mut().status_timers;
+                let tick = |t: &mut u8| {
+                    let expired = *t == 1;
+                    *t = t.saturating_sub(1);
+                    expired
+                };
+                let blind = tick(&mut timers.blind);
+                let confused = tick(&mut timers.confused);
+                let stunned = tick(&mut timers.stunned);
+                let hallucinating = tick(&mut timers.hallucinating);
+                let fast = tick(&mut timers.fast);
+                let levitation_expired = tick(&mut timers.levitation);
+                let invisible = tick(&mut timers.invisible);
+                if hallucinating {
+                    self.inner.world.state_mut().hallucinating = false;
+                }
+                for (expired, still_active, text) in [
+                    (
+                        blind,
+                        blind && crate::systems::vision::sight_blocked(&self.world),
+                        "You can see again.",
+                    ),
+                    (confused, false, "You feel less confused now."),
+                    (stunned, false, "You are no longer stunned."),
+                    (hallucinating, false, "Everything looks SO boring now."),
+                    (
+                        fast,
+                        fast && self.world.is_fast(),
+                        "You feel yourself slowing down.",
+                    ),
+                    (
+                        levitation_expired,
+                        levitation_expired && self.world.is_levitating(),
+                        "You float gently to the floor.",
+                    ),
+                    (
+                        invisible,
+                        invisible && self.world.is_invisible(),
+                        "Your body returns to visibility.",
+                    ),
+                ] {
+                    if expired {
+                        if still_active {
+                            suppressed.push(events.len());
                         }
-                    }
-                    if timers.hallucinating == 0
-                        && expiry_msgs.contains(&"Everything looks SO boring now.")
-                    {
-                        state.hallucinating = false;
-                    }
-                    for text in expiry_msgs {
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: text.to_string(),
@@ -1638,8 +1934,9 @@ impl GameSession {
         {
             events.extend(traps::search(&mut self.inner.world));
         }
+        self.after_actors(&mut events);
         self.inner.world.mark_current_level_explored();
-        self.record_events(&events, monster_start, &witnessed);
+        self.record_events(&events, monster_start, &witnessed, &suppressed, protected);
 
         TurnOutcome {
             accepted: true,
@@ -1650,8 +1947,9 @@ impl GameSession {
         }
     }
 
-    fn accept_without_turn(&mut self, events: Vec<GameEvent>) -> TurnOutcome {
-        self.record_events(&events, events.len(), &[]);
+    fn accept_without_turn(&mut self, mut events: Vec<GameEvent>) -> TurnOutcome {
+        self.after_actors(&mut events);
+        self.record_events(&events, events.len(), &[], &[], 2);
         TurnOutcome {
             accepted: true,
             turn_advanced: false,

@@ -500,7 +500,10 @@ fn step_campaign_actor(
             )?);
             return Ok(true);
         }
-        if world.status_timers.blind > 0 || tools::is_player_blindfolded(world) {
+        if world.abilities.face > 0
+            || world.status_timers.blind > 0
+            || tools::is_player_blindfolded(world)
+        {
             events.push(GameEvent::Message {
                 priority: MessagePriority::Info,
                 text: "Your blindness shields you from Medusa's petrifying gaze!".to_string(),
@@ -1173,6 +1176,14 @@ fn apply_monster_intent(
                 .entities
                 .get(attacker)
                 .and_then(|entity| entity.monster_passive());
+            let source = if matches!(
+                world.entities.get(attacker).and_then(|e| e.actor()),
+                Some((ActorKind::Monster(MonsterKind::DemiLich), ..))
+            ) {
+                "demilich"
+            } else {
+                "dragon"
+            };
             if let Some((breath_res, breath_label)) = match passive {
                 Some(MonsterPassive::FireBreath) => Some((Resistances::FIRE, "fire")),
                 Some(MonsterPassive::ColdBreath) => Some((Resistances::COLD, "frost")),
@@ -1186,7 +1197,7 @@ fn apply_monster_intent(
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: format!(
-                                "The dragon's {breath_label} breath reflects right back at it!"
+                                "The {source}'s {breath_label} breath reflects right back at it!"
                             ),
                         });
                     }
@@ -1203,9 +1214,9 @@ fn apply_monster_intent(
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Info,
                             text: if actual_victim == world.player_id {
-                                format!("You resist the dragon's {breath_label} breath!")
+                                format!("You resist the {source}'s {breath_label} breath!")
                             } else {
-                                format!("The dragon resists its own {breath_label} breath.")
+                                format!("The {source} resists its own {breath_label} breath.")
                             },
                         });
                     } else {
@@ -1221,7 +1232,7 @@ fn apply_monster_intent(
                         });
                         events.push(GameEvent::Message {
                             priority: MessagePriority::Warning,
-                            text: format!("The dragon breathes {breath_label} for {dmg} damage!"),
+                            text: format!("The {source} breathes {breath_label} for {dmg} damage!"),
                         });
                         events.extend(death::collect_death_events_after_attack(
                             world,

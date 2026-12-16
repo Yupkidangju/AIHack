@@ -34,7 +34,7 @@ mod driver {
         assert_eq!(args.len(), 6);
         assert!(args[5].bytes().all(|b| b.is_ascii_alphanumeric()));
         let dir = std::path::Path::new(&args[2]);
-        let restoring = args[3] != "new";
+        let restoring = !matches!(args[3].as_str(), "new" | "named");
         let broken = args[3] == "broken";
         assert!(dir.join("p9-sandbox").is_file());
         let pair = native_pty_system()
@@ -77,6 +77,13 @@ mod driver {
             writer.flush().unwrap();
             wait_for(&rx, &mut transcript, b"Character Creation");
             thread::sleep(Duration::from_millis(650));
+            if args[3] == "named" {
+                writer.write_all("\x1bOQ별빛 42\r".as_bytes()).unwrap();
+            } else {
+                writer.write_all(b"\x1bOR").unwrap();
+            }
+            writer.flush().unwrap();
+            thread::sleep(Duration::from_millis(750));
             writer.write_all(b"1").unwrap();
             writer.flush().unwrap();
         }

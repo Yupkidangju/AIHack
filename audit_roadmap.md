@@ -4,6 +4,10 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 [P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
 
+> [감사 89](docs/audit/audit_report_89.md) · A50-CAT-01 공급 추적은 종결했다. [감사 90](docs/audit/audit_report_90.md)에서 GP-14를 종결했다. [감사 91](docs/audit/audit_report_91.md)의 통합 HOLD는 [시정본](docs/audit/audit_report_91_remediation.md)의 동일 SHA 증거로 재감사한다.
+
+> 2026-12-15 · [GP-1~7 단계별 감사](docs/GAMEPLAY_REWORK_ROADMAP.md)는 완료됐다. [GP-8~14 후속 로드맵](docs/GAMEPLAY_EXPANSION_ROADMAP.md)의 각 단계에서 [기능 53행](docs/gameplay/GP-8_14_scope.csv)과 담당 증거를 독립 대조한다. GP-8은 두 원래 실패와 인접 대조군, GP-12는 아이템 23종의 자연 획득, GP-14는 DemiLich의 실제 조우와 24행 최종 판정을 확인한다. [A50-CAT-01 추적표](docs/gameplay/A50_CAT_01.csv)에 후보·강제 표본만 있으면 종결하지 않는다. 감사 번호는 실제 수행 시 부여하며 릴리즈 판정은 보류한다.
+
 [실행 계획](IMPLEMENTATION_ROADMAP.md)의 완료 주장을 대상 SHA에서 독립 검증한다. [행동표](docs/V04_BEHAVIOR.md)의 N(자연)·F(강제)·A(자동 정책), 모의 터미널·물리 장비를 구분한다. 각 단계는 계약/도달성 → 원인·회귀·실패 복구 → 정보·입력·저장·배포 경계의 3회 관점으로 검토한다. 한 증거를 여러 관점에 재사용한다.
 
 |단계|독립 대조와 실패 조건|

@@ -1,0 +1,62 @@
+직업,종족,성향,프리셋,힘,HP,MP,직업 기본 명중,직업 기본 피해,민첩 명중 보정,힘 근접 피해 보정,시작 무게,한도,여유,첫 이동 후보 수,식량 습득 후 무게 F,습득 후 동쪽 F,시도 후 턴 F,시도 후 RNG F,현행 AC,수동 장착 키 대조,수동 장착 후 AC,수동 장착 턴,수동 장착 RNG,펫,시작 주문
+Knight,Human,Lawful,기본,16,28,4,4,2,0,2,120,140,20,8,140,성공,2,2,10,waebec,8,3,3,pony,Heal
+Scout,Human,Neutral,기본,12,22,6,5,1,2,0,100,120,20,8,120,성공,2,2,10,waec,9,2,2,little dog,Detect
+Scout,Human,Chaotic,선택,12,22,6,5,1,2,0,100,120,20,8,120,성공,2,2,10,waec,9,2,2,little dog,Detect
+Scout,Elf,Neutral,선택,11,21,8,5,1,3,0,100,115,15,8,120,과적 차단,1,1,10,waec,9,2,2,kitten,Detect
+Scout,Elf,Chaotic,선택,11,21,8,5,1,3,0,100,115,15,8,120,과적 차단,1,1,10,waec,9,2,2,kitten,Detect
+Scout,Gnome,Neutral,선택,11,21,7,5,1,2,0,100,115,15,8,120,과적 차단,1,1,10,waec,9,2,2,little dog,Detect
+Scout,Gnome,Chaotic,선택,11,21,7,5,1,2,0,100,115,15,8,120,과적 차단,1,1,10,waec,9,2,2,little dog,Detect
+Mage,Human,Neutral,기본,9,18,14,3,0,0,-1,69,105,36,8,89,성공,2,2,10,waed,9,2,2,kitten,ForceBolt/Detect
+Mage,Human,Chaotic,선택,9,18,14,3,0,0,-1,69,105,36,8,89,성공,2,2,10,waed,9,2,2,kitten,ForceBolt/Detect
+Mage,Elf,Neutral,선택,8,17,16,3,0,1,-1,69,100,31,8,89,성공,2,2,10,waed,9,2,2,kitten,ForceBolt/Detect
+Mage,Elf,Chaotic,선택,8,17,16,3,0,1,-1,69,100,31,8,89,성공,2,2,10,waed,9,2,2,kitten,ForceBolt/Detect
+Mage,Gnome,Neutral,선택,8,17,15,3,0,0,-1,69,100,31,8,89,성공,2,2,10,waed,9,2,2,kitten,ForceBolt/Detect
+Mage,Gnome,Chaotic,선택,8,17,15,3,0,0,-1,69,100,31,8,89,성공,2,2,10,waed,9,2,2,kitten,ForceBolt/Detect
+Cleric,Human,Lawful,기본,12,24,10,3,1,0,0,95,120,25,8,115,성공,2,2,10,waeb,9,2,2,little dog,Heal/Detect
+Cleric,Human,Neutral,선택,12,24,10,3,1,0,0,95,120,25,8,115,성공,2,2,10,waeb,9,2,2,little dog,Heal/Detect
+Cleric,Human,Chaotic,선택,12,24,10,3,1,0,0,95,120,25,8,115,성공,2,2,10,waeb,9,2,2,little dog,Heal/Detect
+Cleric,Elf,Lawful,선택,11,23,12,3,1,0,0,95,115,20,8,115,성공,2,2,10,waeb,9,2,2,kitten,Heal/Detect
+Cleric,Elf,Neutral,선택,11,23,12,3,1,0,0,95,115,20,8,115,성공,2,2,10,waeb,9,2,2,kitten,Heal/Detect
+Cleric,Elf,Chaotic,선택,11,23,12,3,1,0,0,95,115,20,8,115,성공,2,2,10,waeb,9,2,2,kitten,Heal/Detect
+Valkyrie,Human,Lawful,기본,17,30,3,4,3,0,2,115,145,30,8,135,성공,2,2,10,waec,9,2,2,pony,Heal
+Valkyrie,Human,Neutral,선택,17,30,3,4,3,0,2,115,145,30,8,135,성공,2,2,10,waec,9,2,2,pony,Heal
+Valkyrie,Dwarf,Lawful,선택,19,33,2,4,3,0,3,115,155,40,8,135,성공,2,2,10,waec,9,2,2,pony,Heal
+Valkyrie,Dwarf,Neutral,선택,19,33,2,4,3,0,3,115,155,40,8,135,성공,2,2,10,waec,9,2,2,pony,Heal
+Wizard,Human,Neutral,선택,8,16,16,3,0,0,-1,75,100,25,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Human,Chaotic,기본,8,16,16,3,0,0,-1,75,100,25,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Elf,Neutral,선택,7,15,18,3,0,1,-1,75,95,20,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Elf,Chaotic,선택,7,15,18,3,0,1,-1,75,95,20,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Gnome,Neutral,선택,7,15,17,3,0,0,-1,75,95,20,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Gnome,Chaotic,선택,7,15,17,3,0,0,-1,75,95,20,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Orc,Neutral,선택,10,18,14,3,0,0,0,75,110,35,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Wizard,Orc,Chaotic,선택,10,18,14,3,0,0,0,75,110,35,8,95,성공,2,2,10,waeb,9,2,2,kitten,ForceBolt/Detect
+Rogue,Human,Chaotic,기본,12,21,6,5,1,2,0,99,120,21,8,119,성공,2,2,10,wbec,9,2,2,kitten,Detect
+Rogue,Orc,Chaotic,선택,14,23,4,5,1,2,1,99,130,31,8,119,성공,2,2,10,wbec,9,2,2,kitten,Detect
+Priest,Human,Lawful,선택,11,23,12,3,1,0,0,95,115,20,8,115,성공,2,2,10,waeb,9,2,2,little dog,Heal/Detect
+Priest,Human,Neutral,기본,11,23,12,3,1,0,0,95,115,20,8,115,성공,2,2,10,waeb,9,2,2,little dog,Heal/Detect
+Priest,Human,Chaotic,선택,11,23,12,3,1,0,0,95,115,20,8,115,성공,2,2,10,waeb,9,2,2,little dog,Heal/Detect
+Priest,Elf,Lawful,선택,10,22,14,3,1,0,0,95,110,15,8,115,과적 차단,1,1,10,waeb,9,2,2,kitten,Heal/Detect
+Priest,Elf,Neutral,선택,10,22,14,3,1,0,0,95,110,15,8,115,과적 차단,1,1,10,waeb,9,2,2,kitten,Heal/Detect
+Priest,Elf,Chaotic,선택,10,22,14,3,1,0,0,95,110,15,8,115,과적 차단,1,1,10,waeb,9,2,2,kitten,Heal/Detect
+Samurai,Human,Lawful,기본,15,27,5,5,2,1,1,110,135,25,8,130,성공,2,2,10,waec,9,2,2,pony,Detect
+Barbarian,Human,Neutral,기본,18,32,2,4,3,0,3,140,150,10,8,160,과적 차단,1,1,10,waeb,9,2,2,little dog,없음
+Barbarian,Human,Chaotic,선택,18,32,2,4,3,0,3,140,150,10,8,160,과적 차단,1,1,10,waeb,9,2,2,little dog,없음
+Barbarian,Orc,Neutral,선택,20,34,0,4,3,0,4,140,160,20,8,160,성공,2,2,10,waeb,9,2,2,little dog,없음
+Barbarian,Orc,Chaotic,선택,20,34,0,4,3,0,4,140,160,20,8,160,성공,2,2,10,waeb,9,2,2,little dog,없음
+Ranger,Human,Neutral,선택,13,24,7,5,1,2,0,95,125,30,8,115,성공,2,2,10,waed,9,2,2,little dog,Detect
+Ranger,Human,Chaotic,기본,13,24,7,5,1,2,0,95,125,30,8,115,성공,2,2,10,waed,9,2,2,little dog,Detect
+Ranger,Elf,Neutral,선택,12,23,9,5,1,3,0,95,120,25,8,115,성공,2,2,10,waed,9,2,2,kitten,Detect
+Ranger,Elf,Chaotic,선택,12,23,9,5,1,3,0,95,120,25,8,115,성공,2,2,10,waed,9,2,2,kitten,Detect
+Ranger,Gnome,Neutral,선택,12,23,8,5,1,2,0,95,120,25,8,115,성공,2,2,10,waed,9,2,2,little dog,Detect
+Ranger,Gnome,Chaotic,선택,12,23,8,5,1,2,0,95,120,25,8,115,성공,2,2,10,waed,9,2,2,little dog,Detect
+Ranger,Orc,Neutral,선택,15,26,5,5,1,2,1,95,135,40,8,115,성공,2,2,10,waed,9,2,2,little dog,Detect
+Ranger,Orc,Chaotic,선택,15,26,5,5,1,2,1,95,135,40,8,115,성공,2,2,10,waed,9,2,2,little dog,Detect
+Monk,Human,Lawful,선택,13,24,10,4,1,2,0,87,125,38,8,107,성공,2,2,10,eaeb,8,2,2,little dog,Heal/Detect
+Monk,Human,Neutral,기본,13,24,10,4,1,2,0,87,125,38,8,107,성공,2,2,10,eaeb,8,2,2,little dog,Heal/Detect
+Monk,Human,Chaotic,선택,13,24,10,4,1,2,0,87,125,38,8,107,성공,2,2,10,eaeb,8,2,2,little dog,Heal/Detect
+Archeologist,Human,Lawful,기본,12,22,8,4,1,1,0,105,120,15,8,125,과적 차단,1,1,10,wbee,9,2,2,kitten,Detect
+Archeologist,Human,Neutral,선택,12,22,8,4,1,1,0,105,120,15,8,125,과적 차단,1,1,10,wbee,9,2,2,kitten,Detect
+Archeologist,Dwarf,Lawful,선택,14,25,7,4,1,0,1,105,130,25,8,125,성공,2,2,10,wbee,9,2,2,kitten,Detect
+Archeologist,Dwarf,Neutral,선택,14,25,7,4,1,0,1,105,130,25,8,125,성공,2,2,10,wbee,9,2,2,kitten,Detect
+Archeologist,Gnome,Lawful,선택,11,21,9,4,1,1,0,105,115,10,8,125,과적 차단,1,1,10,wbee,9,2,2,kitten,Detect
+Archeologist,Gnome,Neutral,선택,11,21,9,4,1,1,0,105,115,10,8,125,과적 차단,1,1,10,wbee,9,2,2,kitten,Detect

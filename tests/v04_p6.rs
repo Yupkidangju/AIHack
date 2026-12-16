@@ -17,7 +17,7 @@ impl UiClock for Clock {
         Duration::from_millis(self.0.load(Ordering::Relaxed))
     }
 }
-struct Player(TuiApp, Arc<Clock>);
+struct Player(TuiApp, Arc<Clock>, String);
 impl Player {
     fn new() -> Self {
         Self::start("_1")
@@ -30,14 +30,17 @@ impl Player {
                 UiRuntimeConfig::default(),
                 false,
                 clock.clone(),
-            ),
+            )
+            .with_manual_start(),
             clock,
+            String::new(),
         );
         p.keys(keys);
         p
     }
     fn keys(&mut self, keys: &str) {
         for (idx, ch) in keys.chars().enumerate() {
+            self.2.push(ch);
             self.1 .0.fetch_add(700, Ordering::Relaxed);
             self.0.release_transition_gesture_on_idle();
             self.0.release_transition_gesture_on_idle();
@@ -55,7 +58,19 @@ impl Player {
                         self.0.run_state()
                     )
                 });
+            let choose_first = matches!(
+                candidate,
+                aihack_tui::tui::UiCommandCandidate::BeginAction(',')
+            );
+            let before = choose_first.then(|| self.0.revision());
             assert!(!self.0.handle_candidate_owned(candidate).unwrap());
+            if let Some(before) = before {
+                // 과거 키열의 Pickup은 같은 칸에 여럿이면 첫 물건을 집었다.
+                assert_eq!(ch, ',');
+                assert_eq!(self.0.revision(), before);
+                self.keys("1");
+                assert_eq!(self.0.revision().turn, before.turn + 1);
+            }
             assert!(self.0.storage_error().is_none());
         }
     }
@@ -158,6 +173,7 @@ fn knight_to_astral() {
     }
     assert!(matches!(p.0.run_state(), RunState::Victory { .. }));
     p.restore();
+    assert_eq!(p.0.revision().snapshot_hash.0, "8eb83194ee9e2b69");
     p.check_end_screen("ASCENDED");
 }
 #[test]
@@ -273,6 +289,8 @@ fn natural_death() {
         matches!(p.0.run_state(), RunState::GameOver { cause:aihack_core::domain::combat::DeathCause::Combat{attacker},.. } if attacker==pet)
     );
     p.restore();
+    assert_eq!(p.0.revision().turn, 692);
+    assert_eq!(p.0.revision().snapshot_hash.0, "b5f96ddfe3d3e8e8");
     p.check_end_screen("GAME OVER");
 }
 
@@ -338,4 +356,179 @@ fn escape_policy_loop() {
     let end = p.0.observation();
     assert_eq!((end.player_pos.x, end.player_pos.y), (12, 2));
     assert_eq!(end.turn, start.turn + 3);
+}
+
+// 같은 깊이의 서로 다른 층에 실제로 도달한다. 이동 기록에는 메모 입력을 보태지 않는다.
+#[test]
+fn audit87_visited_branch_notes() {
+    fn input(p: &mut Player, seq: &str) {
+        let rev = p.0.revision();
+        for c in seq.chars() {
+            p.1 .0.fetch_add(700, Ordering::Relaxed);
+            p.0.release_transition_gesture_on_idle();
+            p.0.release_transition_gesture_on_idle();
+            let key = match c {
+                '\n' => KeyCode::Enter,
+                '~' => KeyCode::Esc,
+                _ => KeyCode::Char(c),
+            };
+            assert!(runtime_event_to_candidate(
+                Event::Key(KeyEvent::new(key, KeyModifiers::NONE)),
+                80,
+                24,
+                &mut p.0
+            )
+            .is_none());
+        }
+        assert_eq!(p.0.revision(), rev);
+    }
+    let mut p = Player::new();
+    input(&mut p, "#annotate\n\nMainNote\n");
+    for line in WIN.lines().take(10) {
+        let turn = p.segment(line);
+        if turn == 200 {
+            input(&mut p, "#annotate\n\nMinesNote\n");
+        }
+    }
+    assert_eq!(p.0.revision().turn, 329);
+    p.restore();
+    for page in ["annotate", "overview"] {
+        input(&mut p, &format!("#{page}\n"));
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+        term.draw(|f| aihack_tui::tui::render_frame(f, &mut p.0))
+            .unwrap();
+        let text = term
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect::<String>();
+        assert!(
+            text.contains("MainNote") && text.contains("MinesNote"),
+            "{text}"
+        );
+        println!("{page} at 329: MainNote and MinesNote visible");
+        input(&mut p, "~");
+    }
+}
+
+#[test]
+fn gp14_natural_gehennom() {
+    use aihack_ai_contract::{EntityKind, MonsterKind};
+    use std::fs;
+    let clock = Arc::new(Clock::default());
+    let mut p = Player(
+        TuiApp::new_with_llm_enabled_and_clock(
+            GameSession::try_new(42).unwrap(),
+            UiRuntimeConfig::default(),
+            false,
+            clock.clone(),
+        ),
+        clock,
+        String::new(),
+    );
+    let dir = std::env::var_os("GP14_CAPTURE").map(std::path::PathBuf::from);
+    if let Some(d) = &dir {
+        fs::create_dir_all(d).unwrap();
+        p.0 = p.0.with_save_directory(d).unwrap();
+    }
+    let capture = |p: &mut Player, name: &str| {
+        p.restore();
+        if let Some(d) = &dir {
+            fs::copy(d.join("quick-save.json"), d.join(format!("{name}.json"))).unwrap();
+        }
+    };
+    p.keys("_1");
+    for (n, line) in WIN.lines().take(17).enumerate() {
+        let mut path = line.split_whitespace().nth(2).unwrap().to_owned();
+        if n == 0 {
+            path = path.replacen("waebec", "...", 1);
+        }
+        if n == 16 {
+            assert_eq!(path.pop(), Some('>'));
+            p.keys(&path);
+            capture(&mut p, "before");
+            p.keys(">");
+        } else {
+            p.keys(&path)
+        }
+        let o = p.0.observation();
+        println!(
+            "{} {:?} {:?} hp={} {:?}",
+            o.turn,
+            o.current_level,
+            o.player_pos,
+            o.player.hp,
+            p.0.revision()
+        );
+        assert_eq!(
+            o.turn,
+            line.split_whitespace()
+                .next()
+                .unwrap()
+                .parse::<u64>()
+                .unwrap()
+        );
+    }
+    let o = p.0.observation();
+    let find = |o: &aihack_ai_contract::Observation| {
+        o.visible_entities
+            .iter()
+            .find(|e| e.kind == EntityKind::Monster(MonsterKind::DemiLich))
+            .map(|e| e.pos)
+    };
+    println!(
+        "encounter {:?} {:?}",
+        find(&o),
+        o.last_events.iter().rev().take(10).collect::<Vec<_>>()
+    );
+    assert!(find(&o).is_some());
+    capture(&mut p, "encounter");
+    if let Some(d) = &dir {
+        fs::write(d.join("natural.keys"), &p.2).unwrap()
+    }
+    p.keys(".");
+    let after = p.0.observation();
+    println!(
+        "response hp={} {:?}",
+        after.player.hp,
+        after.last_events.iter().rev().take(6).collect::<Vec<_>>()
+    );
+    capture(&mut p, "response");
+    p.keys("kk");
+    let adjacent = p.0.observation();
+    let pos = find(&adjacent).unwrap();
+    assert_eq!(pos.chebyshev_distance(adjacent.player_pos), 1);
+    capture(&mut p, "adjacent");
+    for c in "#turn\ndemilich\n!".chars() {
+        p.2.push(if c == '\n' { '_' } else { c });
+        p.1 .0.fetch_add(700, Ordering::Relaxed);
+        p.0.release_transition_gesture_on_idle();
+        p.0.release_transition_gesture_on_idle();
+        let key = if c == '\n' {
+            KeyCode::Enter
+        } else {
+            KeyCode::Char(c)
+        };
+        assert!(runtime_event_to_candidate(
+            Event::Key(KeyEvent::new(key, KeyModifiers::NONE)),
+            80,
+            24,
+            &mut p.0
+        )
+        .is_none());
+    }
+    let turned = p.0.observation();
+    assert_eq!(turned.turn, 648);
+    assert!(format!("{:?}", turned.last_events).contains("resists your holy"));
+    println!(
+        "natural resistance {:?} {:?}",
+        p.0.revision(),
+        turned.last_events.iter().rev().take(5).collect::<Vec<_>>()
+    );
+    capture(&mut p, "resisted");
+    if let Some(d) = dir {
+        fs::write(d.join("natural-full.keys"), &p.2).unwrap();
+    }
 }

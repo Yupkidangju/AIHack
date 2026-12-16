@@ -1072,10 +1072,10 @@ fn p12_4_rings_amulets_reflection_life_saving_conflict_and_size_damage() {
 }
 
 #[test]
-fn p12_5_full_catalog_130_items_85_monsters_smoke_test() {
+fn p12_5_full_catalog_133_items_85_monsters_smoke_test() {
     let reg = registry().unwrap();
-    assert_eq!(GENERATED_ITEM_COUNT, 130);
-    assert_eq!(ItemKind::ALL.len(), 130);
+    assert_eq!(GENERATED_ITEM_COUNT, 133);
+    assert_eq!(ItemKind::ALL.len(), 133);
     const { assert!(GENERATED_MONSTER_COUNT >= 85) };
     assert_eq!(MonsterKind::ALL.len(), GENERATED_MONSTER_COUNT);
 
@@ -1098,7 +1098,7 @@ fn p12_5_full_catalog_130_items_85_monsters_smoke_test() {
         }
     }
 
-    // Spawn all 130 items + 85 monsters across campaign world batches and exercise Observation + TUI
+    // Spawn all 133 items + 85 monsters across campaign world batches and exercise Observation + TUI
     for batch_idx in 0..3 {
         let mut save = start_campaign(500 + batch_idx as u64, Role::Mage).to_save_data();
         let main1 = save.world.current_level;
@@ -1109,7 +1109,7 @@ fn p12_5_full_catalog_130_items_85_monsters_smoke_test() {
             .filter(|&p| map.tile(p).ok() == Some(TileKind::Floor))
             .collect();
 
-        let item_chunk = &ItemKind::ALL[batch_idx * 44..((batch_idx + 1) * 44).min(130)];
+        let item_chunk = &ItemKind::ALL[batch_idx * 45..((batch_idx + 1) * 45).min(133)];
         for (i, &kind) in item_chunk.iter().enumerate() {
             let data = try_item_data_from_registry(kind, reg).unwrap();
             assert_eq!(data.kind, kind);

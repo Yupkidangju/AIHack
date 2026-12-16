@@ -40,7 +40,10 @@ use crate::llm::{
     transport::LlmResponseError,
 };
 use aihack_llm::worker::{LlmEnqueueError, RequestId};
+mod directory;
+mod motion;
 mod play_menu;
+use aihack_runtime::adapter::field::{Book, Pick, ResultInfo};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LlmUiStatus {
@@ -177,6 +180,16 @@ pub fn terminal_size_supported(width: u16, height: u16) -> bool {
 
 /// TUI adapter가 저장·새 run과 runtime 조회에 사용하는 경계다.
 pub trait TuiClient: GameClient {
+    fn controls(&mut self) -> Option<&mut SessionAdapter> {
+        None
+    }
+    fn auto_enabled(&self) -> bool {
+        false
+    }
+    fn book(&self) -> Book;
+    fn commit_rows(&mut self, rows: &[Pick]) -> Result<ResultInfo, &'static str>;
+    fn start_hero(&mut self, intent: aihack_ai_contract::CommandIntent, name: &str) -> bool;
+    fn hero_name(&self) -> Option<&str>;
     fn into_ui(self) -> Box<dyn TuiClient>
     where
         Self: Sized + 'static,
@@ -197,6 +210,18 @@ pub trait TuiClient: GameClient {
 }
 
 impl TuiClient for GameSession {
+    fn book(&self) -> Book {
+        self.directory("classic", 0)
+    }
+    fn commit_rows(&mut self, rows: &[Pick]) -> Result<ResultInfo, &'static str> {
+        self.execute_directory("classic", 0, rows)
+    }
+    fn start_hero(&mut self, intent: aihack_ai_contract::CommandIntent, name: &str) -> bool {
+        self.start_equipped(intent, name).accepted
+    }
+    fn hero_name(&self) -> Option<&str> {
+        self.hero_name()
+    }
     fn into_ui(self) -> Box<dyn TuiClient> {
         Box::new(SessionAdapter::from(self))
     }
@@ -229,6 +254,24 @@ fn slot_error(e: SlotError) -> GameError {
 }
 
 impl TuiClient for SessionAdapter {
+    fn controls(&mut self) -> Option<&mut SessionAdapter> {
+        Some(self)
+    }
+    fn auto_enabled(&self) -> bool {
+        self.progress().enabled
+    }
+    fn book(&self) -> Book {
+        self.directory("classic")
+    }
+    fn commit_rows(&mut self, rows: &[Pick]) -> Result<ResultInfo, &'static str> {
+        self.execute_directory("classic", rows)
+    }
+    fn start_hero(&mut self, intent: aihack_ai_contract::CommandIntent, name: &str) -> bool {
+        self.start_equipped(intent, name).accepted
+    }
+    fn hero_name(&self) -> Option<&str> {
+        self.hero_name()
+    }
     fn save_quick(&self, slots: &Slots) -> Result<(), GameError> {
         let version = slots.known(SlotId::Quick).map_err(slot_error)?;
         self.save(slots, SlotId::Quick, version.as_deref())
@@ -307,7 +350,13 @@ pub struct TuiApp {
     /// 턴이 진행될 때만 새 라벨을 수집한다.
     pub last_label_update_turn: u64,
     transition_gesture: TransitionGestureGate,
-    input_notice: Option<&'static str>,
+    motion_input: Option<String>,
+    count_input: Option<String>,
+    directory: Option<directory::Browser>,
+    input_notice: Option<String>,
+    manual_start: bool,
+    hero_name: String,
+    editing_name: Option<String>,
     creation_role: Option<aihack_ai_contract::Role>,
     creation_race: aihack_ai_contract::Race,
     creation_alignment: aihack_ai_contract::Alignment,
@@ -385,7 +434,13 @@ impl TuiApp {
             active_labels: Vec::new(),
             last_label_update_turn: 0,
             transition_gesture: TransitionGestureGate::default(),
+            motion_input: None,
+            count_input: None,
+            directory: None,
             input_notice: None,
+            manual_start: false,
+            hero_name: String::new(),
+            editing_name: None,
             creation_role: None,
             creation_race: aihack_ai_contract::Race::Human,
             creation_alignment: aihack_ai_contract::Alignment::Lawful,
@@ -719,6 +774,9 @@ impl TuiApp {
     }
 
     fn reset_transients(&mut self) {
+        self.count_input = None;
+        self.motion_input = None;
+        self.directory = None;
         self.input_notice = None;
         self.menu = None;
         if let Some(outstanding) = self.outstanding_llm_request.take() {
@@ -742,6 +800,9 @@ impl TuiApp {
         self.debug_observation_visible = false;
         self.active_labels.clear();
         self.last_label_update_turn = 0;
+        self.hero_name.clear();
+        self.manual_start = false;
+        self.editing_name = None;
         self.creation_role = None;
         self.creation_race = aihack_ai_contract::Race::Human;
         self.creation_alignment = aihack_ai_contract::Alignment::Lawful;
@@ -779,6 +840,72 @@ impl TuiApp {
     }
 
     // 키보드 필터와 마우스 적중 검사 전에 호출되므로 선택 상태를 변경하지 않는다.
+    /// 헤더 없는 이전 키 기록은 준비 턴까지 보존한다.
+    pub fn with_manual_start(mut self) -> Self {
+        self.manual_start = true;
+        self
+    }
+
+    fn identity(&self, obs: &Observation) -> String {
+        let Some(c) = obs.campaign.as_ref() else {
+            return String::new();
+        };
+        let role = c.role.display_name();
+        self.client
+            .hero_name()
+            .map_or_else(|| role.into(), |n| format!("{n} · {role}"))
+    }
+
+    fn status_identity(&self, obs: &Observation, width: u16) -> String {
+        let mut title = format!("STATUS {}", self.identity(obs));
+        if ratatui::text::Line::raw(&title).width() > usize::from(width) {
+            while !title.is_empty()
+                && ratatui::text::Line::raw(&title).width() >= usize::from(width)
+            {
+                aihack_runtime::creation::erase_last(&mut title);
+            }
+            title.push('…');
+        }
+        title
+    }
+
+    fn creation_lines(&self) -> Vec<String> {
+        let mut lines = render_panels::character_creation_lines_with_selection(
+            self.creation_role,
+            self.creation_race,
+            self.creation_alignment,
+        );
+        let role = self
+            .creation_role
+            .unwrap_or(aihack_ai_contract::Role::Knight);
+        if let Some((w, cap)) = aihack_runtime::creation::starting_load(role, self.creation_race) {
+            lines.push(format!("  Load {w}/{cap} · {} free", cap - w));
+        }
+        if self.manual_start {
+            lines.push("  [F3] Manual replay · AC 10 · no name".into());
+        } else if let Some(raw) = &self.editing_name {
+            lines.push(format!("  Name > {raw}_"));
+            lines.push(
+                if self.input_notice.is_some() {
+                    "  Invalid name: 1-12 letters/digits, spaces or hyphens"
+                } else {
+                    "  Enter: keep   Esc: discard   12 characters max"
+                }
+                .into(),
+            );
+        } else {
+            lines.push(format!(
+                "  [F2] Name: {}  [F3] Old replay",
+                if self.hero_name.is_empty() {
+                    role.display_name()
+                } else {
+                    &self.hero_name
+                }
+            ));
+        }
+        lines
+    }
+
     fn creation_candidate(&self, role: aihack_ai_contract::Role) -> UiCommandCandidate {
         use aihack_ai_contract::CommandIntent;
         if self.creation_role.is_some() {
@@ -802,10 +929,7 @@ impl TuiApp {
         }
     }
 
-    fn inventory_intent_for_letter(
-        &self,
-        letter: char,
-    ) -> Option<aihack_ai_contract::CommandIntent> {
+    fn inventory_candidate_for_letter(&self, letter: char) -> Option<UiCommandCandidate> {
         use aihack_ai_contract::{CommandIntent, InventoryAction, ItemKind};
 
         let observation = self.observation();
@@ -849,10 +973,9 @@ impl TuiApp {
                     aihack_ai_contract::ItemClass::Scroll
                     | aihack_ai_contract::ItemClass::Spellbook,
                 ) => CommandIntent::Read { item: item.item },
-                Some(aihack_ai_contract::ItemClass::Tool) => CommandIntent::Apply {
-                    item: item.item,
-                    direction: None,
-                },
+                Some(aihack_ai_contract::ItemClass::Tool) => {
+                    return play_menu::apply_candidate(&observation, item.item)
+                }
                 Some(
                     aihack_ai_contract::ItemClass::Wand
                     | aihack_ai_contract::ItemClass::Rock
@@ -868,7 +991,7 @@ impl TuiApp {
         observation
             .legal_actions
             .contains(&intent)
-            .then_some(intent)
+            .then_some(UiCommandCandidate::Command(intent))
     }
 
     fn cycle_focus(&mut self, backwards: bool) {
@@ -893,7 +1016,37 @@ impl TuiApp {
     }
 
     // 키·마우스·검증된 AI 제안을 같은 표시·라벨·거절 경로로 처리한다.
+    fn control(&mut self, action: &str) {
+        if let Some(client) = self.client.controls() {
+            self.input_notice = Some(match client.control(action) {
+                Ok(_) => client.progress().message,
+                Err(_) => "Unavailable here".into(),
+            });
+        }
+    }
+    pub fn advance_pending(&mut self) -> bool {
+        let Some(step) = self.client.controls().and_then(|c| c.progress().next) else {
+            return false;
+        };
+        self.control(&step);
+        true
+    }
     fn submit_ui_command(&mut self, intent: aihack_ai_contract::CommandIntent) -> bool {
+        use aihack_ai_contract::CommandIntent as C;
+        if !self.manual_start
+            && matches!(
+                intent,
+                C::StartCampaign { .. } | C::StartCampaignWithBuild { .. }
+            )
+        {
+            let accepted = self.client.start_hero(intent, &self.hero_name);
+            if accepted {
+                self.hero_name.clear()
+            } else {
+                self.input_notice = Some("Invalid build".into())
+            }
+            return accepted;
+        }
         let outcome = self.client.submit(intent);
         if intent == aihack_ai_contract::CommandIntent::ShowInventory && outcome.accepted {
             self.overlay = UiOverlay::Inventory;
@@ -904,7 +1057,7 @@ impl TuiApp {
             self.menu = None;
             if !outcome.accepted {
                 // 엔진 오류의 내부 좌표와 숨은 타일 이름은 로그에 전달하지 않는다.
-                self.input_notice = Some("Action rejected. No turn spent.");
+                self.input_notice = Some("Action rejected. No turn spent.".into());
             }
         }
         // 턴이 진행된 경우에만 새 자동 라벨을 수집한다.
@@ -930,7 +1083,13 @@ impl TuiApp {
                         )
                     })
             {
-                self.input_notice = Some("Search complete. Nothing new found.");
+                self.input_notice = Some("Search complete. Nothing new found.".into());
+            }
+        }
+        if let Some(client) = self.client.controls() {
+            let message = client.progress().message;
+            if !message.is_empty() {
+                self.input_notice = Some(message)
             }
         }
         outcome.accepted
@@ -1022,22 +1181,26 @@ impl TuiApp {
             }
             UiCommandCandidate::ShowMessages => {
                 let obs = self.observation();
-                let entries = obs
-                    .last_events
-                    .iter()
-                    .rev()
-                    .enumerate()
-                    .map(|(i, event)| play_menu::Entry {
-                        key: char::from(b'0' + i as u8),
-                        label: render_panels::event_line(event, obs.player.entity),
-                        candidate: UiCommandCandidate::CloseOverlay,
-                    })
-                    .collect();
-                self.menu = Some(play_menu::PlayMenu::new("Recent messages", entries));
+                let mut history = play_menu::history(&obs);
+                if obs.campaign.is_some() {
+                    history
+                        .title
+                        .push_str(&format!(" · {}", self.identity(&obs)))
+                }
+                self.menu = Some(history);
                 Ok(false)
             }
             UiCommandCandidate::ConfirmQuit => Ok(true),
             UiCommandCandidate::Command(intent) => {
+                // 마우스 이동 후보도 키보드와 동일한 공개 경계에서 차단한다.
+                if let aihack_ai_contract::CommandIntent::Move(dir) = intent {
+                    if let Some(reason) =
+                        aihack_runtime::adapter::move_block(&self.observation(), dir)
+                    {
+                        self.input_notice = Some(reason);
+                        return Ok(false);
+                    }
+                }
                 self.submit_ui_command(intent);
                 Ok(false)
             }
@@ -1162,10 +1325,14 @@ impl TuiApp {
                 Ok(false)
             }
             UiCommandCandidate::InventoryLetter(letter) => {
-                if let Some(intent) = self.inventory_intent_for_letter(letter) {
-                    if self.submit_ui_command(intent) {
-                        self.focused_panel = UiPanel::Map;
+                match self.inventory_candidate_for_letter(letter) {
+                    Some(UiCommandCandidate::Command(intent)) => {
+                        if self.submit_ui_command(intent) {
+                            self.focused_panel = UiPanel::Map;
+                        }
                     }
+                    Some(candidate) => return self.handle_candidate_owned(candidate),
+                    None => {}
                 }
                 Ok(false)
             }
@@ -1454,7 +1621,10 @@ impl TerminalSetupOps for CrosstermSetupOps<'_> {
     }
 
     fn enable_mouse_capture(&mut self) -> std::io::Result<()> {
-        self.stdout.execute(EnableMouseCapture).map(|_| ())
+        self.stdout
+            .execute(EnableMouseCapture)?
+            .execute(event::EnableFocusChange)
+            .map(|_| ())
     }
 
     fn hide_cursor(&mut self) -> std::io::Result<()> {
@@ -1470,7 +1640,10 @@ impl TerminalRestoreOps for CrosstermRestoreOps {
     }
 
     fn disable_mouse_capture(&mut self) -> std::io::Result<()> {
-        std::io::stdout().execute(DisableMouseCapture).map(|_| ())
+        std::io::stdout()
+            .execute(event::DisableFocusChange)?
+            .execute(DisableMouseCapture)
+            .map(|_| ())
     }
 
     fn disable_raw_mode(&mut self) -> std::io::Result<()> {
@@ -1597,12 +1770,14 @@ fn run_tui_with_service(
             let mut app =
                 TuiApp::new_with_llm_enabled(SessionAdapter::new(seed)?, ui_config, llm_enabled)
                     .with_save_directory(save_dir)?;
+            let mut last_step = std::time::Instant::now();
             loop {
                 app.poll_llm_response(&llm_service);
                 terminal.draw(|frame| render_frame(frame, &mut app))?;
                 let size = terminal.size()?;
                 if event::poll(Duration::from_millis(50))? {
                     let input_event = event::read()?;
+                    last_step = std::time::Instant::now();
                     let candidate =
                         runtime_event_to_candidate(input_event, size.width, size.height, &mut app);
                     if let Some(candidate) = candidate {
@@ -1613,6 +1788,12 @@ fn run_tui_with_service(
                     }
                 } else {
                     app.release_transition_gesture_on_idle();
+                    if last_step.elapsed() >= Duration::from_millis(180)
+                        && app.supports_terminal_size(size.width, size.height)
+                        && app.advance_pending()
+                    {
+                        last_step = std::time::Instant::now();
+                    }
                 }
             }
             Ok(())
@@ -1655,7 +1836,7 @@ pub fn render_frame(frame: &mut ratatui::Frame, app: &mut TuiApp) {
         RunState::Victory { final_score } => {
             frame.render_widget(
                 render_panels::ThemedTextPanel {
-                    title: "ASCENDED",
+                    title: &format!("ASCENDED {}", app.identity(&app.observation())),
                     lines: render_panels::victory_lines(final_score),
                     theme: app.theme(),
                 },
@@ -1663,7 +1844,11 @@ pub fn render_frame(frame: &mut ratatui::Frame, app: &mut TuiApp) {
             );
         }
     }
-    render_global_overlay(frame, size, app);
+    if let Some(browser) = &app.directory {
+        browser.draw(frame, size, app.theme());
+    } else {
+        render_global_overlay(frame, size, app);
+    }
 }
 
 fn render_title_screen(frame: &mut ratatui::Frame, size: Rect, theme: UiTheme) {
@@ -1681,11 +1866,7 @@ fn render_character_creation_screen(frame: &mut ratatui::Frame, size: Rect, app:
     frame.render_widget(
         render_panels::ThemedTextPanel {
             title: "Character Creation",
-            lines: render_panels::character_creation_lines_with_selection(
-                app.creation_role,
-                app.creation_race,
-                app.creation_alignment,
-            ),
+            lines: app.creation_lines(),
             theme: app.theme(),
         },
         size,
@@ -1741,7 +1922,15 @@ fn render_play_screen(frame: &mut ratatui::Frame, _size: Rect, app: &mut TuiApp)
         },
         layout.map,
     );
-    let mut status_lines = render_panels::hud_lines(&public.hud);
+    let status_title =
+        if layout.log.height <= 1 && !public.underfoot.is_empty() && public.overload.is_some() {
+            format!("Floor: {}", public.underfoot.join(", "))
+        } else if observation.campaign.is_some() {
+            app.status_identity(&observation, layout.status.width)
+        } else {
+            "STATUS".into()
+        };
+    let mut status_lines = render_panels::hud_lines(&public.hud, layout.status.width.into());
     status_lines.extend(
         render_panels::llm_status_lines(app.llm_status())
             .into_iter()
@@ -1749,33 +1938,43 @@ fn render_play_screen(frame: &mut ratatui::Frame, _size: Rect, app: &mut TuiApp)
     );
     frame.render_widget(
         render_panels::ThemedTextPanel {
-            title: "STATUS",
+            title: &status_title,
             lines: status_lines,
             theme: app.theme(),
         },
         layout.status,
     );
-    let mut command_lines = render_panels::command_lines(&observation, app.focused_panel());
-    command_lines[1] = render_panels::llm_footer_line(
-        app.llm_status(),
-        app.validated_decision.is_some(),
-        app.has_llm_result(),
+    let command_title = format!(
+        "COMMANDS | {}{}  # Index  : Here  ; Move  & Count ^ Redo @ Auto",
+        if app.client.auto_enabled() {
+            "Auto ON · "
+        } else {
+            ""
+        },
+        public.prayer
     );
+    let mut command_lines = render_panels::command_lines(&observation, app.focused_panel());
+    command_lines[1] = command_footer(app, layout, &observation);
     frame.render_widget(
         render_panels::ThemedTextPanel {
-            title: "COMMANDS",
+            title: &command_title,
             lines: command_lines,
             theme: app.theme(),
         },
         layout.command,
     );
     let mut lines = render_panels::log_lines(&observation, &app.narrative_lines());
-    if let Some(notice) = app.input_notice {
-        lines.insert(0, notice.into());
+    if let Some(notice) = &app.input_notice {
+        lines.insert(0, notice.clone());
     }
+    let log_title = if layout.log.height == 1 || public.underfoot.is_empty() {
+        "LOG".to_owned()
+    } else {
+        format!("LOG | Underfoot: {}", public.underfoot.join(", "))
+    };
     frame.render_widget(
         render_panels::ThemedTextPanel {
-            title: "LOG",
+            title: &log_title,
             lines,
             theme: app.theme(),
         },
@@ -1910,7 +2109,7 @@ fn render_game_over_screen(
     );
     frame.render_widget(
         render_panels::ThemedTextPanel {
-            title: "GAME OVER",
+            title: &format!("GAME OVER {}", app.identity(&observation)),
             lines,
             theme: app.theme(),
         },
@@ -2092,11 +2291,7 @@ fn modal_mouse_candidate(
                 None => role_candidate(Role::Knight),
             };
             (
-                render_panels::character_creation_lines_with_selection(
-                    app.creation_role,
-                    app.creation_race,
-                    app.creation_alignment,
-                ),
+                app.creation_lines(),
                 vec![
                     ("[1] Knight", role_candidate(Role::Knight)),
                     ("[2] Scout", role_candidate(Role::Scout)),
@@ -2191,6 +2386,51 @@ pub fn runtime_event_to_candidate(
     height: u16,
     app: &mut TuiApp,
 ) -> Option<UiCommandCandidate> {
+    if !matches!(&input_event, Event::Key(k) if k.kind==KeyEventKind::Release)
+        && !matches!(
+            input_event,
+            Event::FocusGained
+                | Event::Mouse(event::MouseEvent {
+                    kind: MouseEventKind::Moved | MouseEventKind::Up(_),
+                    ..
+                })
+        )
+    {
+        if let Some(c) = app.client.controls() {
+            if c.progress().next.is_some() {
+                c.interrupt();
+                app.input_notice = Some(c.progress().message);
+                if let Event::Mouse(mouse) = &input_event {
+                    if matches!(mouse.kind, MouseEventKind::Down(_))
+                        && app.supports_terminal_size(width, height)
+                        && rect_contains(compute_layout(width, height).map, mouse.column, mouse.row)
+                    {
+                        return None;
+                    }
+                }
+                if matches!(&input_event,Event::Key(k) if k.code==KeyCode::Esc || k.kind==KeyEventKind::Repeat)
+                {
+                    return None;
+                }
+            }
+        }
+        if !matches!(input_event, Event::Key(_)) && app.count_input.take().is_some() {
+            app.input_notice = Some("Count cancelled".into());
+        }
+    }
+    if matches!(input_event, Event::FocusLost | Event::Resize(..))
+        && app.motion_input.take().is_some()
+    {
+        app.input_notice = Some("Move cancelled".into());
+    }
+    // 문자로 보고된 조합키를 일반 행동으로 재해석하지 않는다.
+    // 단말의 전용 Tab·Enter·방향키와 Shift 문자는 원래 경로를 유지한다.
+    if matches!(&input_event,Event::Key(k) if matches!(k.code,KeyCode::Char(_))
+        && k.modifiers.intersects(event::KeyModifiers::CONTROL | event::KeyModifiers::ALT | event::KeyModifiers::SUPER | event::KeyModifiers::META | event::KeyModifiers::HYPER))
+    {
+        app.transition_gesture.playing_press = None;
+        return None;
+    }
     if !app.supports_terminal_size(width, height) {
         return match input_event {
             Event::Key(key) => {
@@ -2201,6 +2441,161 @@ pub fn runtime_event_to_candidate(
             }
             _ => None,
         };
+    }
+    let mut input_event = input_event;
+    if directory::shortcut(&mut input_event, app) {
+        return None;
+    }
+    if motion::intercept(app, &input_event, width, height) {
+        return None;
+    }
+    if app.run_state() == RunState::Playing
+        && app.overlay == UiOverlay::None
+        && app.directory.is_none()
+        && app.menu.is_none()
+        && app.soft_input.is_none()
+    {
+        if let Event::Key(k) = &input_event {
+            if k.kind == KeyEventKind::Press {
+                if let Some(mut value) = app.count_input.take() {
+                    match k.code {
+                        KeyCode::Esc => app.input_notice = Some("Count cancelled".into()),
+                        KeyCode::Char('S') => return Some(UiCommandCandidate::Save),
+                        code if value.ends_with('/') => {
+                            let action = match code {
+                                KeyCode::Char('.' | '5') => Some("Wait".into()),
+                                KeyCode::Char('s') => Some("Search".into()),
+                                _ => input::direction_key(code).map(|(_, dir)| format!("{dir:?}")),
+                            };
+                            if let Some(action) = action {
+                                app.control(&format!("count/{value}{action}"))
+                            } else {
+                                app.input_notice =
+                                    Some("Count cancelled · use a direction, . or s".into())
+                            }
+                        }
+                        KeyCode::Enter
+                            if (1..=2).contains(&value.len()) && !value.starts_with('0') =>
+                        {
+                            app.input_notice = Some(format!("Count {value} · move / . / s"));
+                            value.push('/');
+                            app.count_input = Some(value);
+                        }
+                        KeyCode::Enter => app.input_notice = Some("Count must be 1–99".into()),
+                        _ => {
+                            // 33번째 자리부터는 잘린 값을 유효한 횟수로 복구하지 않는다.
+                            if value.len() <= 32 {
+                                match k.code {
+                                    KeyCode::Char(ch @ '0'..='9') => value.push(ch),
+                                    KeyCode::Backspace => {
+                                        value.pop();
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            app.input_notice = Some(if value.len() > 32 {
+                                "Count too long · Enter or Esc to reset".into()
+                            } else if value.len() > 2 || value.starts_with('0') {
+                                "Count must be 1–99 · Backspace to edit".into()
+                            } else {
+                                format!("Count {value} · Enter")
+                            });
+                            app.count_input = Some(value);
+                        }
+                    }
+                    return None;
+                }
+                match k.code {
+                    KeyCode::Char('&') => {
+                        app.count_input = Some(String::new());
+                        app.input_notice = Some("Count 1–99 · Enter, then move / . / s".into());
+                        return None;
+                    }
+                    KeyCode::Char('@' | '^') => {
+                        app.control(if k.code == KeyCode::Char('@') {
+                            "auto"
+                        } else {
+                            "redo"
+                        });
+                        return None;
+                    }
+                    _ => {}
+                }
+            } else if app.count_input.is_some() {
+                return None;
+            }
+        }
+    }
+    if directory::intercept(&input_event, app, width, height) {
+        return None;
+    }
+    if app.run_state() == RunState::CharacterCreation {
+        if let Some(raw) = app.editing_name.as_mut() {
+            use aihack_runtime::creation::{erase_last, normalize_name};
+            match input_event {
+                Event::Key(key) if key.kind == KeyEventKind::Press => match key.code {
+                    KeyCode::Esc | KeyCode::Enter => {
+                        if key.code == KeyCode::Enter {
+                            if app.input_notice.as_deref() == Some("InvalidName") {
+                                return None;
+                            }
+                            let Ok(name) = normalize_name(raw) else {
+                                app.input_notice = Some("InvalidName".into());
+                                return None;
+                            };
+                            app.hero_name = name.unwrap_or_default();
+                        }
+                        app.editing_name = None;
+                        app.input_notice = None;
+                        app.transition_gesture.blocked = Some(KeyGesture::from_event(&key));
+                        app.transition_gesture.blocked_until =
+                            Some(app.clock.now() + TRANSITION_GESTURE_QUIET_WINDOW);
+                        app.transition_gesture.consecutive_idle_polls = 0;
+                    }
+                    KeyCode::Backspace => {
+                        erase_last(raw);
+                        app.input_notice = None;
+                    }
+                    KeyCode::Char(ch) if !ch.is_control() => {
+                        if raw.len() + ch.len_utf8() <= 384 {
+                            raw.push(ch);
+                            app.input_notice = None;
+                        } else {
+                            app.input_notice = Some("InvalidName".into());
+                        }
+                    }
+                    _ => {}
+                },
+                Event::Paste(text) => {
+                    if raw.len().saturating_add(text.len()) > 384 {
+                        app.input_notice = Some("InvalidName".into());
+                        return None;
+                    }
+                    let joined = format!("{raw}{text}");
+                    if normalize_name(&joined).is_ok() {
+                        *raw = joined;
+                        app.input_notice = None
+                    } else {
+                        app.input_notice = Some("InvalidName".into())
+                    }
+                }
+                _ => {}
+            }
+            return None;
+        }
+        if matches!(&input_event,Event::Key(k) if k.code==KeyCode::F(3)&&k.kind==KeyEventKind::Press)
+            && app.hero_name.is_empty()
+        {
+            app.manual_start = !app.manual_start;
+            return None;
+        }
+        if !app.manual_start
+            && matches!(&input_event,Event::Key(k) if k.code==KeyCode::F(2)&&k.kind==KeyEventKind::Press)
+        {
+            app.input_notice = None;
+            app.editing_name = Some(app.hero_name.clone());
+            return None;
+        }
     }
     if matches!(&input_event, Event::Mouse(_))
         && app.menu.is_none()
@@ -2341,9 +2736,14 @@ pub fn runtime_event_to_candidate(
         && app.ui_overlay() == &UiOverlay::None
         && app.soft_input().is_none()
     {
-        if let Some(notice) = input::unavailable_notice(key.code) {
-            app.input_notice = Some(notice);
-        }
+        let obs = app.observation();
+        app.input_notice = if let Some((_, dir)) = input::direction_key(key.code) {
+            aihack_runtime::adapter::move_block(&obs, dir)
+        } else if key.code == KeyCode::Char('p') {
+            Some(aihack_runtime::adapter::prayer_status(&obs))
+        } else {
+            input::unavailable_notice(key.code).map(str::to_owned)
+        };
     }
     filtered
 }
@@ -2389,6 +2789,27 @@ fn render_global_overlay(frame: &mut ratatui::Frame, size: Rect, app: &TuiApp) {
     );
 }
 
+// 표시와 클릭 판정에서 같은 행을 사용해 가려진 LLM 버튼이 작동하지 않게 한다.
+fn command_footer(app: &TuiApp, layout: TuiLayout, o: &Observation) -> String {
+    if let Some(load) = aihack_runtime::adapter::overload(o) {
+        return load;
+    }
+    if layout.log.height <= 1 {
+        let items = aihack_runtime::adapter::floor_items(o)
+            .enumerate()
+            .map(|(index, e)| aihack_runtime::adapter::floor_entry(index, e))
+            .collect::<Vec<_>>();
+        if !items.is_empty() {
+            return format!("Underfoot: {}", items.join(", "));
+        }
+    }
+    render_panels::llm_footer_line(
+        app.llm_status(),
+        app.validated_decision.is_some(),
+        app.has_llm_result(),
+    )
+}
+
 /// RunState에 따라 마우스 입력을 처리한다.
 fn map_mouse_event_for_state(
     event: UiInputEvent,
@@ -2404,11 +2825,7 @@ fn map_mouse_event_for_state(
         | RunState::Victory { .. } => None,
         _ => {
             if let UiInputEvent::MouseClick { column, row } = event {
-                let footer = render_panels::llm_footer_line(
-                    app.llm_status(),
-                    app.validated_decision.is_some(),
-                    app.has_llm_result(),
-                );
+                let footer = command_footer(app, layout, &app.observation());
                 if let Some(candidate) =
                     input::llm_footer_click_candidate(layout.command, column, row, &footer)
                 {

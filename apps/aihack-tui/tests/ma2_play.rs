@@ -87,7 +87,12 @@ fn start_with_keys(session: GameSession, keys: &[KeyCode]) -> (TuiApp, Arc<Clock
         clock.clone(),
     );
     for &code in keys {
-        timed_key(&mut app, &clock, 650, code, KeyEventKind::Press).unwrap();
+        let result = timed_key(&mut app, &clock, 650, code, KeyEventKind::Press);
+        if code == KeyCode::F(3) {
+            assert!(result.is_none())
+        } else {
+            result.unwrap();
+        }
     }
     (app, clock)
 }
@@ -833,6 +838,7 @@ fn p3_wield_hides_unseen_motion_in_log_history_and_llm() {
         GameSession::try_new(42).unwrap(),
         &[
             KeyCode::Enter,
+            KeyCode::F(3),
             KeyCode::Enter,
             KeyCode::Char('w'),
             KeyCode::Char('a'),
@@ -910,6 +916,7 @@ fn p5_hero_can_read_equipped_known_zero_in_list_actions_and_reload() {
         GameSession::try_new(42).unwrap(),
         &[
             KeyCode::Enter,
+            KeyCode::F(3),
             KeyCode::Char('1'),
             KeyCode::Char('w'),
             KeyCode::Char('a'),

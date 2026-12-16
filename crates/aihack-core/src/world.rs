@@ -31,6 +31,25 @@ pub fn is_zero_u32(value: &u32) -> bool {
     *value == 0
 }
 
+/// 생략된 값은 이전 생성 정책이다. 탑승 중에도 개체와 안장은 원래 저장소가 소유한다.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+// 구 저장의 묶음 전체 생략은 외부 필드에서 처리한다. 정책과 조우 표식은 누락을 허용하지 않는다.
+#[serde(deny_unknown_fields)]
+pub struct Abilities {
+    pub modern: bool,
+    pub awakened: bool,
+    pub mount: Option<(EntityId, EntityId)>,
+    #[serde(default)]
+    pub face: u8,
+    #[serde(default)]
+    pub wolf: u8,
+}
+impl Abilities {
+    pub fn empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// UI, content bootstrap, 파일 I/O와 분리된 게임 world의 저장 가능 상태다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorldState<E> {
@@ -61,6 +80,8 @@ pub struct WorldState<E> {
     pub intrinsic_resistances: Resistances,
     #[serde(default, skip_serializing_if = "StatusTimers::is_empty")]
     pub status_timers: StatusTimers,
+    #[serde(default, skip_serializing_if = "crate::world::Abilities::empty")]
+    pub abilities: crate::world::Abilities,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weapon_skills: BTreeMap<String, u8>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

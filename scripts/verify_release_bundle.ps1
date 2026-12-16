@@ -11,7 +11,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $OwnerApprovalId = 'AIHACK-OWNER-2026-07-20-NGPL-01'
-$ModificationNoticeId = 'AIHACK-MODIFICATIONS-2026-12-14-01'
+$ModificationNoticeId = 'AIHACK-MODIFICATIONS-2026-12-17-01'
 $ArchiveName = 'aihack-0.4.0-source.zip'
 $ChecksumNames = @(
     'aihack.exe',

@@ -1,5 +1,7 @@
 # V04-P4 명령 검증 대장
 
+후속 개발판의 [대상 지정 줍기](audit/audit_report_60_remediation.md)는 기존 Pickup에 추가로 PickupItem을 사용한다. 아래 43종과 이벤트 문자열은 최초 검증 당시 기록이다.
+
 2026-12-13 02:07 KST · Windows x64, main 8a7467b 위 미커밋 개발판 · 최초 구현 검증 기록
 
 [감사 46](audit/audit_report_46.md)에서 A41-IMP-01은 Verified로 종결했다. 아래 Drink와 Quaff는 서로 다른 캐릭터 상태의 독립 표본이다. 동일 저장에서 분수·싱크대와 물약 g를 함께 비교한 결과는 [시정 기록](audit/audit_report_46_remediation.md)에 있다. 당시 HOLD는 [재감사 47](audit/audit_report_47.md)에서 종결됐다.

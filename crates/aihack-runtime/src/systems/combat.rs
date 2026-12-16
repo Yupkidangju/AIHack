@@ -26,6 +26,17 @@ pub fn resolve_attack(
     attacker_id: EntityId,
     defender_id: EntityId,
 ) -> Option<AttackResolution> {
+    let weapon = world.inventory.equipped_melee;
+    resolve_with_hand(world, rng, attacker_id, defender_id, weapon)
+}
+
+pub(crate) fn resolve_with_hand(
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    attacker_id: EntityId,
+    defender_id: EntityId,
+    weapon: Option<EntityId>,
+) -> Option<AttackResolution> {
     let attacker = world.entities.get(attacker_id)?.clone();
     let defender_monster = world
         .entities
@@ -34,7 +45,11 @@ pub fn resolve_attack(
             Some((ActorKind::Monster(mk), _, _, _, _, alive)) if alive => Some(mk),
             _ => None,
         });
-    let mut profile = attack_profile_for(world, attacker_id, &attacker);
+    let mut profile = if attacker_id == world.player_id {
+        hand_profile(world, weapon)
+    } else {
+        attack_profile_for(world, attacker_id, &attacker)
+    };
     let mut extra_damage_bonus = 0_i16;
     let mut active_skill: Option<SkillCategory> = None;
     let mut active_drains_life = false;
@@ -46,7 +61,7 @@ pub fn resolve_attack(
                 .saturating_add(campaign.attributes.dex_hit_bonus());
             extra_damage_bonus =
                 extra_damage_bonus.saturating_add(campaign.attributes.melee_damage_bonus());
-            let cat = skills::melee_skill_category(world);
+            let cat = skills::melee_skill_category(world, weapon);
             active_skill = Some(cat);
             let rank = skills::current_rank(world, cat);
             if cat == SkillCategory::BareHands {
@@ -74,7 +89,7 @@ pub fn resolve_attack(
         {
             profile.hit_bonus = profile.hit_bonus.saturating_sub(4);
         }
-        if let Some(weapon_id) = world.inventory.equipped_melee {
+        if let Some(weapon_id) = weapon {
             if let Some(weapon) = world.entities.get(weapon_id) {
                 let enchant = i16::from(weapon.item_enchantment().unwrap_or(0));
                 let erosion = i16::from(weapon.item_erosion().unwrap_or(0));
@@ -207,18 +222,19 @@ pub fn attack_event(resolution: &AttackResolution) -> GameEvent {
     }
 }
 
+fn hand_profile(world: &GameWorld, weapon: Option<EntityId>) -> AttackProfile {
+    weapon
+        .and_then(|item| world.entities.item_data(item))
+        .and_then(|data| data.attack_profile)
+        .unwrap_or(UNARMED_ATTACK)
+}
 pub fn attack_profile_for(
     world: &GameWorld,
     attacker_id: EntityId,
     attacker: &Entity,
 ) -> AttackProfile {
     if attacker_id == world.player_id {
-        return world
-            .inventory
-            .equipped_melee
-            .and_then(|item| world.entities.item_data(item))
-            .and_then(|data| data.attack_profile)
-            .unwrap_or(UNARMED_ATTACK);
+        return hand_profile(world, world.inventory.equipped_melee);
     }
     attacker.natural_attack_profile().unwrap_or(UNARMED_ATTACK)
 }

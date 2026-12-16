@@ -10,6 +10,47 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 ## 한국어
 
+개발판 [GP-14](docs/gameplay/GP-14.md) · Classic과 Desktop에서 `#`을 열고 다음 명령을 입력한다. 대상을 고른 뒤 Classic은 `!`, Desktop은 Confirm selection으로 실행한다. Esc로 취소한다.
+
+- `Jump`는 기사와 수도승이 두 칸을 뛴다. `Teleport`는 Wizard의 무작위 이동 또는 전이 제어를 가진 영웅의 목적지 선택에 MP 5를 쓴다.
+- `Sit`으로 분수나 싱크에서 HP를 회복한다. 얼굴에 진흙이 묻으면 `Wipe`로 닦는다.
+- 상점에서 `Ride`를 열어 안장을 주문한다. 안장을 들고 길든 조랑말 옆에서 같은 명령으로 타거나 내린다. 갈등 상태에서는 탈 수 없다.
+- 새 캠페인에서 변신 물약으로 10턴간 늑대가 되면 `Monster`로 인접 적에게 포효한다. 기사와 사제는 `Turn`으로 인접 언데드를 퇴마한다. 게헨놈에서 깨어나는 데미리치는 퇴마에 저항한다.
+- 기존 저장과 equipped-v2 기록은 이전 생성·변신 규칙을 유지한다. 새로 시작한 장비 캠페인의 Headless 재생은 equipped-v3로 기록한다.
+
+개발판 [GP-13](docs/gameplay/GP-13.md) · Classic과 Desktop에서 `#`을 누른 후 명령 이름을 입력하고 Enter로 연다.
+
+- `Annotate`로 현재 층에 메모한다. `Call` 또는 `name`은 가방 속 한 물건, 미감정 외형 전체 또는 보이는 펫에 이름을 붙인다. 소지품은 Uncursed나 BUC?처럼 공개 상태로도 찾을 수 있다. Enter 또는 Apply로 확정하고, 빈 입력은 이름을 지운다. Esc는 취소한다. `Overview`·`Inventory`·`Nearby`에서 확인한다. 메모와 이름은 저장 파일에 평문으로 포함된다.
+- `Conduct`에서 금식과 직접 비살생 기록을 확인한다. 예전 저장은 과거 미상으로 표시한다. `History`는 제품 연혁, `Version`과 `Versionshort`는 버전 정보다. 이번 판의 메시지는 M으로 읽는다.
+- `Options`에서 자동 획득과 별칭 표시를 바꾼다. `Bindings`에서 지도에 쓰는 추가 키 `[ ] { } |` 중 하나를 지정한다. 원래 키는 항상 쓸 수 있다. 빈 입력으로 해제하고 Reset extra keys로 추가 키를 초기화한다. 변경 후 S로 게임을 저장한다.
+
+개발판 [GP-12](docs/gameplay/GP-12.md) · Classic과 Desktop에서 `#` 명령 사전을 열고 다음 이름을 검색한다.
+
+- `Order`는 캠페인 상점에서 22종을 주문한다. 미감정 물품은 외형과 가격을 보고 선택한다. 환각 물약은 속도와 혼란 물약을 `Dip`으로 혼합해 만든다.
+- `Force`는 곡괭이로 잠긴 문이나 지정한 상자를 강제로 연다. `Untrap`은 자물쇠 따개로 발견한 인접 함정이나 상자를 점검한다. 도구가 파손되거나 피해를 입을 수 있다.
+- `Rub`은 불이 꺼진 기름등의 연료 1을 써서 미감정 물건 하나를 조사한다. 세 도구 행동은 시도당 1턴이다. 실행 전 Esc로 취소한다.
+
+개발판에서 일반 저주 해제 두루마리와 주문은 실제 이도류 보조까지 해제한다. 보관 중인 보조·준비 묶음에는 축복된 두루마리가 필요하다. Headless에서 기록의 마지막 무턴 명령까지 확인하려면 `--policy replay-file --replay-in trace.jsonl --replay-all`을 사용한다. 목표 턴에서 멈추려면 기존 `--turns N`을 사용한다. 두 종료 옵션은 함께 지정할 수 없다.
+
+개발판 [GP-11](docs/gameplay/GP-11.md) · Classic과 Desktop 모두 `#` 명령 사전에서 아래 이름을 검색한다. 항목을 선택하고 Classic은 `!`, Desktop은 Confirm selection으로 확정한다.
+
+- `Equipment`에서 현재 부위·보조·준비를 확인한다. `Secondary`로 보조를 지정하고 `Swap`으로 교환한다. `Wield`의 Empty hands로 주무기를 내린다.
+- 한손 무기 두 개와 빈 방패 칸을 갖추고 `Twoweapon`을 켜면 첫 공격 후 상대가 살아 있고 양손을 계속 쓸 수 있을 때 한 턴에 두 번 판정한다.
+- 상점에서 룬 활과 룬 화살을 구매할 수 있다. `Quiver`는 묶음을 준비하고 `Fire`는 한 번에 한 개를 사용한다. 룬 활은 두 손을 쓰고 룬 화살과 짝을 이룬다. 돌 준비와 기존 `Throw`도 유지한다.
+- `Ring`은 반지의 손을 고른다. `Dress`는 망토 아래 몸통 장비를 바꾸고 `Takeoffall`은 겉부터 방어구와 장신구를 벗는다. 한 단계에 한 턴을 쓰며 Esc로 남은 단계를 취소한다.
+
+개발판 [GP-10](docs/gameplay/GP-10.md) · 지도에서 `;` 다음에 모드를 고르고 방향 키를 누르거나 인접 칸을 클릭한다. 방향을 기다릴 때 자기 칸이나 먼 칸을 클릭하면 턴을 쓰지 않고 취소한다. `r`은 직진, `q`는 자동 줍기 없이 직진, `u`는 갈림길에서 멈추기, `g`는 직진 가능한 갈림길 통과, `n`은 공격·교환·밀기·줍기 없이 한 걸음, `f`는 제자리 공격이다. 빈칸을 공격해도 한 턴이 든다. `;t` 뒤 지도 칸을 클릭하거나 `x,y`를 입력하고 Enter를 눌러 경로를 확인한다. Enter로 출발하고 Esc로 멈춘다. 경로가 막히면 목적지를 다시 고른다.
+
+개발판 [GP-9](docs/gameplay/GP-9.md) · 지도에서 `&` → 횟수(1~99) → Enter → 방향·대기(`.`)·탐색(`s`)으로 반복한다. 초과한 숫자는 Backspace로 수정하고 잘못된 값은 Enter로 거절한다. Esc로 취소하거나 진행을 멈춘다. `^`는 가능한 직전 행동을 한 번 다시 한다. `@`로 안전한 물건의 자동 획득을 켜거나 끈다. 기본은 꺼짐이며 켜면 한 묶음마다 한 턴이 든다. 용기·미확인 중량·외상은 직접 확인해 줍는다. 저장 후 남은 반복은 재개되지 않는다.
+
+개발판에서는 #으로 명령 사전을 열고 :으로 발밑을 조사합니다. 기존 ?는 현재 행동 목록입니다. Classic은 검색 후 Enter로 항목을 열고 수량을 먼저 입력한 뒤 Enter로 선택하고 !로 확정합니다. Desktop은 선택한 행의 개수를 편집하고 Confirm selection을 누릅니다. Esc로 취소합니다. 여러 물건은 한 행마다 시간이 흐르며 위험해지면 남은 선택이 취소됩니다.
+
+개발판 새 캠페인은 주무기와 방어구를 갖추고 시작합니다. 수도승은 맨손으로 시작합니다. 생성 화면에서 소지 무게와 여유를 확인하고 Classic은 F2, Desktop은 Hero name에서 이름을 선택 입력합니다. Enter로 편집을 마치고 Esc로 취소합니다. 빈칸이면 직업명을 표시합니다. 이름은 12글자까지이며 저장 파일에 평문으로 남습니다. 구판 수동 장착 키 기록은 이름을 비운 채 생성 화면에서 F3를 누른 뒤 재생하세요.
+
+개발판에서 이동이 막히면 보이는 벽·생물·소코반 구덩이와 과적 여부를 확인할 수 있다. 과적 중에도 길이 열린 인접 적은 공격할 수 있다. Desktop에서 검색 중 Esc를 누르면 검색어를 유지하고 지도에 초점이 돌아온다. Kit·Character 탭이 지도를 가리면 방향키와 대기 키로 턴을 소비하지 않는다. 지도로 돌아오면 키를 새로 누른다. 발밑에 여러 물건이 있으면 쉼표(,)로 고른다. Classic은 <와 >로 페이지를 넘기며 Desktop은 긴 목록에서 검색할 수 있다. 바닥 용기의 floor #N은 발밑 전체 목록에서 센 순번이다. 용기 안 물건을 고를 때 이 번호와 공개 상태, 묶음 수량을 확인한다. 물건을 먼저 고르는 명령은 문자 다음에 방향을 입력한다. 예를 들어 z → b → 숫자패드 1은 b 지팡이를 남서쪽으로 쓴다. p는 기도, Shift+P는 장신구 착용이다. Pray가 ready여도 wrath risk가 보이면 신벌을 받을 수 있다. 과적 중에도 위험을 표시한다. 신앙 대기가 끝나도 분노가 남으면 신벌 위험이 있다. 마비 중에는 마침표로 대기한다. Classic에서 상태가 넘치면 M으로 확인하고, Desktop에서는 메시지 위 상태 줄에 Tab이나 클릭으로 초점을 둔다. 좌우 화살표와 Home·End로 턴 소모 없이 탐색하고 Esc로 지도에 돌아간다. 발밑 목록에는 감정된 강화 수치가 +0까지 표시된다. 최근 기록(M)에서 구매·판매 수량, 교체하거나 벗은 장비, 변환 결과와 기도에 따른 운 변화를 확인할 수 있다. Classic은 긴 기록을 다음 줄에 이어 표시하며 < 와 > 로 페이지를 넘긴다.
+
+개발판에서 감정 두루마리는 r → 두루마리 문자 → 대상 문자, 침지는 v → 물건 문자 → 재료 문자 순서로 고른다. 소원 완드는 z 다음에 완드와 소원을, 주문은 Z 다음에 주문과 필요한 방향을 고른다. i로 가방을 열고 물건 행에서 명령을 고를 수도 있다. Desktop에서 ? 검색 후 Enter를 누르면 결과가 하나일 때 그 행을 선택한다. 여러 결과가 있거나 가방을 검색한 경우 첫 행에 초점이 가므로 확인 후 Enter를 누른다. 선택을 취소하려면 Esc를 누른다. 지도에서 내 칸을 클릭하면 한 턴 대기한다. Classic 옆 패널의 열쇠를 눌렀을 때 방향을 고를 수 있으면 문 방향이나 마침표(현재 위치)를 선택한다. Desktop에서 선택 중 창을 좁혀 원래 행이 가려지면 취소 후 보이는 지도나 활성 탭으로 초점이 돌아간다.
+
 Windows 11 x64에서 Classic은 aihack.exe, Desktop은 aihack-desktop.exe를 실행한다. Desktop은 Microsoft Edge WebView2 Runtime이 필요하다. 오프라인에서는 다른 PC에서 [Evergreen Standalone Installer x64](https://developer.microsoft.com/microsoft-edge/webview2/)를 준비하거나 Classic을 사용한다. 두 앱은 번갈아 같은 --save-dir을 지정하고 L로 불러온다. [패키지와 검증 조건](docs/V04_P10_RELEASE.md)을 참고한다. preview 파일은 검증용이다.
 
 캠페인에서 i → 가방 문자를 누르면 장비 위치와 확인된 강화·사용 횟수, 미결제 금액을 볼 수 있다. BUC?는 축복·저주 여부가 미확인이라는 뜻이다.
@@ -25,11 +66,31 @@ cargo run --locked -p aihack-headless --bin aihack-headless -- --seed 42 --turns
 
 ## English
 
+In a new campaign, use `#` for Jump, Teleport, Sit, Wipe, Ride, Monster and Turn. Order a saddle at a shop via Ride. Entering Gehennom can awaken a demilich. Older saves retain their original encounter policy.
+
+In the development build, open `#` for Annotate, Call, Conduct, History, Version, Versionshort, Options and Bindings. Save with S. Notes and aliases are plain text in the save file.
+
+Press # for the command directory, : to inspect your square, or ? for available actions. In Classic, search and press Enter, type a quantity before selecting with Enter, then confirm with !. On Desktop, edit quantities on selected rows and choose Confirm selection. Esc cancels. Bulk transfers use one turn per row and stop on danger.
+
+New development builds start campaigns with weapons and armor equipped. Monks fight unarmed. Check your load and enter an optional name with F2 in Classic or Hero name on Desktop. Enter finishes editing and Esc cancels. A blank name shows the class. Names of up to 12 characters are saved in plain text. For old manual equipment runs, leave the name blank and press F3 on the creation screen.
+
+In the development build, you can still attack an adjacent enemy while overloaded if the path is clear. In Desktop, Esc returns from search to the map without clearing the filter. Movement and wait keys are inactive while the map is hidden. Press a key again after returning to the map. Use comma to choose among items underfoot. In long lists, use < and > in Classic or search in Desktop. A container’s floor #N refers to its position in the full list underfoot. Select the item before its direction. When a key can target both a door and a chest, clicking its Classic side panel row opens a choice. Press the door direction or period for the chest here. A ready prayer (p) can still carry a risk of divine wrath, even when overloaded. Anger still matters after the timer expires. Wait with period during paralysis. Check M in Classic or focus the conditions above Messages in Desktop with Tab or a click. Use arrows, Home and End to scroll without spending a turn. Esc returns to the map. Pickup choices show known bonuses including +0. History (M) shows the quantities bought or sold, equipment changes, item transformations, and changes in luck from prayer.
+
 In campaign mode, press i and an inventory letter to inspect the equipped slot, known bonuses, remaining uses when known, and unpaid cost. BUC? means the blessing or curse is unknown.
 
 In the development build, press Enter at the title, then Enter or 1 for the 24-level Knight campaign, or 0 for the two-level legacy game. Rooms use dots and corridors use #. S/L saves or loads runtime/tui/quick-save.json. No autosave. Development build: arrows and keypad 789/46/123 move or choose a direction. 5 waits during play. Dim cells show remembered terrain. A ? marks a sensed creature. INSPECT shows relationships and M opens recent messages. In play, g drinks from a fountain or sink. In the q menu, 0 drinks water and g selects potion g if present. List keys select the current page only. Use PgUp/PgDn or the wheel. Containers and their contents use 1–9, then 0. Tauri v2.13 Desktop shares the Rust engine. Use I to inspect, +/− to zoom, and Pack to filter and select items. With no writable slot, cancel or load a game before starting. If you play without saving, quitting, returning to the title or loading a game loses progress. In Desktop, load existing or externally changed saves before writing to the same slot. After a temporary lock, refresh and retry. Loading replaces the current run. If both slots are protected, cancel or load an existing game before starting. Playing without saving loses progress on exit, return to title or load. Windows Desktop will require WebView2.
 
 ## 日本語
+
+新規キャンペーンでは `#` から Jump、Teleport、Sit、Wipe、Ride、Monster、Turn を選びます。鞍は店で Ride から注文します。ゲヘナでデミリッチが目覚めます。旧セーブでは従来の出現条件を維持します。
+
+開発版では `#` から Annotate、Call、Conduct、History、Version、Versionshort、Options、Bindings を開けます。S で保存します。メモと別名はセーブデータに平文で含まれます。
+
+開発版では # でコマンド検索、: で足元を調査、? で現在の行動を表示します。Classic は Enter で項目を開き、数量を入力して Enter で選択、! で確定します。Desktop は選択行の数量を編集し Confirm selection で確定します。Esc で取消。複数移動は一行ごとに時間が進み、危険時に中断します。
+
+開発版の新規キャンペーンでは武器と防具を装備して開始します。修道士は素手です。作成画面で重量を確認し、Classic は F2、Desktop は Hero name で名前を任意入力します。Enter で確定、Esc で取消。空欄では職業名を表示します。名前は最大12文字で平文保存します。旧版の手動装備の入力記録は空欄のまま F3 で再生します。
+
+開発版では足元の複数の品をコンマで選べます。品を選んでから方向を入力します。祈り（p）が可能でも神罰の危険があります。
 
 キャンペーンでは i の後に所持品の文字を押すと、装備部位、判明した強化値や残り使用回数、未払い額を確認できる。BUC? は祝福・呪いの状態が不明なことを示す。
 
@@ -37,11 +98,31 @@ In the development build, press Enter at the title, then Enter or 1 for the 24-l
 
 ## 繁體中文
 
+新戰役可在 `#` 選擇 Jump、Teleport、Sit、Wipe、Ride、Monster、Turn。可在商店透過 Ride 訂購馬鞍。進入地獄時可能喚醒半巫妖。舊存檔保留原本的生成規則。
+
+開發版可用 `#` 開啟 Annotate、Call、Conduct、History、Version、Versionshort、Options、Bindings。按 S 存檔。筆記和別名以明文儲存在存檔中。
+
+開發版按 # 搜尋指令，: 查看腳下，? 顯示可用行動。Classic 按 Enter 開啟項目，輸入數量再按 Enter 選取，按 ! 確認。Desktop 可編輯已選數量後按 Confirm selection。Esc 取消。批次移動每行一回合，遇險停止。
+
+開發版新戰役開始時已裝備武器與防具，武僧徒手。建立角色時可查看負重，按 Classic 的 F2 或使用 Desktop 的 Hero name 選填名字。Enter 確認，Esc 取消，留空顯示職業。名字最多 12 字，以明文存檔。重播舊版手動裝備操作時請留空並按 F3。
+
+開發版可用逗號選擇腳下的物品。先選物品再選方向。即使能祈禱（p），也可能受到神罰。
+
 戰役中按 i 再按物品字母，可查看裝備部位、已知強化值與剩餘使用次數及未付金額。BUC? 表示祝福或詛咒狀態未知。
 
 開發版在標題畫面按 Enter，再按 Enter 或 1 開始騎士 24 層戰役，按 0 進入舊版 2 層。房間用點、走廊用 # 表示。S/L 存取 runtime/tui/quick-save.json，無自動儲存。開發版支援方向鍵與數字鍵盤 789/46/123 移動及選擇方向，5 等待。記憶地形以暗色顯示，僅感知到的生物以 ? 顯示。INSPECT 顯示關係，M 查看訊息。遊戲中按 g 從噴泉或水槽喝水。q 清單中按 0 喝水，藥水用物品字母選擇。清單只接受目前頁面的按鍵。用 PgUp/PgDn 或滾輪換頁，容器與內容物用 1–9、0 選取。Tauri v2.13 Desktop 共用 Rust 引擎。按 I 調查、+/− 縮放，在 Pack 搜尋並選取物品。無可用存檔欄位時，可在開始前取消或載入舊檔。若不存檔，退出、返回標題或載入時會失去進度。桌面版需先載入既有或外部變更的存檔才能覆寫。暫時鎖定解除後可重新整理再試。載入將取代目前進度。兩個欄位皆受保護時，可在開始前取消或載入舊檔。若不存檔，退出、返回標題或載入時會失去進度。Windows 桌面版需要 WebView2。
 
 ## 简体中文
+
+新战役可在 `#` 选择 Jump、Teleport、Sit、Wipe、Ride、Monster、Turn。可在商店通过 Ride 订购马鞍。进入地狱时可能唤醒半巫妖。旧存档保留原来的生成规则。
+
+开发版可用 `#` 打开 Annotate、Call、Conduct、History、Version、Versionshort、Options、Bindings。按 S 保存。笔记和别名以明文保存在存档中。
+
+开发版按 # 搜索命令，: 查看脚下，? 显示可用操作。Classic 按 Enter 打开项目，输入数量再按 Enter 选择，按 ! 确认。Desktop 编辑所选数量后按 Confirm selection。Esc 取消。批量移动每行一回合，遇险停止。
+
+开发版新战役开始时已装备武器与防具，武僧徒手。创建角色时可查看负重，按 Classic 的 F2 或使用 Desktop 的 Hero name 选填名字。Enter 确认，Esc 取消，留空显示职业。名字最多 12 字，以明文存档。重放旧版手动装备操作时请留空并按 F3。
+
+开发版可用逗号选择脚下的物品。先选物品再选方向。即使能祈祷（p），也可能受到神罚。
 
 战役中按 i 再按物品字母，可查看装备部位、已知强化值与剩余使用次数及未付金额。BUC? 表示祝福或诅咒状态未知。
 

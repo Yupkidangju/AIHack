@@ -1,5 +1,7 @@
+import { Directory } from "./Directory";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   ChevronRight,
   Save,
@@ -27,6 +29,7 @@ import {
   useGame,
   shortcuts,
   moveKey,
+  steps,
   type Action,
   type Slot,
   type Row,
@@ -40,11 +43,21 @@ import {
   rowLabel,
   matchesSearch,
   Legend,
+  visibleMap,
   type Tab,
 } from "./Panels";
 import Dungeon from "./Dungeon";
+import {
+  catalogSelection,
+  commandMenu,
+  itemMenu,
+  type Choice,
+  type Menu,
+} from "./selection";
 
 type Dialog =
+  | "directory"
+  | "floor"
   | "guide"
   | "close"
   | "load"
@@ -62,12 +75,26 @@ function App() {
     busy,
     active,
     notice,
+    preferPrayer,
+    nextStep,
+    interrupt,
     tell,
     fault,
     recover,
   } = useGame();
   const v = g?.view;
-  const [creating, create] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [heroName, setHeroName] = useState("");
+  const beforeEdit = useRef("");
+  const create = (next: boolean) => {
+    if (!next) {
+      setHeroName("");
+      setManual(false);
+    }
+    if (next) tell("");
+    setCreating(next);
+  };
   const [role, choose] = useState(0),
     [seed, enter] = useState("42"),
     [race, setRace] = useState(""),
@@ -76,11 +103,14 @@ function App() {
     [area, pane] = useState("Map"),
     [looking, look] = useState(false);
   const [modal, show] = useState<Dialog>(null),
-    [selection, list] = useState<Action[]>([]),
-    [caption, title] = useState(""),
+    [selection, list] = useState<Menu>(),
     [match, find] = useState("");
   const [ask, confirm] = useState<Slot>();
   const hero = g?.builds?.[role];
+  const load = hero?.loads?.[hero.races.indexOf(race || hero.defaultRace)];
+  const identity = [g?.heroName, v?.hud.campaign?.role]
+    .filter(Boolean)
+    .join(" · ");
   const noSlot = !g?.slots?.some(writable);
   const canLoad = g?.slots?.some((s) => s.version && !s.error);
   const limit = g?.slots?.some((s) => s.error)
@@ -89,12 +119,21 @@ function App() {
   const end = v?.state === "Victory" || v?.state === "GameOver";
   const prompted = !!v?.prompt || v?.state === "MorePrompt";
   const log = useRef<HTMLDivElement>(null);
-  const mapFocus = () => document.querySelector("canvas")?.focus();
+  const mapFocus = () => visibleMap()?.focus();
+  const returnToMap = () => {
+    const canvas = visibleMap();
+    if (canvas) canvas.focus();
+    else pane("Map");
+  };
+  // 좁은 화면에서 Map 탭이 DOM에 반영된 뒤에만 초점을 옮긴다.
+  useLayoutEffect(() => {
+    if (area === "Map") mapFocus();
+  }, [area]);
   const slot = (id: string) => g?.slots?.find((s) => s.slotId === id);
   const quiet = () => {
     show(null);
     find("");
-    list([]);
+    list(undefined);
     confirm(undefined);
   };
   const close = () => {
@@ -111,19 +150,38 @@ function App() {
     pane("Kit");
     look(false);
   };
+  // 다음 프레임까지 미루면 뒤이은 검색 입력이나 Esc의 초점을 빼앗는다.
+  const pendingTabFocus = useRef(false);
+  const focusActiveTab = () =>
+    document
+      .querySelector<HTMLElement>('.inventory .nav button[aria-pressed="true"]')
+      ?.focus();
+  useLayoutEffect(() => {
+    if (!pendingTabFocus.current) return;
+    pendingTabFocus.current = false;
+    if (area === "Kit") focusActiveTab();
+  }, [area, tab]);
   const focusTab = (t: Tab) => {
+    if (area === "Kit" && tab === t) focusActiveTab();
+    else pendingTabFocus.current = true;
     chooseTab(t);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>(
-          ".inventory .list button,.inventory .nav button",
-        )
-        ?.focus(),
-    );
   };
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [v, notice]);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    // 공개 이력 순서를 보존하고 이번 기도 결과부터 보이게 한다.
+    const position = () => {
+      const prayer = el.querySelector<HTMLElement>("[data-prayer]");
+      el.scrollTop =
+        prayer && (!notice || preferPrayer)
+          ? Math.max(0, prayer.offsetTop - 2)
+          : el.scrollHeight;
+    };
+    position();
+    const resize = new ResizeObserver(position);
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [v, notice, preferPrayer]);
   useEffect(() => {
     if (v) {
       create(false);
@@ -148,13 +206,18 @@ function App() {
         ? { mode: "legacy", seed }
         : custom
           ? {
-              mode: "campaign",
+              mode: "equipped-v2",
+              heroName,
               role: b.role,
               seed,
               race: race || b.defaultRace,
               alignment: alignment || b.defaultAlignment,
             }
-          : { mode: "role", role: b.role, seed };
+          : { mode: "equipped-v2", heroName, role: b.role, seed };
+    if (manual && mode !== "legacy") {
+      payload.mode = custom ? "campaign" : "role";
+      delete payload.heroName;
+    }
     // Slot availability can change while the player edits the character.
     const current = await recover(false);
     if (!current || current.view) return;
@@ -186,27 +249,56 @@ function App() {
         : a.kind === "Move" && a.direction === direction,
     );
     if (a) submit(a);
-    else tell("That direction is unavailable.");
+    else tell(v?.blockedMoves[direction] ?? "That direction is unavailable.");
   }
-  function menu(name: string, actions: Action[]) {
-    if (!actions.length) {
-      tell("No available selection for " + name + ".");
+  function menu(next: Menu) {
+    if (!next.rows.length) {
+      tell("No available selection for " + next.title + ".");
       return;
     }
     open("menu");
-    title(name);
-    list(actions);
+    list(next);
+  }
+  // 같은 모달에서 단계만 바뀌면 호출 행의 복귀 위치는 그대로 둔다.
+  useLayoutEffect(() => {
+    if (selection)
+      document
+        .querySelector<HTMLElement>("dialog[open] .menulist .line:enabled")
+        ?.focus();
+  }, [selection]);
+  const topic = useRef<string | undefined>(undefined);
+  async function directory(floor = false, initial?: string) {
+    if (prompted || end || active.current) return;
+    topic.current = initial;
+    if (await send("submit", { picks: [] }))
+      open(floor ? "floor" : "directory");
+  }
+  function catalog() {
+    menu({
+      title: "Commands",
+      catalog: true,
+      rows: v!.actions.map((action) => ({ action })),
+    });
   }
   function item(i: Row) {
-    menu(
-      i.name,
-      v!.actions.filter((a) => a.letter === i.letter),
-    );
+    menu(itemMenu(v!, i));
+  }
+  function run(next: Menu | Action) {
+    if ("rows" in next) menu(next);
+    else submit(next);
+  }
+  function fromCatalog(a: Action) {
+    run(catalogSelection(v!, a));
+  }
+  function chooseRow(row: Choice) {
+    if ("next" in row) menu(row.next);
+    else if (selection?.catalog) fromCatalog(row.action);
+    else submit(row.action);
   }
   function command(kind: string) {
-    const all = v!.actions.filter((a) => a.kind === kind);
-    if (all.length === 1 && !all[0].letter && !all[0].direction) submit(all[0]);
-    else menu(kind, all);
+    const next = commandMenu(v!, kind);
+    if (kind === "Pray" && "rows" in next && !next.rows.length) tell(v!.prayer);
+    else run(next);
   }
   function slotAction(type: "load" | "save", s: Slot) {
     if (s.error) {
@@ -225,8 +317,242 @@ function App() {
       },
     );
   }
-  useEffect(() => {
+  // 지도에서 시작한 누름만 반복한다. 검색·조사·모달의 키는 복귀 후 이어지지 않는다.
+  const motion = useRef<string | null>(null);
+  const countInput = useRef<string | null>(null);
+  const saveWhenReady = useRef(false);
+  const quickSave = () => {
+    const s = slot("quick");
+    if (s && !s.writeProtected) slotAction("save", s);
+    else open("save");
+  };
+  const control = (action: string) =>
+    send("submit", { actionId: "flow:" + action, choice: null });
+  const previewTravel = (coords: string) => {
+    motion.current = "t" + coords + "/";
+    void control("preview/" + coords);
+  };
+  // pointerdown과 click 사이에 취소가 들어와도 같은 누름을 일반 이동으로 해석하지 않는다.
+  const mapPress = useRef<"motion" | "stop" | null>(null);
+  function motionClick(pos: { x: number; y: number } | null, dir?: string) {
+    const press = mapPress.current;
+    mapPress.current = null;
+    if (press === "stop") return true;
+    const mode = motion.current;
+    if (mode === null) return press === "motion";
+    if (active.current) return true;
+    if (!pos || !mode) movementKey("Escape", undefined);
+    else if (mode.startsWith("t")) previewTravel(pos.x + "," + pos.y);
+    else movementKey("", dir);
+    return true;
+  }
+
+  function movementKey(key: string, dir: string | undefined) {
+    const value = motion.current;
+    motion.current = null;
+    if (value === null) {
+      motion.current = "";
+      tell("r Run · q Quiet · u Rush · g Go · n Step · f Fight · t Travel");
+    } else if (key === "Escape") tell("Move cancelled");
+    else if (key === "S") quickSave();
+    else if (value === "") {
+      const modes: Record<string, string> = {
+        r: "run",
+        q: "quiet",
+        u: "rush",
+        g: "go",
+        n: "nopickup",
+        f: "fight",
+      };
+      if (key === "t") {
+        motion.current = "t";
+        tell("Travel · click map or enter x,y");
+      } else if (Object.hasOwn(modes, key)) {
+        motion.current = modes[key];
+        tell(modes[key] + " · direction or Esc");
+      } else tell("Move cancelled");
+    } else if (value.startsWith("t")) {
+      const coords = value.slice(1);
+      if (key === "Enter" && coords.endsWith("/"))
+        void control("move/travel/" + coords.slice(0, -1));
+      else if (key === "Enter" && /^[0-9]{1,5},[0-9]{1,5}$/.test(coords))
+        previewTravel(coords);
+      else if (key === "Backspace" || /^[0-9,]$/.test(key)) {
+        const raw = coords.replace(/\/$/, "");
+        const next = key === "Backspace" ? raw.slice(0, -1) : raw + key;
+        motion.current = "t" + next.slice(0, 12);
+        tell("Travel x,y · " + motion.current.slice(1) + " · Enter");
+      } else tell("Travel cancelled");
+    } else if (dir && dir !== "Wait") void control("move/" + value + "/" + dir);
+    else tell("Move cancelled · direction required");
+  }
+  const timer = useRef<number | undefined>(undefined);
+  function cancelSteps() {
+    window.clearTimeout(timer.current);
+    interrupt();
+    countInput.current = null;
+    motion.current = null;
+  }
+  useLayoutEffect(() => {
+    const stop = (event?: Event) => {
+      if (event?.type === "pointerdown") {
+        mapPress.current = null;
+        if (event.target === visibleMap()) {
+          if (motion.current !== null) {
+            mapPress.current = "motion";
+            return;
+          }
+          if (nextStep || active.current) mapPress.current = "stop";
+        }
+      }
+      if (nextStep || countInput.current !== null || motion.current !== null)
+        tell("Stopped");
+      cancelSteps();
+    };
+    const resize = () => {
+      if (!visibleMap()) stop();
+    };
+    const focus = (e: FocusEvent) => {
+      if (e.target !== visibleMap()) stop();
+    };
+    window.addEventListener("blur", stop);
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("focusin", focus);
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("focusin", focus);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", stop);
+    };
+  });
+  useLayoutEffect(() => {
+    if (fault || !v) {
+      saveWhenReady.current = false;
+      return;
+    }
+    if (busy) return;
+    if (saveWhenReady.current) {
+      saveWhenReady.current = false;
+      quickSave();
+      return;
+    }
+    if (!nextStep) return;
+    if (
+      modal ||
+      prompted ||
+      end ||
+      looking ||
+      !visibleMap() ||
+      document.hidden
+    ) {
+      cancelSteps();
+      return;
+    }
+    timer.current = window.setTimeout(() => {
+      if (!active.current && visibleMap() && !document.hidden)
+        void control(nextStep);
+    }, 180);
+    return () => window.clearTimeout(timer.current);
+  }, [
+    nextStep,
+    busy,
+    fault,
+    modal,
+    prompted,
+    end,
+    looking,
+    area,
+    g?.sessionId,
+  ]);
+  const heldMove = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const clear = () => {
+      heldMove.current = null;
+    };
+    const release = (e: KeyboardEvent) => {
+      if (heldMove.current === e.code) clear();
+    };
+    const checkMap = () => {
+      if (!visibleMap()) clear();
+    };
+    clear();
+    window.addEventListener("resize", checkMap);
+    window.addEventListener("keyup", release);
+    window.addEventListener("blur", clear);
+    window.addEventListener("focusin", clear);
+    return () => {
+      window.removeEventListener("resize", checkMap);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", clear);
+      window.removeEventListener("focusin", clear);
+    };
+  }, [g?.sessionId, modal, looking, prompted, end, creating, area]);
+
+  function navigateConditions(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.nativeEvent.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+    const dir = moveKey(e.nativeEvent);
+    if (e.key !== "Escape" && !dir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    heldMove.current = null;
+    const strip = e.currentTarget;
+    switch (e.key) {
+      case "Escape":
+        look(false);
+        returnToMap();
+        return;
+      case "Home":
+        strip.scrollLeft = 0;
+        return;
+      case "End":
+        strip.scrollLeft = strip.scrollWidth;
+        return;
+      case "PageUp":
+      case "PageDown":
+        strip.scrollLeft += (e.key === "PageUp" ? -1 : 1) * strip.clientWidth;
+        return;
+    }
+    // 방향 별칭도 같은 행 안에서만 이동한다. 대기는 스크롤 없이 소비한다.
+    const step = steps[dir];
+    if (step) strip.scrollLeft += (step[0] || step[1]) * 64;
+  }
+
+  // 새 턴이 화면에 보이기 전에 같은 리비전의 입력 후보로 교체한다.
+  useLayoutEffect(() => {
     const keydown = (e: KeyboardEvent) => {
+      if (!e.repeat) {
+        heldMove.current = null;
+        if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
+          if (nextStep || active.current) {
+            if (
+              active.current &&
+              e.shiftKey &&
+              e.key.toLowerCase() === "s" &&
+              !modal &&
+              !prompted &&
+              !end &&
+              v
+            )
+              saveWhenReady.current = true;
+            cancelSteps();
+            if (e.key === "Escape") {
+              e.preventDefault();
+              tell("Stopped");
+              return;
+            }
+          }
+        }
+      } else if (
+        nextStep ||
+        countInput.current !== null ||
+        motion.current !== null
+      ) {
+        e.preventDefault();
+        return;
+      }
       if (
         e.defaultPrevented ||
         e.isComposing ||
@@ -238,7 +564,7 @@ function App() {
         fault
       )
         return;
-      const key =
+      let key =
           e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key,
         dir = moveKey(e);
       if (
@@ -248,25 +574,111 @@ function App() {
         if (!modal && key === "Escape") {
           e.preventDefault();
           if (creating) create(false);
-          else mapFocus();
+          else returnToMap();
         }
         return;
       }
-      if (e.repeat && (!dir || modal || prompted || !v || end)) return;
+      if (e.repeat && (!dir || modal || prompted || !v || end)) {
+        e.preventDefault();
+        return;
+      }
       if (modal) {
         if (modal === "menu" && key !== "Enter") {
-          const matches = choices.filter(
-            (a) => a.letter === key || a.direction === dir,
+          const rows = choices.filter((row) =>
+            row.direction ? row.direction === dir : row.key === key,
           );
-          if (matches.length === 1) {
+          if (rows.length === 1) {
             e.preventDefault();
-            submit(matches[0]);
-          } else if (matches.length > 1) {
-            e.preventDefault();
-            list(matches);
-            find("");
+            chooseRow(rows[0]);
           }
         }
+        return;
+      }
+      const extra = g.progress?.shortcuts?.[key];
+      if (
+        typeof extra === "string" &&
+        !prompted &&
+        !looking &&
+        !end &&
+        v &&
+        e.target === visibleMap() &&
+        !e.code.startsWith("Numpad") &&
+        countInput.current === null &&
+        motion.current === null
+      ) {
+        e.preventDefault();
+        if (extra.startsWith("#")) {
+          void directory(false, extra.slice(1));
+          return;
+        }
+        key = extra;
+        dir = key === "." ? "Wait" : "";
+      }
+      if (
+        !end &&
+        !prompted &&
+        !looking &&
+        v &&
+        visibleMap() &&
+        countInput.current === null &&
+        (key === ";" || motion.current !== null)
+      ) {
+        e.preventDefault();
+        movementKey(key, dir);
+        return;
+      }
+      if (
+        !end &&
+        !prompted &&
+        !looking &&
+        v &&
+        visibleMap() &&
+        (countInput.current !== null || ["&", "^", "@"].includes(key))
+      ) {
+        e.preventDefault();
+        const value = countInput.current;
+        if (value === null) {
+          if (key === "&") {
+            countInput.current = "";
+            tell("Count 1–99 · Enter, then move / . / s");
+          } else void control(key === "@" ? "auto" : "redo");
+        } else if (key === "Escape") {
+          countInput.current = null;
+          tell("Count cancelled");
+        } else if (key === "S") {
+          countInput.current = null;
+          quickSave();
+        } else if (value.endsWith("/")) {
+          countInput.current = null;
+          const action = dir || (key === "s" ? "Search" : "");
+          if (action) void control("count/" + value + action);
+          else tell("Count cancelled · use a direction, . or s");
+        } else if (key === "Enter" && /^[1-9][0-9]?$/.test(value)) {
+          countInput.current = value + "/";
+          tell("Count " + value + " · move / . / s");
+        } else if (key === "Enter") {
+          countInput.current = null;
+          tell("Count must be 1–99");
+        } else {
+          // 33번째 자리부터는 잘린 접두부를 실행하지 않고 취소만 허용한다.
+          const digits =
+            value.length > 32
+              ? value
+              : key === "Backspace"
+                ? value.slice(0, -1)
+                : /^[0-9]$/.test(key)
+                  ? value + key
+                  : value;
+          countInput.current = digits;
+          tell(
+            digits.length > 32
+              ? "Count too long · Enter or Esc to reset"
+              : digits.length > 2 || digits.startsWith("0")
+                ? "Count must be 1–99 · Backspace to edit"
+                : "Count " + digits + " · Enter",
+          );
+        }
+
         return;
       }
       if (key === "Enter" && e.target instanceof HTMLButtonElement) return;
@@ -276,7 +688,10 @@ function App() {
           if (creating) build(role);
           else create(true);
         } else if (creating && key === "Escape") create(false);
-        else if (creating && key === "0") build(0, "legacy");
+        else if (creating && key === "F3" && !heroName) {
+          e.preventDefault();
+          setManual(!manual);
+        } else if (creating && key === "0") build(0, "legacy");
         else if (creating && /^[1-9]$/.test(key)) {
           void build(+key - 1, "role");
         } else if (key === "L") open("load");
@@ -298,6 +713,11 @@ function App() {
         }
         return;
       }
+      if (!end && (key === "#" || key === ":")) {
+        e.preventDefault();
+        void directory(key === ":");
+        return;
+      }
       if (key === "Q" || (end && key === "N")) {
         open("close");
         return;
@@ -316,18 +736,21 @@ function App() {
       }
       if (dir) {
         e.preventDefault();
+        if (!visibleMap()) {
+          heldMove.current = null;
+          return;
+        }
+        if (e.repeat && heldMove.current !== e.code) return;
+        heldMove.current = e.code;
         move(dir);
       } else if (key === "S") {
-        const s = slot("quick");
-        if (s && !s.writeProtected) slotAction("save", s);
-        else open("save");
+        quickSave();
       } else if (key === "i" || key === "C") focusTab("Pack");
       else if (key === "I") {
         pane("Map");
         look(true);
-      } else if (key === "Z") focusTab("Spells");
-      else if (key === "M") open("history");
-      else if (key === "?") menu("Commands", v.actions);
+      } else if (key === "M") open("history");
+      else if (key === "?") catalog();
       else if (key === "Escape") {
         pane("Map");
         mapFocus();
@@ -347,9 +770,10 @@ function App() {
     create(true);
     tell("");
   }
-  const choices = selection.filter((a) =>
-    matchesSearch(rowLabel(v!, a), match),
-  );
+  const label = (row: Choice) =>
+    "action" in row ? rowLabel(v!, row.action) : row.label;
+  const choices =
+    selection?.rows.filter((row) => matchesSearch(label(row), match)) ?? [];
   const dialog = fault ? (
     <Modal title="Session paused">
       <div className="dialogbody">
@@ -365,6 +789,23 @@ function App() {
         </button>
       </div>
     </Modal>
+  ) : (modal === "directory" || modal === "floor") && g?.directory ? (
+    <Directory
+      initial={topic.current}
+      maxPicks={g.directory.max_picks}
+      pages={g.directory.pages}
+      floor={modal === "floor"}
+      close={close}
+      edit={(spec) => {
+        flushSync(quiet);
+        void send("submit", { actionId: "journal:" + spec, choice: null });
+      }}
+      execute={(picks) => {
+        // 호출 버튼으로의 모달 초점 복귀를 끝낸 뒤에만 새 실행을 시작한다.
+        flushSync(quiet);
+        void send("submit", { picks });
+      }}
+    />
   ) : modal && typeof modal === "object" ? (
     <Modal key="no-slot" title="No writable save slot" close={close}>
       <div className="dialogbody save-limit">
@@ -395,6 +836,11 @@ function App() {
     </Modal>
   ) : modal === "guide" ? (
     <Modal title="Field guide" close={close}>
+      <p>
+        ; then r run / q quiet / u rush / g go / n step / f fight + direction, t
+        travel · &amp; count → Enter → move / . / s · ^ redo · @ auto pickup (1
+        turn per item) · Esc stop
+      </p>
       <Guide />
     </Modal>
   ) : modal === "close" ? (
@@ -462,6 +908,8 @@ function App() {
                 <span>
                   <strong>
                     {s.slotId === "quick" ? "Quick save" : "Alternate"}
+                    {s.heroName && " · " + s.heroName}
+                    {s.role && " · " + s.role}
                   </strong>
                   <small>
                     {s.error
@@ -516,28 +964,51 @@ function App() {
     </Modal>
   ) : modal === "history" && v ? (
     <Modal title="Message history" close={close}>
+      {identity && <strong>{identity}</strong>}
       <div className="history">
         {v.log.map((s, i) => (
           <p key={i}>{s}</p>
         ))}
       </div>
     </Modal>
-  ) : modal === "menu" && v ? (
-    <Modal title={caption} close={close}>
+  ) : modal === "menu" && v && selection ? (
+    <Modal title={selection.title} close={close}>
       <div className="dialogbody">
-        {selection.length > 9 && (
+        {selection.rows.length > 9 && (
           <input
             placeholder="Filter commands…"
             aria-label="Filter commands"
             value={match}
             onChange={(e) => find(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              if (e.repeat) return;
+              if (match.trim() && choices.length === 1) chooseRow(choices[0]);
+              else
+                e.currentTarget.parentElement
+                  ?.querySelector<HTMLElement>(".line:enabled")
+                  ?.focus();
+            }}
           />
         )}
         <div className="menulist">
-          {choices.map((a) => (
-            <button key={a.actionId} className="line" onClick={() => submit(a)}>
-              {rowLabel(v, a)}
-              {a.letter ? <kbd>{a.letter}</kbd> : <ChevronRight />}
+          {selection.catalog &&
+            !v.actions.some((a) => a.kind === "Pray") &&
+            matchesSearch(v.prayer, match) && (
+              <button className="line" disabled>
+                {v.prayer}
+              </button>
+            )}
+          {choices.map((row, index) => (
+            <button
+              key={"action" in row ? row.action.actionId : row.label + row.key}
+              data-initial={index === 0 ? true : undefined}
+              className="line"
+              onClick={() => chooseRow(row)}
+            >
+              {label(row)}
+              {row.key ? <kbd>{row.key}</kbd> : <ChevronRight />}
             </button>
           ))}
         </div>
@@ -659,6 +1130,46 @@ function App() {
                     ))}
                   </div>
                   <label>
+                    {manual
+                      ? "Manual replay · F3 to exit"
+                      : "Hero name (optional)"}
+                    <input
+                      disabled={manual}
+                      aria-label="Hero name"
+                      autoComplete="off"
+                      value={heroName}
+                      placeholder={hero.role}
+                      onFocus={() => {
+                        beforeEdit.current = heroName;
+                      }}
+                      onChange={(e) => {
+                        tell("");
+                        setHeroName(e.target.value);
+                      }}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === "Enter" || e.key === "Escape") {
+                          e.preventDefault();
+                          if (e.key === "Escape")
+                            setHeroName(beforeEdit.current);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                  </label>
+                  {notice && (
+                    <div className="warn" role="status">
+                      {notice}
+                    </div>
+                  )}
+                  {load && (
+                    <div className="starting-load">
+                      Load {load[0]}/{load[1]} · {load[1] - load[0]} free
+                      {!heroName && !manual && " · F3 old replay"}
+                    </div>
+                  )}
+                  <label>
                     World seed
                     <div className="seed">
                       <input
@@ -730,7 +1241,7 @@ function App() {
               </span>
               <span>Turn-based roguelike</span>
             </footer>
-            {notice && (
+            {!creating && notice && (
               <div className="toast" role="status">
                 {notice}
               </div>
@@ -741,7 +1252,9 @@ function App() {
             <header>
               <div className="brand">
                 <Crest />
-                AIHack
+                <span className="hero-identity" title={identity}>
+                  {identity || "AIHack"}
+                </span>
               </div>
               <div className="turn">
                 <Clock />
@@ -783,14 +1296,30 @@ function App() {
               <Hero v={v} />
               <div className="center">
                 <Dungeon
+                  motionClick={motionClick}
                   map={v.map}
                   level={v.level}
                   looking={looking}
                   setLooking={look}
                   move={move}
                 />
+                {v.underfoot.length > 0 && (
+                  <div className="underfoot" aria-label="Underfoot">
+                    <button onClick={() => command("Pickup")}>
+                      Underfoot: {v.underfoot.join(" · ")}
+                    </button>
+                  </div>
+                )}
                 <div className="toolbar">
-                  <button onClick={() => menu("Commands", v.actions)}>
+                  <button
+                    className="index-open"
+                    aria-label="Command directory"
+                    title="Directory (#) · Underfoot (:)"
+                    onClick={() => void directory()}
+                  >
+                    #
+                  </button>
+                  <button onClick={catalog}>
                     <Compass />
                     Commands<kbd>?</kbd>
                   </button>
@@ -813,7 +1342,7 @@ function App() {
                 v={v}
                 tab={tab}
                 select={chooseTab}
-                submit={submit}
+                submit={fromCatalog}
                 detail={item}
               />
             </div>
@@ -823,20 +1352,39 @@ function App() {
                   <ScrollText />
                   Messages
                 </h2>
+                <span className="prayer">
+                  {g?.progress?.enabled ? "Auto ON · " : ""}
+                  {v.prayer}
+                </span>
                 <button onClick={() => open("history")}>
                   History <kbd>M</kbd>
                   <ChevronRight />
                 </button>
               </div>
+              {v.hud.conditions.length > 0 && (
+                <div
+                  className="conditions"
+                  role="status"
+                  aria-label="Current conditions"
+                  aria-description="Use arrows, Home or End to scroll. Escape returns to the map."
+                  onKeyDown={navigateConditions}
+                  tabIndex={0}
+                >
+                  {v.hud.conditions.map((effect) => effect.label).join(" · ")}
+                </div>
+              )}
               <div ref={log} className="feed" role="log">
-                {v.log
-                  .filter((l) => !l.startsWith(". turn"))
-                  .slice(-5)
-                  .map((line, i) => (
-                    <div className={line.startsWith("!") ? "warn" : ""} key={i}>
+                {v.log.map((line, i) =>
+                  line.startsWith(". turn") ? null : (
+                    <div
+                      className={line.startsWith("!") ? "warn" : ""}
+                      key={i}
+                      data-prayer={i === v.prayerLogIndex || undefined}
+                    >
                       {line}
                     </div>
-                  ))}
+                  ),
+                )}
                 {notice && (
                   <div className="notice" role="status">
                     {notice}
@@ -848,11 +1396,14 @@ function App() {
               <button onClick={() => open("guide")} aria-label="Map legend">
                 <Legend />
               </button>
-              <span>{busy ? "Resolving…" : "Your turn"}</span>
+              <span className={v.overload ? "overloaded" : undefined}>
+                {v.overload ?? (busy ? "Resolving…" : "Your turn")}
+              </span>
             </footer>
             {end && (
               <div className="ending">
                 <h1>{v.state === "Victory" ? "Ascended" : "Game over"}</h1>
+                <p>{identity}</p>
                 <p>Score {v.score}</p>
                 <button onClick={() => open("close")}>Return to title</button>
               </div>

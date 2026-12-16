@@ -196,6 +196,7 @@ P1–P6 캠페인 위에 제단·마나(MP)/주문, 시드별 미식별 외형·
 - **DEF-08 (`aihack-content` 레벨 로더 보완)**: `item_id`/`item_kind_from_id` 단일 매핑으로 24종 아이템을 공유해 P5/P6 8종 누락을 제거하고 `level_tile_overrides()`에 `"locked"` 문 및 `"dart"`/`"bear"` 함정을 추가한다.
 - **DEF-09 (Dead state 정리)**: `character_creation_lines()`의 정적 `Strength: 10`/`Dexterity: 10`·`AC: 0`을 실제 스탯·역할·`AC: 10`으로 정리하고 `log_lines()`에 `hallucination_message` 출력을 연결한다(`hallucinating` 유발원과 `damage_reduction` 확장은 `P8/P9` 보류 명시).
 - **DEF-10 (두루마리 BUC 분기·대상 지정 감정)**: `EnchantWeapon`/`EnchantArmor`(`Cursed` `-1`·저주, `Uncursed` `+1`·해저주, `Blessed` `+1..=+2` 안전 상한 `+5`), `RemoveCurse`(`Blessed` 전체·`Uncursed` 장착만·`Cursed` 무효), `CommandIntent::Identify { scroll, target }` 및 TUI 식별된 감정 두루마리 대상 메뉴를 구현한다.
+  - GP-11 적용 · 일반 해제와 RemoveCurseSpell은 주무기 및 실제 장착품과 dual 활성 보조를 대상으로 한다. 보관 보조와 준비 묶음은 축복된 두루마리의 가방 전체 분기에서만 포함한다. 저주된 두루마리는 무효다.
 - **DEF-11 (마감 검증·문서 동기화)**: 전체 게이트 통과 및 `tasks/todo.md`, `README.md`, `docs/campaign_implementation.md`, `IMPLEMENTATION_SUMMARY.md`, `CHANGELOG.md` 동기화 후 미커밋 상태로 마감한다.
 
 ## Stage 2 (P8) 엔진 기반 업그레이드 (2026-11-27)
@@ -444,3 +445,19 @@ P1–P6 캠페인 위에 제단·마나(MP)/주문, 시드별 미식별 외형·
   - `campaign.rs`의 Turn>0 `PotionGainLevel` 세이브 검증은 실제 소비(`Consumed`) `PotionGainLevel` 근거를 요구하도록 경계를 강화한다.
 
 </details>
+
+## GP-6 시작 경험
+
+Stage 7의 미착용·AC 10은 수동 호환 경로에 적용한다. 신규 캠페인은 지급 후 지정 장비를 착용하고 기사·수도승 AC 8, 나머지 AC 9로 시작한다. 기존 저장은 그대로 복원한다. [사용자 승인 D1~D5와 세부 기준](gameplay/GP-6.md)을 따른다.
+
+## GP-8~14 계획 경계 · 감사 75
+
+현행 캠페인 공급표와 턴·장비·저장 동작을 유지한다. [실행 설계안](gameplay/GP-8_14_design.md)에 따라 신규 생성 규칙은 기존 시드의 첫 행동 전 상태와 이후 배치·난수열을 비교해 버전 경계를 정한다. [A50-CAT-01](gameplay/A50_CAT_01.csv)의 자연 공급·통제 효과·연동은 별개다. GP-11 장비 시험은 GP-12 실제 공급을 대신하지 않는다. CAT-03 재료 획득에서 CAT-04 조합까지 추적한다. 부유가 없는 상태에서 CAT-14를 확인한다. CAT-22의 기존 회복과 GP-14의 지속 변신, 일반 퇴마와 DemiLich 자연 조우도 각각 판정한다. 화살·발사기, 변신·탑승·오염 등 신규 발생 조건과 출현 수치는 사용자 결정 전까지 미확정이다.
+
+## GP-12 상호작용
+
+[GP-12 계약](gameplay/GP-12.md) · 상점에 도달한 뒤 Order에서 별도 주문한다. 기존 화폐·매력·가방·미감정 체계와 한 행당 1턴 비용을 쓴다. 이 변경은 초기 생성과 직업 지급에 난수를 추가하지 않는다. 숨은 문과 함정은 기존 탐색으로 발견한다. Force와 Untrap의 실행 실패도 한 턴이다. 해체된 타일은 해당 함정 종류를 보존한 안전한 칸이며 소코반은 대상에서 제외한다. 기도·유물·마법 재사용 시간은 유지한다.
+## GP-14 특수 능력
+
+[승인 범위와 실행 조건](../docs/gameplay/GP-14.md)을 적용한다. 공통 사전의 7개 명령은 공개 행으로 선택하고 기존 지도 키·Esc·선택 만료를 유지한다. 안장·두 칸 승마, 일시적 늑대와 얼굴 오염은 저장 및 규칙 검증 대상이다. 기존 지역 생성표와 입력열을 보존하기 위해 새 장비 캠페인에 게헨놈 자동 조우 정책을 분리한다.
+[감사 89 시정](gameplay/GP-14.md) · 게헨놈 자동 조우는 성공 사건을 한 번만 기록한다. 진입했으나 배치하지 못하면 표식이 없고 재시도한다. 사망·변이로 재생성 자격을 얻지 않는다.

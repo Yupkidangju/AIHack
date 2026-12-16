@@ -2,9 +2,12 @@ use std::path::{Path, PathBuf};
 
 use aihack_ai_contract::{RunState, SnapshotHash};
 use aihack_headless::{
-    run_replay_to_turn, run_to_turn_with_trace, HeadlessPolicy, HeadlessRunError,
+    run_replay_all, run_replay_to_turn, run_to_turn_with_trace, HeadlessPolicy, HeadlessRunError,
 };
-use aihack_runtime::{save::ArtifactStore, GameClient, GameSession};
+use aihack_runtime::{
+    save::{ArtifactStore, ReplayOrigin, ReplayStart},
+    GameClient, GameSession,
+};
 use clap::Parser;
 use serde::Serialize;
 
@@ -63,12 +66,19 @@ struct Args {
     replay_out: Option<PathBuf>,
     #[arg(long)]
     replay_in: Option<PathBuf>,
+    /// Verify every replay command including zero-turn actions at the end.
+    #[arg(long, requires = "replay_in", conflicts_with = "turns")]
+    replay_all: bool,
     #[arg(long)]
     report: Option<PathBuf>,
 }
 
 fn main() {
     let args = Args::parse();
+    if args.replay_all && args.policy != "replay-file" {
+        eprintln!("--replay-all requires --policy replay-file");
+        std::process::exit(2)
+    }
     if args.load.is_some() && args.seed.is_some() {
         eprintln!("cannot combine --load with --seed");
         std::process::exit(2);
@@ -92,19 +102,27 @@ fn main() {
     let replay_in_path = resolve_runtime_arg(&artifact_store, args.replay_in.as_deref());
     let replay_out_path = resolve_runtime_arg(&artifact_store, args.replay_out.as_deref());
     let report_path = resolve_runtime_arg(&artifact_store, args.report.as_deref());
-    if let (Some(input), Some(output)) = (&replay_in_path, &replay_out_path) {
-        match artifact_store.paths_refer_to_same_artifact(input, output) {
-            Ok(true) => {
-                eprintln!("--replay-in and --replay-out must not resolve to the same path");
-                std::process::exit(2);
-            }
-            Ok(false) => {}
-            Err(error) => {
-                eprintln!("{error}");
-                std::process::exit(2);
-            }
+    let (header, trace_in) = if let Some(path) = &replay_in_path {
+        artifact_store.read_replay(path).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(2)
+        })
+    } else {
+        (None, Vec::new())
+    };
+    let recorded = header.as_ref().and_then(|h| match h.origin {
+        ReplayOrigin::EquippedV2(intent) | ReplayOrigin::EquippedV3(intent) => Some(intent),
+        ReplayOrigin::Resume => None,
+    });
+    if let Some(h) = &header {
+        if args.seed.is_some_and(|seed| seed != h.seed)
+            || load_path.is_some() != matches!(h.origin, ReplayOrigin::Resume)
+        {
+            eprintln!("replay seed or resume source conflict");
+            std::process::exit(2)
         }
     }
+    let seed = header.as_ref().map(|h| h.seed).or(args.seed).unwrap_or(42);
     let mut session = if let Some(path) = &load_path {
         match artifact_store.load_session(path) {
             Ok(session) => session,
@@ -114,10 +132,10 @@ fn main() {
             }
         }
     } else {
-        match if args.role.is_some() {
-            GameSession::try_new(args.seed.unwrap_or(42))
+        match if args.role.is_some() || recorded.is_some() {
+            GameSession::try_new(seed)
         } else {
-            GameSession::try_new_for_playing(args.seed.unwrap_or(42))
+            GameSession::try_new_for_playing(seed)
         } {
             Ok(session) => session,
             Err(error) => {
@@ -126,7 +144,7 @@ fn main() {
             }
         }
     };
-    if let Some(role) = args.role.as_deref() {
+    let requested = args.role.as_deref().map(|role| {
         use aihack_ai_contract::{Alignment, CommandIntent, Race, Role};
         let role = match role {
             "knight" => Role::Knight,
@@ -143,7 +161,7 @@ fn main() {
             "archeologist" => Role::Archeologist,
             _ => Role::Mage,
         };
-        let intent = if args.race.is_some() || args.alignment.is_some() {
+        if args.race.is_some() || args.alignment.is_some() {
             let race = match args.race.as_deref() {
                 Some("elf") => Race::Elf,
                 Some("dwarf") => Race::Dwarf,
@@ -164,11 +182,46 @@ fn main() {
             }
         } else {
             CommandIntent::StartCampaign { role }
-        };
-        if !session.submit(CommandIntent::Wait).accepted || !session.submit(intent).accepted {
+        }
+    });
+    if recorded.is_some() && requested.is_some() && requested != recorded {
+        eprintln!("replay build conflict");
+        std::process::exit(2)
+    }
+    let mut origin = load_path.as_ref().map(|_| ReplayOrigin::Resume);
+    if let Some(intent) = recorded.or(requested) {
+        use aihack_ai_contract::CommandIntent;
+        let manual = replay_in_path.is_some() && header.is_none();
+        if !manual {
+            origin = Some(
+                header
+                    .as_ref()
+                    .map_or(ReplayOrigin::EquippedV3(intent), |h| h.origin.clone()),
+            )
+        }
+        if !session.submit(CommandIntent::Wait).accepted
+            || !(if manual {
+                session.submit(intent)
+            } else if matches!(origin, Some(ReplayOrigin::EquippedV2(_))) {
+                session.start_equipped_v2(intent, "")
+            } else {
+                session.start_equipped(intent, "")
+            })
+            .accepted
+        {
             eprintln!("campaign initialization was rejected (check role/race/alignment combo)");
             std::process::exit(2);
         }
+    }
+    let start = origin.map(|origin| ReplayStart {
+        replay_version: 2,
+        seed: session.seed(),
+        origin,
+        start_hash: session.revision().snapshot_hash,
+    });
+    if header.is_some() && header != start {
+        eprintln!("replay start mismatch");
+        std::process::exit(2)
     }
     let initial_turn = session.revision().turn;
     let report_path = report_path.or_else(|| {
@@ -180,6 +233,39 @@ fn main() {
             ))),
         )
     });
+    // 저장·재생에서 실제 시드를 읽은 뒤 기본 보고서까지 포함한다.
+    // 실패 보고서도 이 경계를 통과한 경우에만 기록할 수 있다.
+    let paths = [
+        ("--load", load_path.as_deref()),
+        ("--save", save_path.as_deref()),
+        ("--replay-in", replay_in_path.as_deref()),
+        ("--replay-out", replay_out_path.as_deref()),
+        ("--report", report_path.as_deref()),
+    ];
+    for (i, &(left, a)) in paths.iter().enumerate() {
+        let Some(a) = a else { continue };
+        for &(right, b) in &paths[i + 1..] {
+            let Some(b) = b else { continue };
+            if (left, right) == ("--load", "--save") {
+                continue;
+            }
+            match artifact_store.paths_conflict(a, b) {
+                Ok(false) => {}
+                Ok(true) => {
+                    eprintln!(
+                        "{left} and {right} require separate files: {} and {}",
+                        a.display(),
+                        b.display()
+                    );
+                    std::process::exit(2)
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(2)
+                }
+            }
+        }
+    }
     let policy = match args.policy.as_str() {
         "wait-v1" => HeadlessPolicy::wait_v1(),
         "survival-v1" => HeadlessPolicy::survival_v1(),
@@ -190,18 +276,17 @@ fn main() {
         }
     };
     let (report, trace) = if policy == HeadlessPolicy::ReplayFile {
-        let Some(path) = &replay_in_path else {
+        if replay_in_path.is_none() {
             eprintln!("replay-file policy requires --replay-in");
-            std::process::exit(2);
+            std::process::exit(2)
+        }
+        let trace = trace_in;
+        let replay = if args.replay_all {
+            run_replay_all(&mut session, &trace)
+        } else {
+            run_replay_to_turn(&mut session, args.turns, &trace)
         };
-        let trace = match artifact_store.read_replay_lines(path) {
-            Ok(lines) => lines,
-            Err(error) => {
-                eprintln!("{error}");
-                std::process::exit(2);
-            }
-        };
-        match run_replay_to_turn(&mut session, args.turns, &trace) {
+        match replay {
             Ok(report) => (report, trace),
             Err(error) => {
                 write_failure_report(
@@ -209,7 +294,7 @@ fn main() {
                     report_path.as_deref(),
                     &session,
                     policy,
-                    args.turns,
+                    (!args.replay_all).then_some(args.turns),
                     initial_turn,
                     &error,
                 );
@@ -230,7 +315,7 @@ fn main() {
                     report_path.as_deref(),
                     &session,
                     policy,
-                    args.turns,
+                    Some(args.turns),
                     initial_turn,
                     &error,
                 );
@@ -240,7 +325,11 @@ fn main() {
         }
     };
     if let Some(path) = &replay_out_path {
-        if let Err(error) = artifact_store.append_replay_lines(path, &trace) {
+        let result = match &start {
+            Some(h) => artifact_store.write_replay(path, h, &trace),
+            None => artifact_store.append_replay_lines(path, &trace),
+        };
+        if let Err(error) = result {
             eprintln!("{error}");
             std::process::exit(2);
         }
@@ -259,6 +348,9 @@ fn main() {
         }
     }
 
+    if args.replay_all {
+        println!("replay_end=all");
+    }
     println!(
         "seed={} policy={} requested_turns={} accepted_turns={} submitted_commands={} final_state={:?} final_hash={}",
         report.seed,
@@ -305,7 +397,7 @@ fn write_report(store: &ArtifactStore, path: &Path, report: &impl Serialize) -> 
 struct FailureReport<'a> {
     seed: u64,
     policy: &'static str,
-    requested_turns: u64,
+    requested_turns: Option<u64>,
     accepted_turns: u64,
     submitted_commands: u64,
     final_state: RunState,
@@ -318,7 +410,7 @@ fn write_failure_report(
     path: Option<&Path>,
     session: &GameSession,
     policy: HeadlessPolicy,
-    requested_turns: u64,
+    requested_turns: Option<u64>,
     initial_turn: u64,
     error: &HeadlessRunError,
 ) {

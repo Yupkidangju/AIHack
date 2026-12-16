@@ -1,29 +1,49 @@
 //! UI 공통 세션. 진단용 GameClient 결과는 Rust 내부에서만 사용한다.
+mod advice;
+pub mod field;
+pub mod flow;
 pub mod protocol;
 mod view;
 use crate::{
     save::{SlotError, SlotId, Slots},
     GameClient, GameError, GameSession,
 };
+pub use advice::{move_block, overload, prayer_status};
 use aihack_ai_contract::{ClientRevision, CommandIntent, Observation, RunState};
 use aihack_core::turn::TurnOutcome;
 pub use view::{
     action_label, event_line, item_name, shop_label, Hud, Prompt, PublicAction, PublicMap,
     PublicView,
 };
+pub use view::{floor_entry, floor_items, floor_label, floor_target, history_line, spell_bindings};
 
 pub struct SessionAdapter {
     game: GameSession,
     revision: u64,
+    flow: flow::Flow,
 }
 impl From<GameSession> for SessionAdapter {
     fn from(game: GameSession) -> Self {
-        Self { game, revision: 0 }
+        Self {
+            game,
+            revision: 0,
+            flow: Default::default(),
+        }
     }
 }
 impl SessionAdapter {
     pub fn new(seed: u64) -> Result<Self, GameError> {
         Ok(GameSession::try_new(seed)?.into())
+    }
+    pub fn start_equipped(&mut self, intent: CommandIntent, name: &str) -> TurnOutcome {
+        let out = self.game.start_equipped(intent, name);
+        if out.accepted {
+            self.revision += 1;
+        }
+        out
+    }
+    pub fn hero_name(&self) -> Option<&str> {
+        self.game.hero_name()
     }
     pub fn generation(&self) -> u64 {
         self.revision
@@ -86,6 +106,11 @@ impl GameClient for SessionAdapter {
         self.game.run_state()
     }
     fn submit(&mut self, command: CommandIntent) -> TurnOutcome {
+        self.manual(command)
+    }
+}
+impl SessionAdapter {
+    fn apply_one(&mut self, command: CommandIntent) -> TurnOutcome {
         let before = self.game.run_state();
         let out = self.game.submit(command);
         // 호환 질문은 실패해도 닫힐 수 있다. 이전 선택을 다음 화면에서 재사용하지 않는다.

@@ -17,23 +17,36 @@ use crate::{
     world::GameWorld,
 };
 
-pub fn dip(
+pub(crate) struct DipEffect {
+    pub affected: u16,
+    pub transformed: Option<EntityId>,
+}
+
+// 원본 교체, 분리, 기존 묶음 합산은 서로 다른 개체를 반환할 수 있다.
+pub(crate) fn dip_with_result(
     seed: u64,
     world: &mut GameWorld,
     rng: &mut GameRng,
     item: EntityId,
     target: DipTarget,
-) -> Result<Vec<GameEvent>, String> {
+) -> Result<(Vec<GameEvent>, DipEffect), String> {
     if world.campaign.is_none() {
         return Err("dipping is only available in campaign mode".to_string());
     }
     if !world.inventory.contains(item) {
         return Err("item is not in player inventory".to_string());
     }
-    match target {
-        DipTarget::Tile => dip_into_tile(seed, world, rng, item),
-        DipTarget::Item(potion_id) => dip_into_potion(seed, world, rng, item, potion_id),
-    }
+    let mut result = DipEffect {
+        affected: 1,
+        transformed: None,
+    };
+    let events = match target {
+        DipTarget::Tile => dip_into_tile(seed, world, rng, item, &mut result),
+        DipTarget::Item(potion_id) => {
+            dip_into_potion(seed, world, rng, item, potion_id, &mut result)
+        }
+    }?;
+    Ok((events, result))
 }
 
 fn dip_into_tile(
@@ -41,6 +54,7 @@ fn dip_into_tile(
     world: &mut GameWorld,
     rng: &mut GameRng,
     item: EntityId,
+    result: &mut DipEffect,
 ) -> Result<Vec<GameEvent>, String> {
     let pos = world.player_pos();
     let tile = world
@@ -92,7 +106,7 @@ fn dip_into_tile(
                     entities.set_item_buc_known(item, true);
                     item
                 };
-                let _ = target;
+                result.transformed = Some(target);
                 let state = world.state_mut();
                 state.luck = (state.luck - 1).clamp(
                     aihack_core::campaign::MIN_LUCK,
@@ -146,7 +160,7 @@ fn dip_into_tile(
                 0,
                 true,
             )?;
-            let _ = holy;
+            result.transformed = Some(holy);
             Ok(vec![GameEvent::Message {
                 priority: MessagePriority::Info,
                 text: "Your potion glows silver as it turns into holy water.".to_string(),
@@ -155,10 +169,12 @@ fn dip_into_tile(
         TileKind::Fountain | TileKind::Sink | TileKind::Water => {
             if tile == TileKind::Fountain {
                 if let Some(excal_events) = artifacts::try_fountain_excalibur(world, item)? {
+                    result.transformed = Some(item);
                     return Ok(excal_events);
                 }
             }
-            let mut events = apply_plain_water_effect(seed, world, item, kind, data.class, qty)?;
+            let mut events =
+                apply_plain_water_effect(seed, world, item, kind, data.class, qty, result)?;
             if tile == TileKind::Fountain && rng.next_u64().is_multiple_of(5) {
                 let _ = world.current_map_mut().set_tile(pos, TileKind::DryFountain);
                 events.push(GameEvent::Message {
@@ -178,6 +194,7 @@ fn dip_into_potion(
     rng: &mut GameRng,
     item: EntityId,
     potion_id: EntityId,
+    result: &mut DipEffect,
 ) -> Result<Vec<GameEvent>, String> {
     if item == potion_id {
         return Err("cannot dip an item into itself".to_string());
@@ -253,7 +270,7 @@ fn dip_into_potion(
                         .set_item_buc_known(potion_id, true);
                 }
                 if item_qty > 1 && item_kind.is_stackable() {
-                    let _ = spawn_or_replace_single(
+                    result.transformed = Some(spawn_or_replace_single(
                         world,
                         item,
                         item_qty,
@@ -261,9 +278,10 @@ fn dip_into_potion(
                         next_buc,
                         item_enchant,
                         true,
-                    )?;
+                    )?);
                 } else {
                     let entities = &mut world.state_mut().entities;
+                    result.transformed = Some(item);
                     entities.set_item_buc(item, next_buc);
                     entities.set_item_buc_known(item, true);
                     items::recompute_player_ac(world)?;
@@ -301,7 +319,7 @@ fn dip_into_potion(
                         .set_item_buc_known(potion_id, true);
                 }
                 if item_qty > 1 && item_kind.is_stackable() {
-                    let _ = spawn_or_replace_single(
+                    result.transformed = Some(spawn_or_replace_single(
                         world,
                         item,
                         item_qty,
@@ -309,9 +327,10 @@ fn dip_into_potion(
                         next_buc,
                         item_enchant,
                         true,
-                    )?;
+                    )?);
                 } else {
                     let entities = &mut world.state_mut().entities;
+                    result.transformed = Some(item);
                     entities.set_item_buc(item, next_buc);
                     entities.set_item_buc_known(item, true);
                     items::recompute_player_ac(world)?;
@@ -334,7 +353,7 @@ fn dip_into_potion(
                 }
                 items::consume_one_from_inventory(world, potion_id)?;
                 return apply_plain_water_effect(
-                    seed, world, item, item_kind, item_class, item_qty,
+                    seed, world, item, item_kind, item_class, item_qty, result,
                 );
             }
         }
@@ -372,7 +391,15 @@ fn dip_into_potion(
             return Err("inventory letter capacity exceeded".to_string());
         }
         items::consume_one_from_inventory(world, potion_id)?;
-        let _ = spawn_or_replace_single(world, item, item_qty, result_kind, result_buc, 0, true)?;
+        result.transformed = Some(spawn_or_replace_single(
+            world,
+            item,
+            item_qty,
+            result_kind,
+            result_buc,
+            0,
+            true,
+        )?);
         let mut events = Vec::new();
         if (item_buc == BucStatus::Cursed || target_buc == BucStatus::Cursed)
             && result_kind == ItemKind::PotionWater
@@ -484,9 +511,10 @@ fn apply_plain_water_effect(
     kind: ItemKind,
     class: ItemClass,
     qty: u16,
+    result: &mut DipEffect,
 ) -> Result<Vec<GameEvent>, String> {
     if class == ItemClass::Potion && kind != ItemKind::PotionWater {
-        let _ = spawn_or_replace_single(
+        result.transformed = Some(spawn_or_replace_single(
             world,
             item,
             qty,
@@ -494,14 +522,14 @@ fn apply_plain_water_effect(
             BucStatus::Uncursed,
             0,
             true,
-        )?;
+        )?);
         return Ok(vec![GameEvent::Message {
             priority: MessagePriority::Info,
             text: "The potion dilutes into plain water.".to_string(),
         }]);
     }
     if class == ItemClass::Scroll && kind != ItemKind::ScrollBlank {
-        let _ = spawn_or_replace_single(
+        result.transformed = Some(spawn_or_replace_single(
             world,
             item,
             qty,
@@ -509,7 +537,7 @@ fn apply_plain_water_effect(
             BucStatus::Uncursed,
             0,
             true,
-        )?;
+        )?);
         return Ok(vec![GameEvent::Message {
             priority: MessagePriority::Info,
             text: "The writing washes off the scroll.".to_string(),
@@ -538,6 +566,8 @@ fn apply_plain_water_effect(
             .get(item)
             .and_then(|e| e.item_erosion())
             .unwrap_or(0);
+        // 부식은 한 개를 분리하지 않고 해당 묶음의 공통 속성을 갱신한다.
+        result.affected = qty;
         let next = (erosion + 1).min(3);
         world.state_mut().entities.set_item_erosion(item, next);
         items::recompute_player_ac(world)?;

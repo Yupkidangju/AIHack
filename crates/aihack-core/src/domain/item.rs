@@ -225,6 +225,9 @@ define_item_kinds! {
     FoodLembasWafer => { id: "item.food.lembas_wafer", stackable: true, appearance: false, v1: false },
     GemDiamond => { id: "item.gem.diamond", stackable: true, appearance: false, v1: false },
     GemRuby => { id: "item.gem.ruby", stackable: true, appearance: false, v1: false },
+    RuneBow => { id: "item.weapon.rune_bow", stackable: false, appearance: false, v1: false },
+    Saddle => { id: "item.tool.saddle", stackable: false, appearance: false, v1: false },
+    RuneArrow => { id: "item.weapon.rune_arrow", stackable: true, appearance: false, v1: false },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -322,6 +325,7 @@ pub enum ItemMaterial {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ToolAction {
+    Ride,
     Light,
     Unlock,
     Dig,

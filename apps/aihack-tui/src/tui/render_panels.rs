@@ -60,9 +60,17 @@ fn render_text_panel(area: Rect, buf: &mut Buffer, title: &str, lines: &[String]
         }
     }
     let mut write_line = |row: u16, text: &str| {
-        for (i, ch) in text.chars().take(area.width as usize).enumerate() {
-            buf[(area.x + i as u16, row)].set_char(ch);
-        }
+        buf.set_stringn(
+            area.x,
+            row,
+            text,
+            area.width as usize,
+            if row == area.y {
+                title_style
+            } else {
+                body_style
+            },
+        );
     };
     if area.height == 1 && title == "LOG" {
         write_line(
@@ -82,10 +90,13 @@ fn render_text_panel(area: Rect, buf: &mut Buffer, title: &str, lines: &[String]
 }
 
 pub fn status_lines(observation: &Observation) -> Vec<String> {
-    hud_lines(&aihack_runtime::adapter::Hud::project(observation))
+    hud_lines(
+        &aihack_runtime::adapter::Hud::project(observation),
+        usize::MAX,
+    )
 }
 
-pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<String> {
+pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud, width: usize) -> Vec<String> {
     let hp_ratio = if observation.player.max_hp == 0 {
         0.0
     } else {
@@ -95,36 +106,6 @@ pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<Strin
         "ALERT low hp"
     } else {
         "stable"
-    };
-    let mut status_flags = Vec::new();
-    if observation.player.blind_turns > 0 {
-        status_flags.push("BLIND");
-    }
-    if observation.player.blindfolded {
-        status_flags.push("BLINDFOLD");
-    }
-    if observation.player.confused_turns > 0 {
-        status_flags.push("CONF");
-    }
-    if observation.player.stunned_turns > 0 {
-        status_flags.push("STUN");
-    }
-    if observation.player.hallucinating {
-        status_flags.push("HALL");
-    }
-    if observation.player.fast_turns > 0 {
-        status_flags.push("FAST");
-    }
-    if observation.player.levitation_turns > 0 {
-        status_flags.push("LEV");
-    }
-    if observation.player.invisible_turns > 0 {
-        status_flags.push("INV");
-    }
-    let flags_suffix = if status_flags.is_empty() {
-        String::new()
-    } else {
-        format!(" {}", status_flags.join(","))
     };
     let special_suffix = observation
         .campaign
@@ -143,9 +124,9 @@ pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<Strin
         })
         .unwrap_or_default();
     let mut lines = vec![
-        format!("turn {}{flags_suffix}", observation.turn),
+        format!("turn {}", observation.turn),
         format!(
-            "hp {}/{} {}{}{}",
+            "hp {}/{} {}{}",
             observation.player.hp,
             observation.player.max_hp,
             if observation.player.max_mp > 0 {
@@ -156,12 +137,7 @@ pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<Strin
             } else {
                 String::new()
             },
-            danger,
-            if observation.player.poison_turns > 0 {
-                format!(" POIS:{}", observation.player.poison_turns)
-            } else {
-                String::new()
-            }
+            danger
         ),
         format!(
             "level {}:{}{} AC:{}",
@@ -171,9 +147,8 @@ pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<Strin
             observation.player.ac
         ),
         format!(
-            "food {}{}{}",
+            "food {}{}",
             observation.player.hunger,
-            hunger_badge(observation.player.hunger),
             if observation.campaign.as_ref().is_some_and(|c| c.has_amulet) {
                 " Amulet!"
             } else {
@@ -183,9 +158,8 @@ pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<Strin
     ];
     if let Some(campaign) = &observation.campaign {
         lines[3] = format!(
-            "food{}{} w{}/{}{}",
+            "food{} w{}/{}{}",
             observation.player.hunger,
-            hunger_badge(observation.player.hunger),
             campaign.carried_weight,
             campaign.carrying_capacity,
             if campaign.has_amulet { " A" } else { "" }
@@ -247,6 +221,36 @@ pub(super) fn hud_lines(observation: &aihack_runtime::adapter::Hud) -> Vec<Strin
                 attrs.str_, attrs.dex, attrs.con, attrs.int, attrs.wis, attrs.cha
             ));
         }
+    }
+    // 짧은 터미널은 턴 행과 추가 한 줄을 사용하고 잘린 약어 대신 M을 안내한다.
+    let mut extra = String::new();
+    for (i, condition) in observation.conditions.iter().enumerate() {
+        let tag: &str = if width == usize::MAX && condition.short == "MASK" {
+            "BLINDFOLD"
+        } else {
+            &condition.short
+        };
+        if extra.is_empty() && lines[0].len() + 1 + tag.len() <= width {
+            lines[0].push(' ');
+            lines[0].push_str(tag);
+            continue;
+        }
+        let reserve = if i + 1 < observation.conditions.len() {
+            4
+        } else {
+            0
+        };
+        if extra.len() + usize::from(!extra.is_empty()) + tag.len() + reserve > width {
+            extra.push_str(" [M]");
+            break;
+        }
+        if !extra.is_empty() {
+            extra.push(' ');
+        }
+        extra.push_str(tag);
+    }
+    if !extra.is_empty() {
+        lines.insert(2, extra);
     }
     lines
 }
@@ -334,15 +338,6 @@ fn request_kind_label(kind: &LlmRequestKind) -> &'static str {
         LlmRequestKind::Decision => "Suggestion",
         LlmRequestKind::SoftAdjudication { .. } => "Judgment",
         _ => "Request",
-    }
-}
-
-fn hunger_badge(nutrition: i16) -> &'static str {
-    match nutrition {
-        i16::MIN..=0 => " FAINT",
-        1..=50 => " WEAK",
-        51..=150 => " HUNGRY",
-        _ => "",
     }
 }
 
@@ -464,14 +459,22 @@ pub fn storage_error_lines(operation: super::StorageOperation) -> Vec<String> {
 }
 
 fn recent_priority_messages(observation: &Observation) -> Vec<String> {
-    let mut recent = observation.last_events.iter().rev().collect::<Vec<_>>();
+    let mut recent = observation
+        .last_events
+        .iter()
+        .enumerate()
+        .rev()
+        .collect::<Vec<_>>();
     // 가장 최근 턴 안에서만 피격·본인 행동을 주변 이동보다 앞에 둔다.
     let end = recent
         .iter()
-        .position(|e| matches!(e, GameEvent::TurnStarted { .. }))
+        .position(|(_, e)| matches!(e, GameEvent::TurnStarted { .. }))
         .unwrap_or(recent.len());
     let player = observation.player.entity;
-    recent[..end].sort_by_key(|event| match event {
+    let waited = recent[..end]
+        .iter()
+        .any(|(_, e)| matches!(e, GameEvent::Waited { .. }));
+    recent[..end].sort_by_key(|(_, event)| match event {
         GameEvent::AttackResolved {
             defender,
             hit: true,
@@ -487,14 +490,20 @@ fn recent_priority_messages(observation: &Observation) -> Vec<String> {
             ..
         } if *attacker != player => 3,
         GameEvent::EntityMoved { entity, .. } if *entity != player => 3,
+        // 대기 자체보다 그 턴에 받은 독 피해나 실신 경고를 먼저 알린다.
+        GameEvent::Message {
+            priority: aihack_ai_contract::MessagePriority::Warning,
+            ..
+        } if waited => 1,
+        GameEvent::Waited { .. } => 2,
         GameEvent::Message { .. } | GameEvent::EntityHealed { .. } => 2,
         _ => 1,
     });
     let mut lines = recent
         .into_iter()
-        .filter(|event| !matches!(event, GameEvent::TurnStarted { .. }))
+        .filter(|(_, event)| !matches!(event, GameEvent::TurnStarted { .. }))
         .take(3)
-        .map(|event| event_line(event, player))
+        .map(|(i, _)| aihack_runtime::adapter::history_line(observation, i))
         .collect::<Vec<_>>();
     if observation.player.max_hp > 0 && observation.player.hp * 10 <= observation.player.max_hp * 3
     {
@@ -502,8 +511,6 @@ fn recent_priority_messages(observation: &Observation) -> Vec<String> {
     }
     lines
 }
-
-pub(super) use aihack_runtime::adapter::event_line;
 
 fn entity_line(entity: &EntityObservation) -> String {
     let unpaid_suffix = if entity.unpaid { " (unpaid)" } else { "" };
@@ -538,7 +545,7 @@ fn entity_kind_label(kind: EntityKind) -> String {
 fn tile_label(tile: TileKind) -> &'static str {
     match tile {
         TileKind::Wall => "wall",
-        TileKind::Floor => "floor",
+        TileKind::Floor | TileKind::Disarmed(_) => "floor",
         TileKind::Door(aihack_ai_contract::DoorState::Closed) => "closed door",
         TileKind::Door(aihack_ai_contract::DoorState::Open) => "open door",
         TileKind::Door(aihack_ai_contract::DoorState::Locked) => "locked door",
@@ -634,7 +641,10 @@ pub fn character_creation_lines_with_selection(
                 role.display_name()
             ),
             format!("  HP: {hp}/{hp}   MP: {mp}/{mp}"),
-            "  AC: 10".to_string(),
+            format!(
+                "  Base AC: 10   Equipped AC: {}",
+                aihack_runtime::creation::starting_ac(role).unwrap_or(10)
+            ),
             format!(
                 "  St:{} Dx:{} Co:{} In:{} Wi:{} Ch:{}",
                 attrs.str_, attrs.dex, attrs.con, attrs.int, attrs.wis, attrs.cha
@@ -800,10 +810,10 @@ pub fn debug_observation_lines(observation: &Observation) -> Vec<String> {
     }
 
     lines.push("last 10 events:".to_string());
-    for event in observation.last_events.iter().rev().take(10).rev() {
+    for i in (0..observation.last_events.len()).rev().take(10).rev() {
         lines.push(format!(
             "  {}",
-            event_line(event, observation.player.entity)
+            aihack_runtime::adapter::history_line(observation, i)
         ));
     }
 

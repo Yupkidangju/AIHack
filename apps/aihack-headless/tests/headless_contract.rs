@@ -319,3 +319,82 @@ fn headless_cli_cleric_role_creates_campaign_save_and_report() {
     assert_eq!(report["accepted_turns"], 5);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn replay_all_validates_zero_turn_tail_and_preserves_input_on_error() {
+    let root = fixture_root("verified-end");
+    let dir = root.join("runtime");
+    fs::create_dir_all(&dir).unwrap();
+    let mut game = GameSession::try_new_for_playing(42).unwrap();
+    let mut lines = Vec::new();
+    for command in [CommandIntent::Wait, CommandIntent::ShowInventory] {
+        let turn_before = game.turn();
+        let outcome = game.submit(command);
+        assert!(outcome.accepted);
+        lines.push(ReplayLineV1 {
+            turn_before,
+            command,
+            snapshot_hash_after: outcome.snapshot_hash.clone(),
+            outcome,
+        });
+    }
+    assert_eq!(game.turn(), 1);
+    let run = |options: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_aihack-headless"))
+            .current_dir(&root)
+            .args([
+                "--policy",
+                "replay-file",
+                "--replay-in",
+                "trace.jsonl",
+                "--save",
+                "end.json",
+                "--report",
+                "out.json",
+            ])
+            .args(options)
+            .output()
+            .unwrap()
+    };
+    let write = |lines: &[ReplayLineV1]| {
+        let data = lines
+            .iter()
+            .map(|l| serde_json::to_string(l).unwrap() + "\n")
+            .collect::<String>();
+        fs::write(dir.join("trace.jsonl"), &data).unwrap();
+        data
+    };
+    let report = || {
+        serde_json::from_slice::<serde_json::Value>(&fs::read(dir.join("out.json")).unwrap())
+            .unwrap()
+    };
+    write(&lines);
+    assert!(run(&["--turns", "1"]).status.success());
+    assert_eq!(report()["submitted_commands"], 1);
+    let ok = run(&["--replay-all"]);
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    assert_eq!(report()["submitted_commands"], 2);
+    let saved = fs::read(dir.join("end.json")).unwrap();
+    lines[1].snapshot_hash_after.0 = "bad-tail".into();
+    let original = write(&lines);
+    assert_eq!(run(&["--replay-all"]).status.code(), Some(1));
+    assert_eq!(report()["error"]["ReplayMismatch"]["line"], 2);
+    assert_eq!(
+        report()["error"]["ReplayMismatch"]["field"],
+        "snapshot_hash_after"
+    );
+    assert_eq!(
+        run(&["--turns", "1", "--replay-all"]).status.code(),
+        Some(2)
+    );
+    assert_eq!(fs::read(dir.join("end.json")).unwrap(), saved);
+    assert_eq!(
+        fs::read_to_string(dir.join("trace.jsonl")).unwrap(),
+        original
+    );
+    fs::remove_dir_all(root).unwrap();
+}

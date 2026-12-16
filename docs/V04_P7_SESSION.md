@@ -54,6 +54,8 @@ Headless 정책·재생 → GameClient → GameSession
 
 후보는 방향과 대상까지 확정된 한 행이다. v1에서 임의 ID·명령 JSON을 받지 않는다. actionId는 세션·revision·공개 순번으로 생성하며 클라이언트는 값을 해석하지 않는다. 선택지 문구는 표시 전용이다. 교체 성공은 새 세션 ID, 요청 번호 1, revision 0으로 시작한다. turnAdvanced는 해당 제출로 턴이 진행됐는지 나타낸다. 복구된 turn은 0이 아닐 수 있다.
 
+[GP-3](gameplay/GP-3.md)에서 letter는 선택한 원본 문자다. 각인 도구도 여기에 포함하며 손가락은 문자가 없다. 선택 필드 targetKey는 감정·침지 대상 문자, 지형 0, 각인 문구 키 또는 주문 키다. Cast는 spell에 공개 이름을 함께 준다. 방향은 direction으로만 전달한다. 새 필드가 없는 후보는 기존 형식을 유지한다. 입력 단계는 저장하지 않는다.
+
 [프로토콜](../crates/aihack-runtime/src/adapter/protocol.rs)은 버전·세션·번호를 확인한 뒤 현재 번호를 접수한다. Duplicate와 OutOfOrder는 번호를 유지하며 접수된 요청의 오래된 revision, 유효하지 않은 선택이나 빌드, 슬롯 오류는 번호만 소비한다. 단, 복원된 질문이 선택 거절로 닫히면 Playing 복귀에 맞춰 revision도 증가하고 새 view를 반환한다. 거절은 상세 엔진 오류를 노출하지 않는다. 응답의 status는 ok, rejected, error 중 하나다. 수신 전 실패는 invoke 오류이며 번호를 소비하지 않는다.
 
 ## 공개 정보와 저장

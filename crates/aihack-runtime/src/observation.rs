@@ -210,11 +210,14 @@ pub fn from_world(
         map_dimensions: Some((world.current_map().width, world.current_map().height)),
         run_state: run_state_summary(run_state),
         player: player_observation(world),
+        legacy_load: world.campaign.is_none().then(||(world.carried_weight(),world.carrying_capacity())),
         player_pos: world.player_pos(),
         visible_tiles,
         visible_entities,
         inventory,
         container_items: container_observations(seed, world),
+        item_notes: Default::default(),
+        prayer_luck: Default::default(),
         last_events: event_log
             .iter()
             .rev()
@@ -231,6 +234,7 @@ pub fn from_world(
                 .copied()
                 // Buy는 ID 대신 종류를 담는다. 내부 선택은 허용하되 미식별 종류를 외부에 전송하지 않는다.
                 .filter(|action| !matches!(action, CommandIntent::Buy { kind } if !world.is_item_identified(*kind)))
+                .filter(|action| !matches!(action, CommandIntent::PickupItem { .. }))
                 .take(64)
                 .map(ActionIntent::Command)
                 .collect(),
@@ -263,6 +267,9 @@ fn player_observation(world: &GameWorld) -> PlayerObservation {
         0
     };
     PlayerObservation {
+        riding: world.abilities.mount.is_some(),
+        wolf_turns: world.abilities.wolf,
+        muddy_turns: world.abilities.face,
         entity: world.player_id,
         pos: world.player_pos(),
         hp: stats.hp,
@@ -274,6 +281,7 @@ fn player_observation(world: &GameWorld) -> PlayerObservation {
         prayer_cooldown: world.prayer_cooldown,
         paralysis_turns: world.paralysis_turns,
         hallucinating: world.hallucinating,
+        hallucination_turns: world.status_timers.hallucinating,
         poison_turns: world.poison_turns,
         gold: world.gold,
         fire_resistant: crate::systems::items::has_fire_resistance(world),
@@ -281,7 +289,7 @@ fn player_observation(world: &GameWorld) -> PlayerObservation {
         mp: world.mp,
         max_mp: world.max_mp,
         resistances,
-        blind_turns: world.status_timers.blind,
+        blind_turns: world.status_timers.blind.max(world.abilities.face),
         confused_turns: world.status_timers.confused,
         stunned_turns: world.status_timers.stunned,
         fast_turns: world
@@ -347,6 +355,7 @@ fn visible_entities(seed: u64, world: &GameWorld) -> Vec<EntityObservation> {
             .effective_player_resistances()
             .contains(aihack_core::domain::status::Resistances::TELEPATHY);
     let has_infravision = world.campaign.is_some_and(|c| c.race.has_infravision())
+        && world.abilities.face == 0
         && world.status_timers.blind == 0
         && !crate::systems::tools::is_player_blindfolded(world);
     let registry = world.content_registry();
@@ -763,6 +772,26 @@ fn legal_actions(
     }
 }
 
+// 열려 있는 최상위 용기의 직접 내용물만 보인다. 안쪽 자루의 무게로
+// 미관측 상태를 추정할 수 없게 실제 재귀 용량 검사는 실행부에 남긴다.
+pub(crate) fn visible_contents_weight(world: &GameWorld, container: EntityId) -> i32 {
+    let Some(bag) = world.entities.get(container) else {
+        return 0;
+    };
+    if bag.item_container_locked() == Some(true) {
+        return 0;
+    }
+    bag.item_contained_items()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|&id| {
+            let entity = world.entities.get(id)?;
+            let (_, data, _, _, _) = entity.item()?;
+            Some(i32::from(data.weight) * i32::from(entity.item_quantity()?))
+        })
+        .sum()
+}
+
 fn playing_actions(
     world: &GameWorld,
     turn: u64,
@@ -773,71 +802,22 @@ fn playing_actions(
     if world.paralysis_turns > 0 {
         return vec![CommandIntent::Wait, CommandIntent::Quit];
     }
-    // 실제 맵은 실행 시 판정한다. 표시 후보는 시야에 들어온 공개 타일만 사용한다.
-    let seen = |pos: Pos| {
-        let idx = tiles
-            .binary_search_by_key(&(pos.y, pos.x), |t| (t.pos.y, t.pos.x))
-            .ok()?;
-        tiles[idx].visible.then_some(tiles[idx].tile)
-    };
     let origin = world.player_pos();
     let map = world.current_map();
-    let mut actions = Vec::new();
-    // Tier 1: 핵심 공간 이동·기본 생존·상호작용 명령을 action_space(<= 64) 앞쪽에 배치한다.
-    actions.push(CommandIntent::Wait);
-    use aihack_core::domain::{entity::Faction, tile::TrapKind};
-    let actor = |pos: Pos| {
-        entities.iter().find(|e| {
-            e.pos == pos && e.alive && matches!(e.kind, aihack_ai_contract::EntityKind::Monster(_))
-        })
+    let facts = crate::public_move::MoveFacts {
+        origin,
+        size: (map.width, map.height),
+        branch: world.current_level().branch,
+        campaign: world.campaign.is_some(),
+        overloaded: world.carried_weight() > world.carrying_capacity(),
+        tiles,
+        entities,
     };
-    let passable = |pos: Pos| match seen(pos) {
-        None => true,
-        Some(TileKind::Trap(TrapKind::Pit))
-            if world.current_level().branch == aihack_core::ids::BranchId::Sokoban =>
-        {
-            false
-        }
-        Some(tile) => tile.is_movement_passable(),
-    };
-    let mobile = world.carried_weight() <= world.carrying_capacity();
+    let seen = |p| facts.seen(p);
+    let actor = |p| facts.actor(p);
+    let mut actions = vec![CommandIntent::Wait];
     for direction in Direction::ALL {
-        let target = origin.offset(direction.delta());
-        if !map.contains(target) {
-            continue;
-        }
-        // 시야 밖 장애물과 감지하지 못한 개체는 실제 이동 판정에서만 처리한다.
-        if let Some((a, b)) = direction.orthogonal_components() {
-            if [a, b].into_iter().any(|side| {
-                let p = origin.offset(side.delta());
-                !passable(p) || actor(p).is_some()
-            }) {
-                continue;
-            }
-        }
-        let possible = if seen(target) == Some(TileKind::Boulder) {
-            let beyond = target.offset(direction.delta());
-            mobile
-                && world.campaign.is_some()
-                && actor(target).is_none()
-                && map.contains(beyond)
-                && actor(beyond).is_none()
-                && matches!(
-                    seen(beyond),
-                    None | Some(TileKind::Floor | TileKind::Trap(TrapKind::Pit))
-                )
-        } else {
-            passable(target)
-                && match actor(target).and_then(|e| e.faction) {
-                    Some(Faction::Hostile) => true,
-                    Some(Faction::Pet | Faction::Peaceful | Faction::Shopkeeper) => {
-                        mobile && world.campaign.is_some()
-                    }
-                    None => mobile,
-                    _ => false,
-                }
-        };
-        if possible {
+        if facts.check(direction).is_ok() {
             actions.push(CommandIntent::Move(direction));
         }
     }
@@ -858,6 +838,15 @@ fn playing_actions(
         .is_some()
     {
         actions.push(CommandIntent::Pickup);
+        actions.extend(
+            entities
+                .iter()
+                .filter(|e| {
+                    e.pos == origin && matches!(e.kind, aihack_ai_contract::EntityKind::Item(_))
+                })
+                .skip(1)
+                .map(|e| CommandIntent::PickupItem { item: e.entity }),
+        );
     }
     let on_astral_high_altar = world.current_level()
         == aihack_core::ids::LevelId::new(aihack_core::ids::BranchId::Planes, 5)
@@ -939,7 +928,9 @@ fn playing_actions(
         if matches!(tile, None | Some(TileKind::Door(DoorState::Closed))) {
             actions.push(CommandIntent::Open(direction));
         }
-        if matches!(tile, None | Some(TileKind::Door(DoorState::Open))) {
+        if matches!(tile, None | Some(TileKind::Door(DoorState::Open)))
+            && !entities.iter().any(|e| e.alive && e.pos == target)
+        {
             actions.push(CommandIntent::Close(direction));
         }
         // 벽으로 보이는 곳은 모두 같은 발차기 시도를 허용한다. 숨은 문만 골라내지 않는다.
@@ -1276,8 +1267,10 @@ fn playing_actions(
                     item: child,
                 });
             }
-            let used =
-                crate::systems::containers::raw_contained_weight(&world.entities, container_id, 0);
+            let used = visible_contents_weight(world, container_id);
+            let magical = container_entity
+                .item()
+                .is_some_and(|(kind, ..)| kind == ItemKind::BagOfHolding);
             for entry in &world.inventory.entries {
                 if entry.item == container_id || world.inventory.slot_of(entry.item).is_some() {
                     continue;
@@ -1292,8 +1285,16 @@ fn playing_actions(
                     continue;
                 }
                 let qty = i32::from(item_entity.item_quantity().unwrap_or(1));
-                let item_weight = i32::from(data.weight).saturating_mul(qty);
-                if i32::from(used).saturating_add(item_weight) <= i32::from(cap) {
+                let mut item_weight = i32::from(data.weight).saturating_mul(qty);
+                // 마법 가방은 용량 검사 전에 중첩 효과가 발생할 수 있다.
+                if data.container_capacity.is_some() && !magical {
+                    item_weight =
+                        item_weight.saturating_add(visible_contents_weight(world, entry.item));
+                }
+                // 안쪽 내용물 또는 폭발 여부를 행의 유무로 구별하지 못하게 한다.
+                if (magical && data.container_capacity.is_some())
+                    || used.saturating_add(item_weight) <= i32::from(cap)
+                {
                     actions.push(CommandIntent::ContainerPut {
                         container: container_id,
                         item: entry.item,

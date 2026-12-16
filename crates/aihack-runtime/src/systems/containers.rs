@@ -190,6 +190,16 @@ pub fn container_put(
     container: EntityId,
     item: EntityId,
 ) -> Result<Vec<GameEvent>, String> {
+    put_units(seed, world, rng, container, item, None)
+}
+pub(crate) fn put_units(
+    seed: u64,
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    container: EntityId,
+    item: EntityId,
+    amount: Option<u16>,
+) -> Result<Vec<GameEvent>, String> {
     if world.campaign.is_none() {
         return Err("containers are only available in campaign mode".to_string());
     }
@@ -286,8 +296,13 @@ pub fn container_put(
     }
 
     let current_used = raw_contained_weight(&world.entities, container, 0);
-    let added = recursive_raw_weight(&world.entities, item, 0);
-    if i32::from(current_used).saturating_add(i32::from(added)) > i32::from(capacity) {
+    let added = if let Some(qty) = amount {
+        let data = world.entities.item_data(item).ok_or("missing item")?;
+        i32::from(data.weight).saturating_mul(i32::from(qty))
+    } else {
+        i32::from(recursive_raw_weight(&world.entities, item, 0))
+    };
+    if i32::from(current_used).saturating_add(added) > i32::from(capacity) {
         return Err("container does not have enough capacity".to_string());
     }
 
@@ -296,7 +311,12 @@ pub fn container_put(
     if matches!(item_kind, ItemKind::Blindfold | ItemKind::OilLamp) {
         world.state_mut().entities.set_item_tool_active(item, false);
     }
-    items::remove_inventory_item(world, item)?;
+    let item = if let Some(qty) = amount {
+        items::split_stack(world, item, qty)?
+    } else {
+        items::remove_inventory_item(world, item)?;
+        item
+    };
     let entities = &mut world.state_mut().entities;
     entities.clear_item_letter(item);
     entities.set_item_location(item, EntityLocation::InContainer { container });
@@ -314,6 +334,17 @@ pub fn container_take(
     rng: &mut GameRng,
     container: EntityId,
     item: EntityId,
+) -> Result<Vec<GameEvent>, String> {
+    take_units(seed, world, rng, container, item, None, false)
+}
+pub(crate) fn take_units(
+    seed: u64,
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    container: EntityId,
+    item: EntityId,
+    amount: Option<u16>,
+    tip: bool,
 ) -> Result<Vec<GameEvent>, String> {
     if world.campaign.is_none() {
         return Err("containers are only available in campaign mode".to_string());
@@ -350,40 +381,48 @@ pub fn container_take(
     let item_name = appearance::display_name_for_world_item(seed, world, item, item_kind);
     let container_name = appearance::display_name_for_kind(seed, world, container_kind);
 
-    let stack_target = items::merge_target(world, item);
-    if stack_target.is_none() && !world.inventory.has_free_slot() {
+    let count = amount.unwrap_or_else(|| child.item_quantity().unwrap_or(1));
+    let stack_target = items::merge_amount(world, item, count);
+    if !tip && stack_target.is_none() && !world.inventory.has_free_slot() {
         return Err("inventory letter capacity exceeded".to_string());
     }
 
     let mut events = Vec::new();
     if container_trapped {
-        world
-            .state_mut()
-            .entities
-            .set_item_container_trapped(container, false);
-        let dmg = roll_die(rng, 4) + roll_die(rng, 4);
-        let player_id = world.player_id;
-        if let Some(stats) = world.state_mut().entities.actor_stats_mut(player_id) {
-            stats.hp = stats.hp.saturating_sub(dmg);
-        }
-        if !items::has_poison_resistance(world) {
-            let next_pois = world.poison_turns.max(3);
-            world.state_mut().poison_turns = next_pois;
-        }
-        events.push(GameEvent::Message {
-            priority: MessagePriority::Danger,
-            text: format!("A needle trap springs from the chest for {dmg} damage!"),
-        });
-        events.extend(death::collect_death_events_if_hp_depleted(
-            world,
-            player_id,
-            DeathCause::Trap {
-                trap: TrapKind::Dart,
-            },
-        )?);
+        events.extend(spring_chest(world, rng, container)?);
         if !world.player_alive() {
             return Ok(events);
         }
+    }
+    // 함정 피해가 치명적이면 용기와 원래 묶음은 손대지 않는다.
+    let item = if let Some(qty) = amount {
+        let id = items::split_stack(world, item, qty)?;
+        world
+            .state_mut()
+            .entities
+            .push_contained_item(container, id);
+        id
+    } else {
+        item
+    };
+    if tip {
+        let location = EntityLocation::OnMap {
+            level: world.current_level(),
+            pos: world.player_pos(),
+        };
+        let count = world
+            .entities
+            .get(item)
+            .and_then(|e| e.item_quantity())
+            .unwrap_or(1);
+        let entities = &mut world.state_mut().entities;
+        entities.remove_contained_item(container, item);
+        entities.set_item_location(item, location);
+        events.push(GameEvent::Message {
+            priority: MessagePriority::Info,
+            text: format!("Tipped {item_name} x{count} from {container_name} onto the floor."),
+        });
+        return Ok(events);
     }
 
     let player_id = world.player_id;
@@ -477,4 +516,37 @@ fn max_subtree_depth(entities: &EntityStore, root: EntityId, depth: usize) -> us
         .map(|&child| 1 + max_subtree_depth(entities, child, depth + 1))
         .max()
         .unwrap_or(0)
+}
+
+pub(crate) fn spring_chest(
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    container: EntityId,
+) -> Result<Vec<GameEvent>, String> {
+    let mut events = Vec::new();
+    world
+        .state_mut()
+        .entities
+        .set_item_container_trapped(container, false);
+    let dmg = roll_die(rng, 4) + roll_die(rng, 4);
+    let player_id = world.player_id;
+    if let Some(stats) = world.state_mut().entities.actor_stats_mut(player_id) {
+        stats.hp = stats.hp.saturating_sub(dmg);
+    }
+    if !items::has_poison_resistance(world) {
+        let next_pois = world.poison_turns.max(3);
+        world.state_mut().poison_turns = next_pois;
+    }
+    events.push(GameEvent::Message {
+        priority: MessagePriority::Danger,
+        text: format!("A needle trap springs from the chest for {dmg} damage!"),
+    });
+    events.extend(death::collect_death_events_if_hp_depleted(
+        world,
+        player_id,
+        DeathCause::Trap {
+            trap: TrapKind::Dart,
+        },
+    )?);
+    Ok(events)
 }

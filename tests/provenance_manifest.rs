@@ -87,6 +87,8 @@ impl CheckpointFixture {
         .unwrap();
         for path in [
             "crates/aihack-content/src/data/items.toml",
+            "crates/aihack-content/src/data/items_gp11.toml",
+            "crates/aihack-content/src/data/items_gp14.toml",
             "crates/aihack-content/src/data/monsters.toml",
             "crates/aihack-content/src/data/levels/main_1.toml",
             "crates/aihack-content/src/data/levels/main_2.toml",

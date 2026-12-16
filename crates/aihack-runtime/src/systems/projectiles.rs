@@ -81,12 +81,12 @@ pub const CURATED_WISHES: &[(&str, WishChoice)] = &[
     ("Excalibur", WishChoice::ArtifactExcalibur),
 ];
 
-pub fn wish(
+pub(crate) fn wish_with_item(
     world: &mut GameWorld,
     rng: &mut GameRng,
     item: EntityId,
     choice: WishChoice,
-) -> Result<Vec<GameEvent>, String> {
+) -> Result<(Vec<GameEvent>, EntityId), String> {
     if world.campaign.is_none() {
         return Err("wishing is only available in campaign mode".to_string());
     }
@@ -213,7 +213,7 @@ pub fn wish(
             )?);
         }
     }
-    Ok(events)
+    Ok((events, spawned_id))
 }
 
 fn resolve_artifact_wish(
@@ -239,6 +239,16 @@ pub fn throw_item(
     rng: &mut GameRng,
     item: EntityId,
     direction: Direction,
+) -> Result<Vec<GameEvent>, String> {
+    launch(world, rng, item, direction, false)
+}
+
+pub(crate) fn launch(
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    item: EntityId,
+    direction: Direction,
+    prepared: bool,
 ) -> Result<Vec<GameEvent>, String> {
     let Some((kind, data, _, _, _)) = world.entities.get(item).and_then(|entity| entity.item())
     else {
@@ -337,6 +347,10 @@ pub fn throw_item(
         }
         events.extend(crate::systems::npc::provoke_actor(world, target));
         let mut profile = projectile_profile(kind, data.attack_profile);
+        if prepared && kind == ItemKind::RuneArrow {
+            profile.damage = DamageRoll::new(1, 6);
+            profile.hit_bonus = profile.hit_bonus.saturating_add(1);
+        }
         let mut extra_bonus = 0_i16;
         if world.campaign.is_some() {
             profile.hit_bonus = profile.hit_bonus.saturating_add(world.luck);

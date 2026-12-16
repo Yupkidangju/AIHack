@@ -309,7 +309,14 @@ fn check(mut game: GameSession, source: &str, seq: &str, expected: &str) -> Game
         Some(expected),
         "{seq}: {intent:?}"
     );
-    let result = game.submit(intent);
+    let result = if matches!(
+        intent,
+        C::StartCampaign { .. } | C::StartCampaignWithBuild { .. }
+    ) {
+        game.start_equipped(intent, "")
+    } else {
+        game.submit(intent)
+    };
     assert!(result.accepted, "{seq} {intent:?}: {:?}", result.events);
     assert_eq!(game.revision(), p.0.revision(), "{seq}");
     assert_eq!(game.observation(), p.0.observation(), "{seq}");
@@ -838,3 +845,7 @@ fn a46_ignored_keys_and_blocked_presses_do_not_create_notices() {
 
 #[path = "v04_p4/audit48.rs"]
 mod audit48;
+#[path = "v04_p4/gp3.rs"]
+mod gp3;
+#[path = "v04_p4/gp4.rs"]
+mod gp4;

@@ -887,9 +887,15 @@ dialog .panelhead h2 {
 }
 @media (max-width: 1023px) {
   .play {
-    grid-template-rows: 48px 35px minmax(0, 1fr) clamp(100px, 18vh, 160px) 21px;
+    grid-template-rows:
+      48px 35px minmax(0, 1fr) clamp(var(--messages-min, 100px), 18vh, 160px)
+      21px;
     gap: 7px;
     padding: 0 10px 5px;
+  }
+  /* 상태 가로 스크롤바가 남아도 기도와 피해 두 줄을 함께 표시한다. */
+  .play:has(.conditions + .feed [data-prayer]) {
+    --messages-min: 124px;
   }
   .play header {
     min-height: 48px;
@@ -1015,4 +1021,163 @@ dialog .panelhead h2 {
 .creation-limit {
   margin-bottom: 12px;
   line-height: 1.4;
+}
+.center:has(.underfoot) {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 5px;
+}
+.underfoot {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.underfoot button,
+.prayer {
+  color: var(--aqua);
+  font: 500 12px/1.45 var(--mono);
+}
+.underfoot button {
+  padding: 2px 8px;
+}
+.underfoot button:hover {
+  text-decoration: underline;
+}
+.prayer {
+  margin: 0 8px;
+  text-align: center;
+}
+footer:has(.overloaded) .legend {
+  display: none;
+}
+footer > span.overloaded:last-child {
+  color: var(--gold);
+}
+.menulist .line:disabled {
+  opacity: 0.8;
+  color: var(--gold);
+}
+
+.conditions {
+  flex: none;
+  overflow-x: auto;
+  padding: 2px 16px;
+  white-space: nowrap;
+  color: var(--gold);
+  font: 600 12px/1.4 var(--mono);
+}
+.conditions + .feed {
+  padding-block: 3px;
+}
+
+.feed {
+  position: relative;
+}
+.feed:has([data-prayer]) {
+  line-height: 1.4;
+  padding-block: 2px;
+}
+.conditions:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.hero-identity {
+  max-width: clamp(7rem, 23vw, 22rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.starting-load {
+  align-self: center;
+  font:
+    500 13px "IBM Plex Mono",
+    monospace;
+  color: #edd39b;
+}
+.creation {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.toolbar .index-open {
+  flex: 0 0 30px;
+  color: var(--gold);
+  font: 600 16px var(--mono);
+}
+dialog:has(.directory) {
+  width: min(620px, 96vw);
+  max-height: 94vh;
+}
+.directory {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  height: min(72vh, 550px);
+  font-size: 13px;
+}
+.directory p {
+  margin: 0;
+  color: var(--aqua);
+  line-height: 1.4;
+}
+.index-tools,
+.index-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.index-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.index-tools input {
+  min-width: 80px;
+  flex: 1;
+  padding: 9px;
+}
+.index-tools button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.index-list {
+  overflow: auto;
+  min-height: 54px;
+  flex: 1;
+  overscroll-behavior: contain;
+}
+.index-row button {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.index-row input {
+  width: 72px;
+  padding: 8px;
+}
+.index-row button[aria-pressed="true"] {
+  background: #20434b;
+  color: #aef9e8;
+  box-shadow: inset 3px 0 var(--aqua);
+}
+.index-list .line {
+  white-space: normal;
+  line-height: 1.55;
+  text-align: left;
+  width: 100%;
+  padding: 9px;
+}
+.index-info {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+.index-list small,
+.index-count {
+  color: var(--gold);
+  font-family: var(--mono);
+}
+.index-count {
+  white-space: nowrap;
 }

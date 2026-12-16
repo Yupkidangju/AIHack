@@ -228,10 +228,8 @@ fn hidden_door_and_unseen_actors_never_change_the_wire() {
     s.world.status_timers.blind = 3;
     let id = s.world.current_level;
     let project = |s| {
-        serde_json::to_value(
-            SessionAdapter::from(GameSession::from_save_data(s).unwrap()).view("same"),
-        )
-        .unwrap()
+        let session = SessionAdapter::from(GameSession::from_save_data(s).unwrap());
+        serde_json::to_value((session.view("same"), session.directory("same"))).unwrap()
     };
     let left = project(s.clone());
     s.world
@@ -344,6 +342,10 @@ fn visibility_and_identification_change_public_choices_only_when_earned() {
         .unwrap();
     assert!(!ring.identified);
     let unid = a.view("same");
+    let directory = serde_json::to_string(&a.directory("same")).unwrap();
+    assert!(directory.contains("ruby ring"));
+    assert!(!directory.contains(&format!("{:?}", ring.kind)));
+    assert!(!directory.contains("EntityId"));
     let text = serde_json::to_string(&unid).unwrap();
     assert!(!text.contains(&format!("{:?}", ring.kind)));
     let mut masked = o.clone();

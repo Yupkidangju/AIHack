@@ -1,5 +1,11 @@
 # AIHack Provenance and License Gate
 
+## GP-11 추가 콘텐츠 · 2026-12-16
+
+[특수 능력 결정](docs/gameplay/GP-14.md)에 따라 PROV-0004 범위에 자체 작성한 안장 정의 `items_gp14.toml`을 추가했다. LF SHA-256은 `f5ad7d442ecb34248aa2b496f2956e70e366fef65a07d7d0718dc8e97c792fdd`이다. 기존 원본과 승인 범위는 유지한다.
+
+[장비 운용 결정](docs/gameplay/GP-11.md)에 따라 PROV-0004 범위에 `crates/aihack-content/src/data/items_gp11.toml`을 추가했다. RuneBow·RuneArrow 이름과 수치·태그는 이 프로젝트에서 작성했다. 외부 자산을 추가하지 않았다. 기존 items.toml 130종 파일의 바이트와 이전 승인 기록을 보존하며 신규 파일의 LF SHA-256은 `8ed8d43d3f305b9df72538447c3ad8b055fca97096ca0b5027018351479540af`이다. 이 기록은 게시 승인을 변경하지 않는다.
+
 ## 0.4.0 배포 검증 · 2026-12-13
 
 [감사 58 후속 SDK 로더와 글꼴 검토](docs/V04_RELEASE_CANDIDATE.md)에서 Microsoft.Web.WebView2 1.0.3800.47의 x64 로더와 고지 원문을 대조했다.

@@ -4,7 +4,7 @@
 
 감사 58 미리보기와 증거를 보존한다. A58-IMP-01의 단독 ZIP 상대 링크 누락과 A58-DBG-01의 치환 기호 실패를 먼저 재현한다. 각 제품에 실행·저장·복구·대응 소스 안내를 포함하고 실제 ZIP의 링크를 검사한다. 저장소 R8은 기호 검사를 유지하고 내보낸 소스는 외부에서 전달한 식별자와 날짜를 검증한다. 정식과 미리보기의 교차 입력, 잘못된 날짜·ID·중복과 링크 변이를 거절해야 한다. 빌드와 새 ZIP 재검증 후 아래 세 항목의 근거를 정식 후보에 연결한다.
 
-[감사 59](audit/audit_report_59.md)에서 A58-IMP-01과 A58-DBG-01은 종결했다. 2026-12-13 사용자 지시로 0.4.0 후보를 커밋하고 원격 CI와 릴리즈 준비를 진행한다. 이전 8a7467b와 미리보기는 정식 산출물의 증거에서 제외한다. 양 OS CI는 전체 대상 테스트를 유지하고 배포 빌드에서는 워크스페이스 제품을 빌드한다. 동일 SHA의 검증 번들·제품 ZIP·소스·체크섬을 독립 대조하고 누락된 실환경 및 승인 근거를 분리한다. 게시 전에는 검증된 파일만 담은 초안으로 유지한다. 기존 태그·릴리즈는 변경하지 않는다. A50-CAT-01 별도 HOLD, A41-DBG-01과 실물 키보드 비차단 후속은 유지한다.
+[감사 59](audit/audit_report_59.md)에서 A58-IMP-01과 A58-DBG-01은 종결했다. 2026-12-13 사용자 지시로 0.4.0 후보를 커밋하고 원격 CI와 릴리즈 준비를 진행한다. 이전 8a7467b와 미리보기는 정식 산출물의 증거에서 제외한다. 양 OS CI는 전체 대상 테스트를 유지하고 배포 빌드에서는 워크스페이스 제품을 빌드한다. 동일 SHA의 검증 번들·제품 ZIP·소스·체크섬을 독립 대조하고 누락된 실환경 및 승인 근거를 분리한다. 게시 전에는 검증된 파일만 담은 초안으로 유지한다. 기존 태그·릴리즈는 변경하지 않는다. 당시 A50-CAT-01 별도 HOLD(감사 89에서 종결), A41-DBG-01과 실물 키보드 비차단 후속은 유지한다.
 
 ## A58-REL-03 · 의존성 기술 검토
 
@@ -31,7 +31,7 @@
 
 ## A58-REL-01 · 후보 고정과 양 OS 증거
 
-1. 후보 예정일을 정한 뒤 루트에서 `python -B scripts/check_candidate.py --date YYYY-MM-DD`를 실행한다. 현재 2026-12-14까지다. 이후 날짜라면 MODIFICATIONS.md의 기간과 행별 변경일, Notice ID, RELEASE-METADATA, build.bat·build.sh, 양 OS의 verify_release_bundle, r8_checkpoint.sh, package_products.py의 NOTICE와 미리보기 기준일, license_compliance 및 release_bundle 계열 표본을 함께 갱신하고 변경 이력 날짜도 검토한다. 기존 소유자 승인 ID와 과거 감사문은 유지한다. 예정일 검사는 커밋을 만들지 않는다.
+1. 후보 예정일을 정한 뒤 루트에서 `python -B scripts/check_candidate.py --date YYYY-MM-DD`를 실행한다. 현재 2026-12-17까지다. 이후 날짜라면 MODIFICATIONS.md의 기간과 행별 변경일, Notice ID, RELEASE-METADATA, build.bat·build.sh, 양 OS의 verify_release_bundle, r8_checkpoint.sh, package_products.py의 NOTICE와 미리보기 기준일, license_compliance 및 release_bundle 계열 표본을 함께 갱신하고 변경 이력 날짜도 검토한다. 기존 소유자 승인 ID와 과거 감사문은 유지한다. 예정일 검사는 커밋을 만들지 않는다.
 2. 승인된 깨끗한 체크아웃에서 `python -B scripts/check_candidate.py --commit <40자리 SHA>`로 HEAD와 커밋 날짜를 검사한다. 같은 SHA의 Windows와 Linux에서 기존 검증 번들을 각각 build.bat --release와 bash build.sh --release로 생성한다. 두 환경의 기존 output에 개인 파일을 두지 않는다.
 3. CI는 각 소스 아카이브를 같은 커밋의 git archive와 대조하고 독립된 임시 폴더에 풀어 아래 소스 검사를 수행한다. Linux의 `--archive output/aihack-0.4.0-source.tar.gz` 또는 Windows의 `--archive output/aihack-0.4.0-source.zip`을 2번 명령에 추가하면 된다. Windows 제품 작업은 양 OS 작업과 병렬로 같은 SHA에서 두 제품 ZIP과 소스 ZIP·체크섬을 만든다. 출처가 다른 두 실행의 결과를 섞지 않는다.
 4. 정식 재감사 자료에 SHA, Git 커밋 날짜, CI 실행 URL, OS별 verified 아티팩트와 windows-products 아티팩트, 내부·외부 SHA256SUMS, 후보 고지 검토 및 별도 장비 증거를 연결한다. GitHub Actions 실행과 독립 R8 판정, 사용자 게시 승인은 별도 단계다.
@@ -72,3 +72,6 @@ Tauri 2.13.0은 Ready 이벤트에서 setup 콜백의 오류를 panic으로 처�
 Windows 11 x64 일반 소비자 환경의 게임 컴파일·실행과 릴리즈를 우선한다. 향후 다른 플랫폼도 명시한 일반 환경만 대상으로 삼는다. Linux는 기존 빌드 호환성만 유지한다. 별도 VM 반복 설치나 외부 런타임 자체의 복구를 매번 요구하지 않는다.
 
 GitHub 실행 49128198976에서는 WebView2 158과 AIHack 창·프로필이 존재하고 창이 응답했지만 루프백 디버깅 연결이 실패했다. 로컬 Windows에서 같은 연결 방식의 E2E 31건은 성공했다. 원격 검사 실패 기록은 유지한다. 호스팅 CI에서는 실제 제품 ZIP을 열어 내부 해시와 빌드 EXE를 대조하고 고유 프로필과 정상 제목의 응답 창, 정상 종료를 요구한다. 오류 대화상자·기한 초과·비정상 종료는 실패다. 게임 키·화면 검사는 디버깅 연결이 가능한 로컬 Windows로 분리한다. 같은 SHA에서 npm run test:e2e, P9 양방향 교환과 ZIP 단독 실행 로그를 독립 감사에 연결한다. 세 CI 작업 및 독립 감사가 완료된 후보만 게시한다.
+## 2026-12-17 · GP 통합 재감사 후보
+
+[감사 91 시정](audit/audit_report_91_remediation.md) 범위는 0.4.0 후보 브랜치의 고정과 검증이다. 소유자 승인 ID는 유지하고 변경 고지 종료일을 17일로 한다. SHA별 원문·메타데이터·세 CI 및 산출물은 별도 기록으로 남긴다. 기존 태그·정식 릴리즈를 변경하지 않는다. 게시 여부는 독립 재감사 후 별도로 결정한다.

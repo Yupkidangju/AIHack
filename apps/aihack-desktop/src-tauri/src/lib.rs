@@ -86,7 +86,11 @@ async fn game_submit<R: Runtime>(
     state: State<'_, DesktopState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<Reply, &'static str> {
-    let job = Request::Submit(admit(&window, request.body())?);
+    use aihack_runtime::adapter::protocol::Submission;
+    let job = match admit(&window, request.body())? {
+        Submission::Standard(r) => Request::Submit(r),
+        Submission::Directory(r) => Request::Directory(r),
+    };
     state.enqueue(job)?.await.map_err(|_| "Unavailable")
 }
 #[tauri::command]

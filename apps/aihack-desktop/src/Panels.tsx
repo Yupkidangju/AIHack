@@ -22,6 +22,30 @@ import {
 import type { View, Row, Action } from "./client";
 import { Crest } from "./Art";
 
+// 넓은 화면에서는 Kit를 선택해도 지도가 보인다. 실제 CSS 배치를 기준으로 한다.
+export function visibleMap() {
+  const canvas = document.querySelector("canvas");
+  return canvas?.getClientRects().length ? canvas : null;
+}
+
+function restoreFocus(before: Element | null) {
+  if (
+    before instanceof HTMLElement &&
+    before !== document.body &&
+    before.isConnected
+  ) {
+    before.focus();
+    if (document.activeElement === before) return;
+  }
+  // 창 축소 시 호출 행이 DOM에 남아도 숨겨진 패널에는 초점을 줄 수 없다.
+  const fallback =
+    visibleMap() ??
+    document.querySelector<HTMLButtonElement>(
+      '.play nav button[aria-pressed="true"]',
+    );
+  fallback?.focus();
+}
+
 export function Modal({
   title,
   close,
@@ -42,7 +66,7 @@ export function Modal({
     )?.focus();
     return () => {
       el.close();
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
+      restoreFocus(before);
     };
   }, []);
   return (
@@ -87,8 +111,9 @@ export function Guide() {
         ["Eat · quaff · read", "f · q · r"],
         ["Open · close · kick", "o · c · K"],
         ["Search · pick up", "s · ,"],
-        ["Spells · zap", "Z · z"],
+        ["Cast · zap", "Z · z"],
         ["Stairs · branch", "< > · B"],
+        ["Directory · underfoot", "# · :"],
         ["Commands · history", "? · M"],
         ["Save · load · title", "S · L · Q"],
         ["Dismiss", "Esc"],
@@ -138,19 +163,8 @@ function Meter({
 }
 export function Hero({ v }: { v: View }) {
   const { player: p, campaign: c } = v.hud;
-  const effects = [
-    p.blindfolded && "Blindfold",
-    p.hallucinating && "Hallucinating",
-    p.poisonTurns > 0 && "Poison",
-    p.blindTurns > 0 && "Blind",
-    p.confusedTurns > 0 && "Confused",
-    p.fastTurns > 0 && "Fast",
-    p.stunnedTurns > 0 && "Stunned",
-    p.levitationTurns > 0 && "Levitation",
-    p.invisibleTurns > 0 && "Invisible",
-    p.paralysisTurns > 0 && "Paralyzed",
-    c?.hasAmulet && "Amulet of Yendor",
-  ].filter(Boolean);
+  const effects = v.hud.conditions.map((effect) => effect.label);
+  if (c?.hasAmulet) effects.push("Amulet of Yendor");
   const equipment = v.inventory.filter((i) => i.equipped || i.active);
   return (
     <section className="hero panel">
@@ -278,6 +292,7 @@ const icon = (i: Row) =>
     <Backpack />
   );
 export function rowLabel(v: View, action: Action) {
+  if (action.kind === "Pray") return v.prayer;
   const c = v.contents.find((i) => i.takeActionId === action.actionId);
   return c ? action.label + " · " + traits(c) : action.label;
 }
@@ -395,6 +410,15 @@ export function Panel({
                 }
                 value={query}
                 onChange={(e) => search(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  if (!e.repeat)
+                    e.currentTarget
+                      .closest(".inventory")
+                      ?.querySelector<HTMLElement>(".list button:enabled")
+                      ?.focus();
+                }}
               />
               {query && (
                 <button aria-label="Clear filter" onClick={() => search("")}>
@@ -450,6 +474,13 @@ export function Panel({
                   </div>
                 )}
                 <h3>{tab === "Actions" ? "Available commands" : "Cast now"}</h3>
+                {tab === "Actions" &&
+                  !v.actions.some((a) => a.kind === "Pray") &&
+                  filter(v.prayer) && (
+                    <button className="line" disabled>
+                      {v.prayer}
+                    </button>
+                  )}
                 {v.actions
                   .filter(
                     (a) =>

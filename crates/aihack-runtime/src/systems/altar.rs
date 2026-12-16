@@ -33,13 +33,21 @@ pub fn offer(
     rng: &mut GameRng,
     item: EntityId,
 ) -> Result<Vec<GameEvent>, String> {
+    offer_from(world, rng, item, false)
+}
+pub(crate) fn offer_from(
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    item: EntityId,
+    floor: bool,
+) -> Result<Vec<GameEvent>, String> {
     if !is_on_altar(world) {
         return Err("must be standing on an altar to offer".to_string());
     }
     let Some(mut campaign) = world.campaign else {
         return Err("altar offering requires campaign mode".to_string());
     };
-    if !world.inventory.contains(item) {
+    if !floor && !world.inventory.contains(item) {
         return Err("item is not in player inventory".to_string());
     }
     let entity = world
@@ -51,6 +59,9 @@ pub fn offer(
         .ok_or_else(|| "entity is not an item".to_string())?;
     let data = *data;
     if data.kind == ItemKind::AmuletAscension {
+        if floor {
+            return Err("hold the amulet before offering".into());
+        }
         let level_id = world.current_level();
         let pos = world.player_pos();
         let on_astral_high_altar = level_id
@@ -123,7 +134,7 @@ pub fn offer(
         world.state_mut().entities.set_item_tool_active(item, false);
     }
 
-    items::consume_one_from_inventory(world, item)?;
+    items::consume_source(world, item, floor)?;
     let player_id = world.player_id;
     let mut events = vec![GameEvent::ItemConsumed {
         entity: player_id,

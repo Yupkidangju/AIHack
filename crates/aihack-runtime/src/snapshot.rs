@@ -120,6 +120,12 @@ pub struct LevelSnapshot {
 pub struct InventorySnapshot {
     pub owner: EntityId,
     pub entries: Vec<InventoryEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secondary: Option<EntityId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quiver: Option<EntityId>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dual: bool,
     pub equipped_melee: Option<EntityId>,
     pub equipped_body: Option<EntityId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,6 +181,8 @@ pub struct GameSnapshot {
     pub intrinsic_resistances: Resistances,
     #[serde(default, skip_serializing_if = "StatusTimers::is_empty")]
     pub status_timers: StatusTimers,
+    #[serde(default, skip_serializing_if = "aihack_core::world::Abilities::empty")]
+    pub abilities: aihack_core::world::Abilities,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weapon_skills: BTreeMap<String, u8>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -314,6 +322,9 @@ impl GameSnapshot {
             inventory: InventorySnapshot {
                 owner: world.inventory.owner,
                 entries: world.inventory.entries.clone(),
+                secondary: world.inventory.secondary,
+                quiver: world.inventory.quiver,
+                dual: world.inventory.dual,
                 equipped_melee: world.inventory.equipped_melee,
                 equipped_body: world.inventory.equipped_body,
                 equipped_ring: world.inventory.equipped_ring,
@@ -340,6 +351,7 @@ impl GameSnapshot {
             ascension_pursuit_stage: world.ascension_pursuit_stage,
             intrinsic_resistances: world.intrinsic_resistances,
             status_timers: world.status_timers,
+            abilities: world.abilities,
             weapon_skills: world.weapon_skills.clone(),
             spell_skill: world.spell_skill.clone(),
             skill_practice: world.skill_practice.clone(),

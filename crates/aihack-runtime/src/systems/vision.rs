@@ -65,8 +65,14 @@ pub fn monster_has_line_of_sight_to_player(world: &GameWorld, monster: EntityId)
         && has_line_of_sight_on_level(world, monster_level, monster_pos, player_pos)
 }
 
+pub(crate) fn sight_blocked(world: &GameWorld) -> bool {
+    world.abilities.face > 0
+        || world.status_timers.blind > 0
+        || crate::systems::tools::is_player_blindfolded(world)
+}
+
 fn sight_radius(world: &GameWorld) -> i16 {
-    if world.status_timers.blind > 0 || crate::systems::tools::is_player_blindfolded(world) {
+    if sight_blocked(world) {
         0
     } else if world.campaign.is_some()
         && !crate::systems::tools::has_active_light_source(world)

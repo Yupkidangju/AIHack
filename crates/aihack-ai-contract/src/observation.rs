@@ -78,6 +78,12 @@ pub enum RunStateSummary {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayerObservation {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub riding: bool,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub wolf_turns: u8,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub muddy_turns: u8,
     pub entity: EntityId,
     pub pos: Pos,
     pub hp: i16,
@@ -95,6 +101,8 @@ pub struct PlayerObservation {
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub poison_turns: u8,
     pub hallucinating: bool,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub hallucination_turns: u8,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub gold: u32,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -214,6 +222,9 @@ pub struct Observation {
     pub map_dimensions: Option<(i16, i16)>,
     pub run_state: RunStateSummary,
     pub player: PlayerObservation,
+    /// 캠페인 HUD가 없는 구형 게임의 소지량과 한도.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_load: Option<(i16, i16)>,
     pub player_pos: Pos,
     pub visible_tiles: Vec<TileObservation>,
     pub visible_entities: Vec<EntityObservation>,
@@ -221,6 +232,12 @@ pub struct Observation {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub container_items: Vec<ContainerItemObservation>,
     pub last_events: Vec<GameEvent>,
+    /// last_events 내부의 상대 위치만 사용한다.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub item_notes: std::collections::BTreeMap<usize, String>,
+    /// 공개 기도 사건에 한정한 운 변화량.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub prayer_luck: std::collections::BTreeMap<usize, i16>,
     pub action_space: ActionSpace,
     pub legal_actions: Vec<CommandIntent>,
 }

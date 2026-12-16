@@ -35,6 +35,13 @@ pub struct Inventory {
     pub equipped_right_ring: Option<EntityId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipped_amulet: Option<EntityId>,
+    // 보관과 준비는 기존 가방 개체의 참조다. 자동 장착 및 방어구 합산 대상에서 분리한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secondary: Option<EntityId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quiver: Option<EntityId>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dual: bool,
     pub next_letter_index: u8,
 }
 
@@ -53,6 +60,9 @@ impl Inventory {
             equipped_boots: None,
             equipped_right_ring: None,
             equipped_amulet: None,
+            secondary: None,
+            quiver: None,
+            dual: false,
             next_letter_index: 0,
         }
     }
@@ -89,6 +99,13 @@ impl Inventory {
         if let Some(slot) = self.slot_of(item) {
             self.set_slot(slot, None);
         }
+        if self.secondary == Some(item) {
+            self.secondary = None;
+            self.dual = false;
+        }
+        if self.quiver == Some(item) {
+            self.quiver = None;
+        }
         Some(self.entries.remove(idx))
     }
     pub fn contains(&self, item: EntityId) -> bool {
@@ -115,6 +132,9 @@ impl Inventory {
         }
     }
     pub fn set_slot(&mut self, slot: EquipmentSlot, item: Option<EntityId>) {
+        if slot == EquipmentSlot::Melee && self.equipped_melee != item {
+            self.dual = false;
+        }
         match slot {
             EquipmentSlot::Melee => self.equipped_melee = item,
             EquipmentSlot::Shield => self.equipped_shield = item,

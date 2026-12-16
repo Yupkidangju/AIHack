@@ -1,0 +1,754 @@
+3.6.7 원본,행,집합,표제·입력,등록명 또는 경로,기능ID,문맥,조건·세부
+Guidebook.html,1553,기본,?,help,help,공통,—
+Guidebook.html,1558,기본,/,whatis,whatis,공통,—
+Guidebook.html,1575,기본,&,whatdoes,whatdoes,공통,—
+Guidebook.html,1580,기본,<,up,up,공통,—
+Guidebook.html,1585,기본,>,down,down,공통,—
+Guidebook.html,1590,기본,[yuhjklbn],move,move,문자 배열 예시,—
+Guidebook.html,1648,기본,[YUHJKLBN],run,run,문자 배열 예시,—
+Guidebook.html,1653,기본,m[yuhjklbn],nopickup,nopickup,문자 배열 예시,—
+Guidebook.html,1666,기본,F[yuhjklbn],fight,fight,문자 배열 예시,—
+Guidebook.html,1671,기본,M[yuhjklbn],runquiet,runquiet,문자 배열 예시,—
+Guidebook.html,1676,기본,g[yuhjklbn],rush,rush,문자 배열 예시,—
+Guidebook.html,1681,기본,G[yuhjklbn] or <CONTROL->[yuhjklbn],go,go,문자 배열 예시,—
+Guidebook.html,1686,기본,_,travel,travel,공통,—
+Guidebook.html,1695,기본,.,wait,wait,공통,—
+Guidebook.html,1700,기본,a,apply,apply,공통,—
+Guidebook.html,1709,기본,A,takeoffall,takeoffall,공통,—
+Guidebook.html,1718,기본,^A,redo,redo,저장 입력 존재·재귀 금지,—
+Guidebook.html,1723,기본,c,close,close,공통,—
+Guidebook.html,1728,기본,C,call,call,공통,—
+Guidebook.html,1737,기본,^C,quit,quit,SIGINT 허용·ignintr 설정에 따라 중단 또는 종료,"end.c:315 done1 → done2, wizard panic과 무관"
+Guidebook.html,1742,기본,d,drop,drop,공통,—
+Guidebook.html,1751,기본,D,droptype,droptype,공통,—
+Guidebook.html,1800,기본,^D,kick,kick,공통,—
+Guidebook.html,1805,기본,e,eat,eat,공통,—
+Guidebook.html,1818,기본,E,engrave,engrave,공통,—
+Guidebook.html,1832,기본,f,fire,fire,공통,—
+Guidebook.html,1841,기본,i,inventory,inventory,공통,—
+Guidebook.html,1846,기본,I,inventtype,inventtype,공통,—
+Guidebook.html,1879,기본,o,open,open,공통,—
+Guidebook.html,1884,기본,O,options,options,공통,—
+Guidebook.html,1893,기본,^O,overview,overview,공통,—
+Guidebook.html,1906,기본,p,pay,pay,공통,—
+Guidebook.html,1911,기본,P,puton,puton,공통,—
+Guidebook.html,1920,기본,^P,prevmsg,prevmsg,공통,—
+Guidebook.html,1929,기본,q,quaff,quaff,공통,—
+Guidebook.html,1934,기본,Q,quiver,quiver,공통,—
+Guidebook.html,1943,기본,r,read,read,공통,—
+Guidebook.html,1948,기본,R,remove,remove,공통,—
+Guidebook.html,1961,기본,^R,redraw,redraw,공통,—
+Guidebook.html,1966,기본,s,search,search,공통,—
+Guidebook.html,1975,기본,S,save,save,공통,—
+Guidebook.html,1988,기본,t,throw,throw,공통,—
+Guidebook.html,2001,기본,T,takeoff,takeoff,공통,—
+Guidebook.html,2014,기본,^T,teleport,teleport,공통,—
+Guidebook.html,2019,기본,v,versionshort,versionshort,공통,—
+Guidebook.html,2024,기본,V,history,history,공통,—
+Guidebook.html,2029,기본,w,wield,wield,공통,—
+Guidebook.html,2039,기본,W,wear,wear,공통,—
+Guidebook.html,2048,기본,x,swap,swap,공통,—
+Guidebook.html,2057,기본,X,twoweapon,twoweapon,공통,—
+Guidebook.html,2066,기본,^X,attributes,attributes,공통,—
+Guidebook.html,2079,기본,z,zap,zap,공통,—
+Guidebook.html,2089,기본,Z,cast,cast,공통,—
+Guidebook.html,2099,기본,^Z,suspend,suspend,SUSPEND,—
+Guidebook.html,2104,기본,:,look,look,공통,—
+Guidebook.html,2109,기본,;,glance,glance,공통,—
+Guidebook.html,2114,기본,",",pickup,pickup,공통,—
+Guidebook.html,2123,기본,@,autopickup,autopickup,공통,—
+Guidebook.html,2128,기본,^,seetrap,seetrap,공통,—
+Guidebook.html,2133,기본,),seeweapon,seeweapon,공통,—
+Guidebook.html,2138,기본,[,seearmor,seearmor,공통,—
+Guidebook.html,2143,기본,=,seerings,seerings,공통,—
+Guidebook.html,2148,기본,"""",seeamulet,seeamulet,공통,—
+Guidebook.html,2153,기본,(,seetools,seetools,공통,—
+Guidebook.html,2158,기본,*,seeall,seeall,공통,—
+Guidebook.html,2167,기본,$,seegold,seegold,공통,—
+Guidebook.html,2172,기본,+,seespells,seespells,공통,—
+Guidebook.html,2181,기본,\,known,known,공통,—
+Guidebook.html,2186,기본,`,knownclass,knownclass,공통,—
+Guidebook.html,2191,기본,!,shell,shell,SHELL,—
+Guidebook.html,2196,기본,#,#,extended,공통,—
+Guidebook.html,2207,확장,#adjust,adjust,adjust,공통,—
+Guidebook.html,2220,확장,#annotate,annotate,annotate,공통,—
+Guidebook.html,2225,확장,#apply,apply,apply,공통,—
+Guidebook.html,2238,확장,#attributes,attributes,attributes,공통,—
+Guidebook.html,2243,확장,#autopickup,autopickup,autopickup,공통,—
+Guidebook.html,2248,확장,#call,call,call,공통,—
+Guidebook.html,2253,확장,#cast,cast,cast,"-1 모드에서는 Y, 기본 Z",—
+Guidebook.html,2258,확장,#chat,chat,chat,공통,—
+Guidebook.html,2263,확장,#close,close,close,공통,—
+Guidebook.html,2268,확장,#conduct,conduct,conduct,공통,—
+Guidebook.html,2277,확장,#dip,dip,dip,공통,—
+Guidebook.html,2282,확장,#down,down,down,공통,—
+Guidebook.html,2287,확장,#drop,drop,drop,공통,—
+Guidebook.html,2292,확장,#droptype,droptype,droptype,공통,—
+Guidebook.html,2297,확장,#eat,eat,eat,공통,—
+Guidebook.html,2302,확장,#engrave,engrave,engrave,공통,—
+Guidebook.html,2307,확장,#enhance,enhance,enhance,공통,—
+Guidebook.html,2312,확장,#exploremode,exploremode,exploremode,탐험 전환 권한·확인,—
+Guidebook.html,2321,확장,#fire,fire,fire,공통,—
+Guidebook.html,2326,확장,#force,force,force,공통,—
+Guidebook.html,2331,확장,#glance,glance,glance,공통,—
+Guidebook.html,2336,확장,#help,help,help,공통,—
+Guidebook.html,2341,확장,#herecmdmenu,herecmdmenu,herecmdmenu,공통,—
+Guidebook.html,2346,확장,#history,history,history,공통,—
+Guidebook.html,2351,확장,#inventory,inventory,inventory,공통,—
+Guidebook.html,2356,확장,#inventtype,inventtype,inventtype,공통,—
+Guidebook.html,2361,확장,#invoke,invoke,invoke,공통,—
+Guidebook.html,2366,확장,#jump,jump,jump,공통,—
+Guidebook.html,2371,확장,#kick,kick,kick,공통,—
+Guidebook.html,2376,확장,#known,known,known,공통,—
+Guidebook.html,2381,확장,#knownclass,knownclass,knownclass,공통,—
+Guidebook.html,2386,확장,#levelchange,levelchange,levelchange,wizard,—
+Guidebook.html,2391,확장,#lightsources,lightsources,lightsources,wizard,—
+Guidebook.html,2396,확장,#look,look,look,공통,—
+Guidebook.html,2401,확장,#loot,loot,loot,공통,—
+Guidebook.html,2406,확장,#monster,monster,monster,공통,—
+Guidebook.html,2411,확장,#name,name,call,"N은 패드에서 문자 이동 해제 시, Meta+n/N 별도",—
+Guidebook.html,2416,확장,#offer,offer,offer,공통,—
+Guidebook.html,2429,확장,#open,open,open,공통,—
+Guidebook.html,2434,확장,#options,options,options,공통,—
+Guidebook.html,2439,확장,#overview,overview,overview,공통,—
+Guidebook.html,2444,확장,#panic,panic,panic,wizard,—
+Guidebook.html,2453,확장,#pay,pay,pay,공통,—
+Guidebook.html,2458,확장,#pickup,pickup,pickup,공통,—
+Guidebook.html,2463,확장,#polyself,polyself,polyself,wizard,—
+Guidebook.html,2468,확장,#pray,pray,pray,공통,—
+Guidebook.html,2477,확장,#prevmsg,prevmsg,prevmsg,공통,—
+Guidebook.html,2482,확장,#puton,puton,puton,공통,—
+Guidebook.html,2487,확장,#quaff,quaff,quaff,공통,—
+Guidebook.html,2492,확장,#quit,quit,quit,공통,—
+Guidebook.html,2501,확장,#quiver,quiver,quiver,공통,—
+Guidebook.html,2506,확장,#read,read,read,공통,—
+Guidebook.html,2511,확장,#redraw,redraw,redraw,공통,—
+Guidebook.html,2516,확장,#remove,remove,remove,공통,—
+Guidebook.html,2521,확장,#ride,ride,ride,공통,—
+Guidebook.html,2526,확장,#rub,rub,rub,공통,—
+Guidebook.html,2531,확장,#save,save,save,공통,—
+Guidebook.html,2536,확장,#search,search,search,공통,—
+Guidebook.html,2541,확장,#seeall,seeall,seeall,공통,—
+Guidebook.html,2546,확장,#seeamulet,seeamulet,seeamulet,공통,—
+Guidebook.html,2551,확장,#seearmor,seearmor,seearmor,공통,—
+Guidebook.html,2556,확장,#seegold,seegold,seegold,공통,—
+Guidebook.html,2561,확장,#seenv,seenv,seenv,wizard,—
+Guidebook.html,2566,확장,#seerings,seerings,seerings,공통,—
+Guidebook.html,2571,확장,#seespells,seespells,seespells,공통,—
+Guidebook.html,2576,확장,#seetools,seetools,seetools,공통,—
+Guidebook.html,2581,확장,#seetrap,seetrap,seetrap,공통,—
+Guidebook.html,2586,확장,#seeweapon,seeweapon,seeweapon,공통,—
+Guidebook.html,2591,확장,#shell,shell,shell,SHELL 지원 포트,—
+Guidebook.html,2596,확장,#sit,sit,sit,공통,—
+Guidebook.html,2601,확장,#stats,stats,stats,wizard,—
+Guidebook.html,2606,확장,#suspend,suspend,suspend,SUSPEND 지원 포트,—
+Guidebook.html,2611,확장,#swap,swap,swap,공통,—
+Guidebook.html,2616,확장,#takeoff,takeoff,takeoff,공통,—
+Guidebook.html,2621,확장,#takeoffall,takeoffall,takeoffall,공통,—
+Guidebook.html,2626,확장,#teleport,teleport,teleport,공통,—
+Guidebook.html,2631,확장,#terrain,terrain,terrain,공통,—
+Guidebook.html,2636,확장,#therecmdmenu,therecmdmenu,therecmdmenu,공통,—
+Guidebook.html,2641,확장,#throw,throw,throw,공통,—
+Guidebook.html,2646,확장,#timeout,timeout,timeout,wizard,—
+Guidebook.html,2651,확장,#tip,tip,tip,공통,—
+Guidebook.html,2656,확장,#travel,travel,travel,공통,—
+Guidebook.html,2661,확장,#turn,turn,turn,공통,—
+Guidebook.html,2666,확장,#twoweapon,twoweapon,twoweapon,"X 공통, M-2는 문자 이동",—
+Guidebook.html,2675,확장,#untrap,untrap,untrap,공통,—
+Guidebook.html,2684,확장,#up,up,up,공통,—
+Guidebook.html,2689,확장,#vanquished,vanquished,vanquished,wizard,—
+Guidebook.html,2694,확장,#version,version,version,공통,—
+Guidebook.html,2699,확장,#versionshort,versionshort,versionshort,공통,—
+Guidebook.html,2704,확장,#vision,vision,vision,wizard,—
+Guidebook.html,2709,확장,#wait,wait,wait,공통,—
+Guidebook.html,2714,확장,#wear,wear,wear,공통,—
+Guidebook.html,2719,확장,#whatdoes,whatdoes,whatdoes,공통,—
+Guidebook.html,2724,확장,#whatis,whatis,whatis,공통,—
+Guidebook.html,2729,확장,#wield,wield,wield,공통,—
+Guidebook.html,2734,확장,#wipe,wipe,wipe,공통,—
+Guidebook.html,2739,확장,#wizbury,wizbury,wizbury,wizard + DEBUG,—
+Guidebook.html,2744,확장,#wizdetect,wizdetect,wizdetect,wizard,—
+Guidebook.html,2749,확장,#wizgenesis,wizgenesis,wizgenesis,wizard,—
+Guidebook.html,2754,확장,#wizidentify,wizidentify,wizidentify,wizard,—
+Guidebook.html,2759,확장,#wizintrinsic,wizintrinsic,wizintrinsic,wizard,—
+Guidebook.html,2764,확장,#wizlevelport,wizlevelport,wizlevelport,wizard,—
+Guidebook.html,2769,확장,#wizmap,wizmap,wizmap,wizard,—
+Guidebook.html,2774,확장,#wizrumorcheck,wizrumorcheck,wizrumorcheck,wizard,—
+Guidebook.html,2779,확장,#wizsmell,wizsmell,wizsmell,wizard,—
+Guidebook.html,2784,확장,#wizwhere,wizwhere,wizwhere,wizard,—
+Guidebook.html,2789,확장,#wizwish,wizwish,wizwish,wizard,—
+Guidebook.html,2794,확장,#wmode,wmode,wmode,wizard,—
+Guidebook.html,2799,확장,#zap,zap,zap,"-1 모드에서는 y, 기본 z",—
+Guidebook.html,2804,확장,#?,?,list,공통,—
+Guidebook.html,2819,Meta,M-?,?,list,포트 의존 · Meta/Alt 지원 포트,—
+Guidebook.html,2824,Meta,M-2,twoweapon,twoweapon,"문자 이동만, 패드에서는 장거리 이동 · Meta/Alt 지원 포트",—
+Guidebook.html,2829,Meta,M-a,adjust,adjust,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2834,Meta,M-A,annotate,annotate,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2839,Meta,M-c,chat,chat,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2844,Meta,M-C,conduct,conduct,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2849,Meta,M-d,dip,dip,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2854,Meta,M-e,enhance,enhance,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2859,Meta,M-f,force,force,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2864,Meta,M-i,invoke,invoke,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2869,Meta,M-j,jump,jump,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2874,Meta,M-l,loot,loot,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2879,Meta,M-m,monster,monster,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2884,Meta,M-n,name,call,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2889,Meta,M-o,offer,offer,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2894,Meta,M-O,overview,overview,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2899,Meta,M-p,pray,pray,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2904,Meta,M-q,quit,quit,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2909,Meta,M-r,rub,rub,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2914,Meta,M-R,ride,ride,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2919,Meta,M-s,sit,sit,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2924,Meta,M-t,turn,turn,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2929,Meta,M-T,tip,tip,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2934,Meta,M-u,untrap,untrap,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2939,Meta,M-v,version,version,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2944,Meta,M-w,wipe,wipe,공통 · Meta/Alt 지원 포트,—
+Guidebook.html,2955,패드 문자,h,help,help,number_pad 1~4,—
+Guidebook.html,2960,패드 문자,j,jump,jump,number_pad 1~4,—
+Guidebook.html,2965,패드 문자,k,kick,kick,number_pad 1~4,—
+Guidebook.html,2970,패드 문자,l,loot,loot,number_pad 1~4,—
+Guidebook.html,2975,패드 문자,N,name,call,number_pad 1~4,—
+Guidebook.html,2980,패드 문자,u,untrap,untrap,number_pad 1~4,—
+src/cmd.c,3356,등록,#,#,extended,공통,doextcmd · IFBURIED GENERALCMD
+src/cmd.c,3358,등록,M-?,?,list,공통,doextlist · IFBURIED AUTOCOMPLETE GENERALCMD
+src/cmd.c,3360,등록,M-a,adjust,adjust,공통,doorganize · IFBURIED AUTOCOMPLETE
+src/cmd.c,3362,등록,M-A,annotate,annotate,공통,donamelevel · IFBURIED AUTOCOMPLETE
+src/cmd.c,3364,등록,a,apply,apply,공통,doapply · 기본
+src/cmd.c,3366,등록,^X,attributes,attributes,공통,doattributes · IFBURIED
+src/cmd.c,3368,등록,@,autopickup,autopickup,공통,dotogglepickup · IFBURIED
+src/cmd.c,3370,등록,C,call,call,공통,docallcmd · IFBURIED
+src/cmd.c,3371,등록,Z,cast,cast,"-1 모드에서는 Y, 기본 Z",docast · IFBURIED
+src/cmd.c,3372,등록,M-c,chat,chat,공통,dotalk · IFBURIED AUTOCOMPLETE
+src/cmd.c,3373,등록,c,close,close,공통,doclose · 기본
+src/cmd.c,3374,등록,M-C,conduct,conduct,공통,doconduct · IFBURIED AUTOCOMPLETE
+src/cmd.c,3376,등록,M-d,dip,dip,공통,dodip · AUTOCOMPLETE
+src/cmd.c,3377,등록,>,down,down,공통,dodown · 기본
+src/cmd.c,3378,등록,d,drop,drop,공통,dodrop · 기본
+src/cmd.c,3379,등록,D,droptype,droptype,공통,doddrop · 기본
+src/cmd.c,3380,등록,e,eat,eat,공통,doeat · 기본
+src/cmd.c,3381,등록,E,engrave,engrave,공통,doengrave · 기본
+src/cmd.c,3382,등록,M-e,enhance,enhance,공통,enhance_weapon_skill · IFBURIED AUTOCOMPLETE
+src/cmd.c,3384,등록,미배정,exploremode,exploremode,탐험 전환 권한·확인,enter_explore_mode · IFBURIED
+src/cmd.c,3386,등록,f,fire,fire,공통,dofire · 기본
+src/cmd.c,3387,등록,M-f,force,force,공통,doforce · AUTOCOMPLETE
+src/cmd.c,3388,등록,;,glance,glance,공통,doquickwhatis · IFBURIED GENERALCMD
+src/cmd.c,3390,등록,?,help,help,공통,dohelp · IFBURIED GENERALCMD
+src/cmd.c,3391,등록,미배정,herecmdmenu,herecmdmenu,공통,doherecmdmenu · IFBURIED
+src/cmd.c,3393,등록,V,history,history,공통,dohistory · IFBURIED GENERALCMD
+src/cmd.c,3395,등록,i,inventory,inventory,공통,ddoinv · IFBURIED
+src/cmd.c,3396,등록,I,inventtype,inventtype,공통,dotypeinv · IFBURIED
+src/cmd.c,3398,등록,M-i,invoke,invoke,공통,doinvoke · IFBURIED AUTOCOMPLETE
+src/cmd.c,3400,등록,M-j,jump,jump,공통,dojump · AUTOCOMPLETE
+src/cmd.c,3401,등록,^D,kick,kick,공통,dokick · 기본
+src/cmd.c,3402,등록,\,known,known,공통,dodiscovered · IFBURIED GENERALCMD
+src/cmd.c,3404,등록,`,knownclass,knownclass,공통,doclassdisco · IFBURIED GENERALCMD
+src/cmd.c,3406,등록,미배정,levelchange,levelchange,wizard,wiz_level_change · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3408,등록,미배정,lightsources,lightsources,wizard,wiz_light_sources · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3410,등록,:,look,look,공통,dolook · IFBURIED
+src/cmd.c,3411,등록,M-l,loot,loot,공통,doloot · AUTOCOMPLETE
+src/cmd.c,3413,등록,미배정,migratemons,migratemons,wizard + DEBUG_MIGRATING_MONS,wiz_migrate_mons · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3416,등록,M-m,monster,monster,공통,domonability · IFBURIED AUTOCOMPLETE
+src/cmd.c,3418,등록,N,name,call,"N은 패드에서 문자 이동 해제 시, Meta+n/N 별도",docallcmd · IFBURIED AUTOCOMPLETE
+src/cmd.c,3420,등록,M-o,offer,offer,공통,dosacrifice · AUTOCOMPLETE
+src/cmd.c,3422,등록,o,open,open,공통,doopen · 기본
+src/cmd.c,3423,등록,O,options,options,공통,doset · IFBURIED GENERALCMD
+src/cmd.c,3425,등록,^O,overview,overview,공통,dooverview · IFBURIED AUTOCOMPLETE
+src/cmd.c,3427,등록,미배정,panic,panic,wizard,wiz_panic · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3429,등록,p,pay,pay,공통,dopay · 기본
+src/cmd.c,3430,등록,",",pickup,pickup,공통,dopickup · 기본
+src/cmd.c,3431,등록,미배정,polyself,polyself,wizard,wiz_polyself · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3433,등록,M-p,pray,pray,공통,dopray · IFBURIED AUTOCOMPLETE
+src/cmd.c,3435,등록,^P,prevmsg,prevmsg,공통,doprev_message · IFBURIED GENERALCMD
+src/cmd.c,3437,등록,P,puton,puton,공통,doputon · 기본
+src/cmd.c,3438,등록,q,quaff,quaff,공통,dodrink · 기본
+src/cmd.c,3439,등록,M-q,quit,quit,공통,done2 · IFBURIED AUTOCOMPLETE GENERALCMD
+src/cmd.c,3441,등록,Q,quiver,quiver,공통,dowieldquiver · 기본
+src/cmd.c,3442,등록,r,read,read,공통,doread · 기본
+src/cmd.c,3443,등록,^R,redraw,redraw,공통,doredraw · IFBURIED GENERALCMD
+src/cmd.c,3444,등록,R,remove,remove,공통,doremring · 기본
+src/cmd.c,3445,등록,M-R,ride,ride,공통,doride · AUTOCOMPLETE
+src/cmd.c,3447,등록,M-r,rub,rub,공통,dorub · AUTOCOMPLETE
+src/cmd.c,3448,등록,S,save,save,공통,dosave · IFBURIED GENERALCMD
+src/cmd.c,3449,등록,s,search,search,공통,dosearch · IFBURIED
+src/cmd.c,3451,등록,*,seeall,seeall,공통,doprinuse · IFBURIED
+src/cmd.c,3452,등록,"""",seeamulet,seeamulet,공통,dopramulet · IFBURIED
+src/cmd.c,3454,등록,[,seearmor,seearmor,공통,doprarm · IFBURIED
+src/cmd.c,3456,등록,$,seegold,seegold,공통,doprgold · IFBURIED
+src/cmd.c,3457,등록,미배정,seenv,seenv,wizard,wiz_show_seenv · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3459,등록,=,seerings,seerings,공통,doprring · IFBURIED
+src/cmd.c,3461,등록,+,seespells,seespells,공통,dovspell · IFBURIED
+src/cmd.c,3463,등록,(,seetools,seetools,공통,doprtool · IFBURIED
+src/cmd.c,3465,등록,^,seetrap,seetrap,공통,doidtrap · IFBURIED
+src/cmd.c,3466,등록,),seeweapon,seeweapon,공통,doprwep · IFBURIED
+src/cmd.c,3468,등록,!,shell,shell,SHELL 지원 포트,dosh_core · IFBURIED GENERALCMD CMD_NOT_AVAILABLE (미지원 빌드만 비활성)
+src/cmd.c,3474,등록,M-s,sit,sit,공통,dosit · AUTOCOMPLETE
+src/cmd.c,3475,등록,미배정,stats,stats,wizard,wiz_show_stats · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3477,등록,^Z,suspend,suspend,SUSPEND 지원 포트,dosuspend_core · IFBURIED GENERALCMD CMD_NOT_AVAILABLE (미지원 빌드만 비활성)
+src/cmd.c,3483,등록,x,swap,swap,공통,doswapweapon · 기본
+src/cmd.c,3484,등록,T,takeoff,takeoff,공통,dotakeoff · 기본
+src/cmd.c,3485,등록,A,takeoffall,takeoffall,공통,doddoremarm · 기본
+src/cmd.c,3486,등록,^T,teleport,teleport,공통,dotelecmd · IFBURIED
+src/cmd.c,3487,등록,미배정,terrain,terrain,공통,doterrain · IFBURIED AUTOCOMPLETE
+src/cmd.c,3489,등록,미배정,therecmdmenu,therecmdmenu,공통,dotherecmdmenu · 기본
+src/cmd.c,3492,등록,t,throw,throw,공통,dothrow · 기본
+src/cmd.c,3493,등록,미배정,timeout,timeout,wizard,wiz_timeout_queue · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3495,등록,M-T,tip,tip,공통,dotip · AUTOCOMPLETE
+src/cmd.c,3496,등록,_,travel,travel,공통,dotravel · 기본
+src/cmd.c,3497,등록,M-t,turn,turn,공통,doturn · IFBURIED AUTOCOMPLETE
+src/cmd.c,3498,등록,X,twoweapon,twoweapon,"X 공통, M-2는 문자 이동",dotwoweapon · AUTOCOMPLETE
+src/cmd.c,3500,등록,M-u,untrap,untrap,공통,dountrap · AUTOCOMPLETE
+src/cmd.c,3501,등록,<,up,up,공통,doup · 기본
+src/cmd.c,3502,등록,미배정,vanquished,vanquished,wizard,dovanquished · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3504,등록,M-v,version,version,공통,doextversion · IFBURIED AUTOCOMPLETE GENERALCMD
+src/cmd.c,3507,등록,v,versionshort,versionshort,공통,doversion · IFBURIED GENERALCMD
+src/cmd.c,3508,등록,미배정,vision,vision,wizard,wiz_show_vision · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3510,등록,.,wait,wait,공통,donull · IFBURIED
+src/cmd.c,3512,등록,W,wear,wear,공통,dowear · 기본
+src/cmd.c,3513,등록,&,whatdoes,whatdoes,공통,dowhatdoes · IFBURIED
+src/cmd.c,3514,등록,/,whatis,whatis,공통,dowhatis · IFBURIED GENERALCMD
+src/cmd.c,3516,등록,w,wield,wield,공통,dowield · 기본
+src/cmd.c,3517,등록,M-w,wipe,wipe,공통,dowipe · AUTOCOMPLETE
+src/cmd.c,3519,등록,미배정,wizbury,wizbury,wizard + DEBUG,wiz_debug_cmd_bury · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3522,등록,^E,wizdetect,wizdetect,wizard,wiz_detect · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3524,등록,^G,wizgenesis,wizgenesis,wizard,wiz_genesis · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3526,등록,^I,wizidentify,wizidentify,wizard,wiz_identify · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3528,등록,미배정,wizintrinsic,wizintrinsic,wizard,wiz_intrinsic · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3530,등록,^V,wizlevelport,wizlevelport,wizard,wiz_level_tele · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3532,등록,미배정,wizmakemap,wizmakemap,wizard,wiz_makemap · IFBURIED WIZMODECMD
+src/cmd.c,3534,등록,^F,wizmap,wizmap,wizard,wiz_map · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3536,등록,미배정,wizrumorcheck,wizrumorcheck,wizard,wiz_rumor_check · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3538,등록,미배정,wizsmell,wizsmell,wizard,wiz_smell · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3540,등록,미배정,wizwhere,wizwhere,wizard,wiz_where · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3542,등록,^W,wizwish,wizwish,wizard,wiz_wish · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3544,등록,미배정,wmode,wmode,wizard,wiz_show_wmodes · IFBURIED AUTOCOMPLETE WIZMODECMD
+src/cmd.c,3546,등록,z,zap,zap,"-1 모드에서는 y, 기본 z",dozap · 기본
+src/cmd.c,3556,방향 원행,h / h / 4 / 4,move,move,0 / -1 / 1·2 / 3·4,west
+src/cmd.c,3557,방향 원행,j / j / 2 / 8,move,move,0 / -1 / 1·2 / 3·4,south
+src/cmd.c,3558,방향 원행,k / k / 8 / 2,move,move,0 / -1 / 1·2 / 3·4,north
+src/cmd.c,3559,방향 원행,l / l / 6 / 6,move,move,0 / -1 / 1·2 / 3·4,east
+src/cmd.c,3560,방향 원행,b / b / 1 / 7,move,move,0 / -1 / 1·2 / 3·4,southwest
+src/cmd.c,3561,방향 원행,n / n / 3 / 9,move,move,0 / -1 / 1·2 / 3·4,southeast
+src/cmd.c,3562,방향 원행,u / u / 9 / 3,move,move,0 / -1 / 1·2 / 3·4,northeast
+src/cmd.c,3563,방향 원행,y / z / 7 / 1,move,move,0 / -1 / 1·2 / 3·4,northwest
+src/cmd.c,3659,별도 바인딩,^L,redraw,redraw,패드,—
+src/cmd.c,3664,별도 바인딩,h,help,help,패드,—
+src/cmd.c,3665,별도 바인딩,j,jump,jump,패드,—
+src/cmd.c,3667,별도 바인딩,k,kick,kick,패드,—
+src/cmd.c,3668,별도 바인딩,l,loot,loot,패드,—
+src/cmd.c,3669,별도 바인딩,^N,annotate,annotate,패드,—
+src/cmd.c,3670,별도 바인딩,M-n,name,call,공통,—
+src/cmd.c,3671,별도 바인딩,M-N,name,call,공통,—
+src/cmd.c,3672,별도 바인딩,u,untrap,untrap,패드,—
+src/cmd.c,3675,별도 바인딩,M-O,overview,overview,공통,—
+src/cmd.c,3676,별도 바인딩,M-2,twoweapon,twoweapon,"문자 이동만, 패드에서는 장거리 이동",—
+src/cmd.c,3679,별도 바인딩,Space,wait,wait,rest_on_space,—
+src/cmd.c,4290,특수키,Esc,escape,escape,문맥별,NHKF_ESC · 고정
+src/cmd.c,4291,특수키,^A,redo,redo,문맥별,NHKF_DOAGAIN · repeat
+src/cmd.c,4292,특수키,m,reqmenu,reqmenu,문맥별,NHKF_REQMENU · reqmenu
+src/cmd.c,4293,특수키,G,go,go,문맥별,NHKF_RUN · run
+src/cmd.c,4294,특수키,5,go,go,패드,NHKF_RUN2 · run.numpad
+src/cmd.c,4295,특수키,g,rush,rush,문맥별,NHKF_RUSH · rush
+src/cmd.c,4296,특수키,F,fight,fight,문맥별,NHKF_FIGHT · fight
+src/cmd.c,4297,특수키,-,fight,fight,패드,NHKF_FIGHT2 · fight.numpad
+src/cmd.c,4298,특수키,m,nopickup,nopickup,문맥별,NHKF_NOPICKUP · nopickup
+src/cmd.c,4299,특수키,M,runquiet,runquiet,문맥별,NHKF_RUN_NOPICKUP · run.nopickup
+src/cmd.c,4300,특수키,0,inventory,inventory,패드,NHKF_DOINV · doinv
+src/cmd.c,4301,특수키,0x90,travel,travel,내부 클릭 토큰,NHKF_TRAVEL · 고정
+src/cmd.c,4302,특수키,0x8F,glance,glance,내부 클릭 토큰,NHKF_CLICKLOOK · 고정
+src/cmd.c,4303,특수키,^R,redraw,redraw,문맥별,NHKF_REDRAW · redraw
+src/cmd.c,4304,특수키,^L,redraw,redraw,패드,NHKF_REDRAW2 · redraw.numpad
+src/cmd.c,4305,특수키,.,direction,direction,방향 질문,NHKF_GETDIR_SELF · getdir.self
+src/cmd.c,4306,특수키,s,direction,direction,방향 질문,NHKF_GETDIR_SELF2 · getdir.self2
+src/cmd.c,4307,특수키,?,direction,direction,방향 질문,NHKF_GETDIR_HELP · getdir.help
+src/cmd.c,4308,특수키,n,count,count,패드,NHKF_COUNT · count
+src/cmd.c,4309,특수키,@,position,position,위치 질문,NHKF_GETPOS_SELF · getpos.self
+src/cmd.c,4310,특수키,.,position,position,위치 질문,NHKF_GETPOS_PICK · getpos.pick
+src/cmd.c,4311,특수키,",",position,position,위치 질문,NHKF_GETPOS_PICK_Q · getpos.pick.quick
+src/cmd.c,4312,특수키,;,position,position,위치 질문,NHKF_GETPOS_PICK_O · getpos.pick.once
+src/cmd.c,4313,특수키,:,position,position,위치 질문,NHKF_GETPOS_PICK_V · getpos.pick.verbose
+src/cmd.c,4314,특수키,$,position,position,위치 질문,NHKF_GETPOS_SHOWVALID · getpos.valid
+src/cmd.c,4315,특수키,#,position,position,위치 질문,NHKF_GETPOS_AUTODESC · getpos.autodescribe
+src/cmd.c,4316,특수키,m,position,position,위치 질문,NHKF_GETPOS_MON_NEXT · getpos.mon.next
+src/cmd.c,4317,특수키,M,position,position,위치 질문,NHKF_GETPOS_MON_PREV · getpos.mon.prev
+src/cmd.c,4318,특수키,o,position,position,위치 질문,NHKF_GETPOS_OBJ_NEXT · getpos.obj.next
+src/cmd.c,4319,특수키,O,position,position,위치 질문,NHKF_GETPOS_OBJ_PREV · getpos.obj.prev
+src/cmd.c,4320,특수키,d,position,position,위치 질문,NHKF_GETPOS_DOOR_NEXT · getpos.door.next
+src/cmd.c,4321,특수키,D,position,position,위치 질문,NHKF_GETPOS_DOOR_PREV · getpos.door.prev
+src/cmd.c,4322,특수키,x,position,position,위치 질문,NHKF_GETPOS_UNEX_NEXT · getpos.unexplored.next
+src/cmd.c,4323,특수키,X,position,position,위치 질문,NHKF_GETPOS_UNEX_PREV · getpos.unexplored.prev
+src/cmd.c,4324,특수키,z,position,position,위치 질문,NHKF_GETPOS_VALID_NEXT · getpos.valid.next
+src/cmd.c,4325,특수키,Z,position,position,위치 질문,NHKF_GETPOS_VALID_PREV · getpos.valid.prev
+src/cmd.c,4326,특수키,a,position,position,위치 질문,NHKF_GETPOS_INTERESTING_NEXT · getpos.all.next
+src/cmd.c,4327,특수키,A,position,position,위치 질문,NHKF_GETPOS_INTERESTING_PREV · getpos.all.prev
+src/cmd.c,4328,특수키,?,position,position,위치 질문,NHKF_GETPOS_HELP · getpos.help
+src/cmd.c,4329,특수키,"""",position,position,위치 질문,NHKF_GETPOS_LIMITVIEW · getpos.filter
+src/cmd.c,4330,특수키,*,position,position,위치 질문,NHKF_GETPOS_MOVESKIP · getpos.moveskip
+src/cmd.c,4331,특수키,!,position,position,위치 질문,NHKF_GETPOS_MENU · getpos.menu
+Guidebook.html,5981,§9.9,count,count,count,패드,n
+Guidebook.html,5986,§9.9,doinv,inventory,inventory,패드,0
+Guidebook.html,5991,§9.9,fight,fight,fight,문맥별,F
+Guidebook.html,5996,§9.9,fight.numpad,fight,fight,패드,-
+Guidebook.html,6001,§9.9,getdir.help,direction,direction,방향 질문,?
+Guidebook.html,6006,§9.9,getdir.self,direction,direction,방향 질문,.
+Guidebook.html,6011,§9.9,getdir.self2,direction,direction,방향 질문,s
+Guidebook.html,6016,§9.9,getpos.autodescribe,position,position,위치 질문,#
+Guidebook.html,6021,§9.9,getpos.all.next,position,position,위치 질문,a
+Guidebook.html,6026,§9.9,getpos.all.prev,position,position,위치 질문,A
+Guidebook.html,6031,§9.9,getpos.door.next,position,position,위치 질문,d
+Guidebook.html,6036,§9.9,getpos.door.prev,position,position,위치 질문,D
+Guidebook.html,6041,§9.9,getpos.help,position,position,위치 질문,?
+Guidebook.html,6046,§9.9,getpos.mon.next,position,position,위치 질문,m
+Guidebook.html,6051,§9.9,getpos.mon.prev,position,position,위치 질문,M
+Guidebook.html,6056,§9.9,getpos.obj.next,position,position,위치 질문,o
+Guidebook.html,6061,§9.9,getpos.obj.prev,position,position,위치 질문,O
+Guidebook.html,6066,§9.9,getpos.menu,position,position,위치 질문,!
+Guidebook.html,6071,§9.9,getpos.moveskip,position,position,위치 질문,*
+Guidebook.html,6076,§9.9,getpos.filter,position,position,위치 질문,""""
+Guidebook.html,6081,§9.9,getpos.pick,position,position,위치 질문,.
+Guidebook.html,6086,§9.9,getpos.pick.once,position,position,위치 질문,"가이드 , / 실제 ; (명칭 역전)"
+Guidebook.html,6091,§9.9,getpos.pick.quick,position,position,위치 질문,"가이드 ; / 실제 , (명칭 역전)"
+Guidebook.html,6096,§9.9,getpos.pick.verbose,position,position,위치 질문,:
+Guidebook.html,6101,§9.9,getpos.self,position,position,위치 질문,@
+Guidebook.html,6106,§9.9,getpos.unexplored.next,position,position,위치 질문,x
+Guidebook.html,6111,§9.9,getpos.unexplored.prev,position,position,위치 질문,X
+Guidebook.html,6116,§9.9,getpos.valid,position,position,위치 질문,$
+Guidebook.html,6121,§9.9,getpos.valid.next,position,position,위치 질문,z
+Guidebook.html,6126,§9.9,getpos.valid.prev,position,position,위치 질문,Z
+Guidebook.html,6131,§9.9,nopickup,nopickup,nopickup,문맥별,m
+Guidebook.html,6136,§9.9,redraw,redraw,redraw,문맥별,^R
+Guidebook.html,6141,§9.9,redraw.numpad,redraw,redraw,패드,^L
+Guidebook.html,6146,§9.9,repeat,redo,redo,문맥별,^A
+Guidebook.html,6151,§9.9,reqmenu,reqmenu,reqmenu,문맥별,m
+Guidebook.html,6156,§9.9,run,go,go,문맥별,G
+Guidebook.html,6161,§9.9,run.nopickup,runquiet,runquiet,문맥별,M
+Guidebook.html,6166,§9.9,run.numpad,go,go,패드,5
+Guidebook.html,6171,§9.9,rush,rush,rush,문맥별,g
+include/wintype.h,97,메뉴 상수,^,select,select,메뉴 전용,menu_first_page
+Guidebook.html,4762,메뉴 옵션,menu_first_page,select,select,메뉴 전용,^
+include/wintype.h,98,메뉴 상수,|,select,select,메뉴 전용,menu_last_page
+Guidebook.html,4782,메뉴 옵션,menu_last_page,select,select,메뉴 전용,|
+include/wintype.h,99,메뉴 상수,>,select,select,메뉴 전용,menu_next_page
+Guidebook.html,4787,메뉴 옵션,menu_next_page,select,select,메뉴 전용,>
+include/wintype.h,100,메뉴 상수,<,select,select,메뉴 전용,menu_previous_page
+Guidebook.html,4802,메뉴 옵션,menu_previous_page,select,select,메뉴 전용,<
+include/wintype.h,101,메뉴 상수,.,select,select,메뉴 전용,menu_select_all
+Guidebook.html,4812,메뉴 옵션,menu_select_all,select,select,메뉴 전용,.
+include/wintype.h,102,메뉴 상수,-,select,select,메뉴 전용,menu_deselect_all
+Guidebook.html,4752,메뉴 옵션,menu_deselect_all,select,select,메뉴 전용,-
+include/wintype.h,103,메뉴 상수,@,select,select,메뉴 전용,menu_invert_all
+Guidebook.html,4772,메뉴 옵션,menu_invert_all,select,select,메뉴 전용,@
+include/wintype.h,104,메뉴 상수,",",select,select,메뉴 전용,menu_select_page
+Guidebook.html,4817,메뉴 옵션,menu_select_page,select,select,메뉴 전용,","
+include/wintype.h,105,메뉴 상수,\,select,select,메뉴 전용,menu_deselect_page
+Guidebook.html,4757,메뉴 옵션,menu_deselect_page,select,select,메뉴 전용,\
+include/wintype.h,106,메뉴 상수,~,select,select,메뉴 전용,menu_invert_page
+Guidebook.html,4777,메뉴 옵션,menu_invert_page,select,select,메뉴 전용,~
+include/wintype.h,107,메뉴 상수,:,select,select,메뉴 전용,menu_search
+Guidebook.html,4807,메뉴 옵션,menu_search,select,select,메뉴 전용,:
+Guidebook.html,1769,복합 예시,DB,droptype,droptype,명령에 이어 선택,축복
+Guidebook.html,1772,복합 예시,DU,droptype,droptype,명령에 이어 선택,비저주
+Guidebook.html,1775,복합 예시,DC,droptype,droptype,명령에 이어 선택,저주
+Guidebook.html,1778,복합 예시,DX,droptype,droptype,명령에 이어 선택,미확인
+Guidebook.html,1781,복합 예시,Da,droptype,droptype,명령에 이어 선택,전체
+Guidebook.html,1784,복합 예시,Di,droptype,droptype,명령에 이어 선택,가방 확인
+Guidebook.html,1787,복합 예시,Du,droptype,droptype,명령에 이어 선택,미결제
+Guidebook.html,1790,복합 예시,Dm,droptype,droptype,명령에 이어 선택,메뉴
+Guidebook.html,1793,복합 예시,D%u,droptype,droptype,명령에 이어 선택,미결제 음식
+Guidebook.html,1852,복합 예시,I*,inventtype,inventtype,명령에 이어 선택,보석
+Guidebook.html,1855,복합 예시,Iu,inventtype,inventtype,명령에 이어 선택,미결제
+Guidebook.html,1858,복합 예시,Ix,inventtype,inventtype,명령에 이어 선택,소비 후 청구
+Guidebook.html,1861,복합 예시,IB,inventtype,inventtype,명령에 이어 선택,축복
+Guidebook.html,1864,복합 예시,IU,inventtype,inventtype,명령에 이어 선택,비저주
+Guidebook.html,1867,복합 예시,IC,inventtype,inventtype,명령에 이어 선택,저주
+Guidebook.html,1870,복합 예시,IX,inventtype,inventtype,명령에 이어 선택,미확인
+Guidebook.html,1873,복합 예시,I$,inventtype,inventtype,명령에 이어 선택,금액
+src/cmd.c,4597,m 허용,m → pickup,pickup,pickup,공통,메뉴 강제
+src/cmd.c,4597,m 허용,m → tip,tip,tip,공통,메뉴 강제
+src/cmd.c,4601,m 허용,m → eat,eat,eat,공통,바닥 생략
+src/cmd.c,4601,m 허용,m → offer,offer,offer,공통,바닥 생략
+src/cmd.c,4601,m 허용,m → apply,apply,apply,공통,통조림 도구 바닥 생략
+src/cmd.c,4604,m 허용,m → loot,loot,loot,공통,안장 우선
+src/cmd.c,4606,m 허용,m → travel,travel,travel,공통,목적지 목록
+src/cmd.c,4608,m 허용,m → wizlevelport,wizlevelport,wizlevelport,wizard,개발자 층 선택
+src/cmd.c,4608,m 허용,m → teleport,teleport,teleport,공통,개발자 위치 선택
+src/cmd.c,4610,m 허용,m → #,#,extended,공통,후속 처리기 재확인
+src/cmd.c,4610,m 허용,m → ?,?,list,공통,목록 후 재선택
+src/cmd.c,5384,상황 메뉴,doopen,open,open,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5392,상황 메뉴,doapply,apply,apply,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5396,상황 메뉴,dountrap,untrap,untrap,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5399,상황 메뉴,dokick,kick,kick,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5401,상황 메뉴,doclose,close,close,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5406,상황 메뉴,dosearch,search,search,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5409,상황 메뉴,doidtrap,seetrap,seetrap,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5411,상황 메뉴,dountrap,untrap,untrap,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5423,상황 메뉴,doride,ride,ride,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5426,상황 메뉴,doloot,loot,loot,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5431,상황 메뉴,doapply,apply,apply,therecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5482,상황 메뉴,dodrink,quaff,quaff,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5485,상황 메뉴,dodip,dip,dip,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5488,상황 메뉴,dosit,sit,sit,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5497,상황 메뉴,doup,up,up,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5505,상황 메뉴,dodown,down,down,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5511,상황 메뉴,doride,ride,ride,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5518,상황 메뉴,domonability,monster,monster,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5526,상황 메뉴,dopickup,pickup,pickup,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5530,상황 메뉴,doloot,loot,loot,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5534,상황 메뉴,doeat,eat,eat,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5539,상황 메뉴,dodrop,drop,drop,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5541,상황 메뉴,donull,wait,wait,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5542,상황 메뉴,dosearch,search,search,herecmdmenu,지형·소유·인접 상태에 따라 생성
+src/cmd.c,5543,상황 메뉴,dolook,look,look,herecmdmenu,지형·소유·인접 상태에 따라 생성
+Guidebook.html,1542,본문 규칙,? *,select,select,소지품 응답,추천 목록 / 범위 확장. 물품 문자와 구별
+Guidebook.html,1546,본문 규칙,10s / n10s,count,count,문자 / 숫자,가능한 명령만 횟수 사용
+Guidebook.html,1546,본문 규칙,Esc,escape,escape,횟수·접두,취소
+Guidebook.html,1659,본문 규칙,m+명령,reqmenu,reqmenu,비이동,메뉴 요청
+Guidebook.html,1663,본문 규칙,m+명령,reqmenu,reqmenu,음식·봉헌·통조림,바닥 후보 건너뛰기
+Guidebook.html,2217,본문 규칙,개수+문자,quantity,quantity,가방 정리,부분 묶음 이동·합치기
+Guidebook.html,5785,본문 규칙,Esc+키,bindings,bindings,ALTMETA와 옵션,"명령에서만 Meta 조합, 일반 질문과 구별"
+Guidebook.html,5948,본문 규칙,BIND,bindings,bindings,설정,일반·메뉴·특수 키
+Guidebook.html,5965,본문 규칙,nothing,bindings,bindings,설정,일반 키 연결 해제
+Guidebook.html,4955,패드 설정,0,move,move,문자,options.c:2272–2311
+Guidebook.html,4958,패드 설정,1,go,go,숫자 5=G,options.c:2272–2311
+Guidebook.html,4961,패드 설정,2,rush,rush,PC 5=g,options.c:2272–2311
+Guidebook.html,4964,패드 설정,3,move,move,전화식 배열,options.c:2272–2311
+Guidebook.html,4967,패드 설정,4,rush,rush,전화식+PC,options.c:2272–2311
+Guidebook.html,4970,패드 설정,-1,move,move,QWERTZ,options.c:2272–2311
+src/cmd.c,4527,해석 규칙,y ↔ z,zap,zap,-1,"대문자·Ctrl·Meta 변형도 교환, Z→Y Cast, z는 북서"
+src/cmd.c,4538,해석 규칙,5 ↔ M-5,rush,rush,2·4,"배열 재설정, 해석은 parse 이후 확인"
+src/cmd.c,4543,해석 규칙,M-0,inventory,inventory,2·4,등록표 I 연결과 달리 parse가 0으로 바꿈
+src/cmd.c,4550,해석 규칙,123 ↔ 789,move,move,3·4,Meta 포함 전화식
+src/cmd.c,4780,해석 규칙,m< / m>,nopickup,nopickup,계단,계단 명령으로 전환
+src/cmd.c,4828,해석 규칙,대문자 방향 / M-방향숫자,run,run,문자 / 패드,"run=1, M-2가 twoweapon을 가림"
+src/cmd.c,4834,해석 규칙,Ctrl+방향,go,go,문자,"run=3, 이동이 ^L·^N에 우선"
+src/cmd.c,5781,해석 규칙,n 또는 숫자열,count,count,패드 / 문자,소스 get_count
+src/cmd.c,5821,해석 규칙,5,rush,rush,2·4,g 접두로 재해석
+src/cmd.c,5824,해석 규칙,M-5,go,go,2·4,G 접두로 재해석
+src/cmd.c,5827,해석 규칙,M-0,inventory,inventory,2·4,0과 동일
+src/cmd.c,5571,해석 규칙,클릭,pointer,pointer,포트,clicklook·travelcmd·herecmd_menu 및 거리
+src/cmd.c,5702,해석 규칙,숫자·Backspace,count,count,횟수 입력,한도·지우기·취소
+src/cmd.c,5581,클릭 분기,NHKF_CLICKLOOK,glance,glance,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5594,클릭 분기,NHKF_TRAVEL,travel,travel,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5600,클릭 분기,here_cmd_menu(FALSE,herecmdmenu,herecmdmenu,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5607,클릭 분기,dodrink,quaff,quaff,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5607,클릭 분기,dodip,dip,dip,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5610,클릭 분기,dosit,sit,sit,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5616,클릭 분기,doup,up,up,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5622,클릭 분기,dodown,down,down,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5626,클릭 분기,doloot,loot,loot,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5626,클릭 분기,dopickup,pickup,pickup,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5629,클릭 분기,donull,wait,wait,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5643,클릭 분기,there_cmd_menu(FALSE,therecmdmenu,therecmdmenu,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5653,클릭 분기,dokick,kick,kick,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5657,클릭 분기,doopen,open,open,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5662,클릭 분기,dosearch,search,search,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5682,클릭 분기,donull,wait,wait,지형·옵션·버튼,click_to_cmd
+src/cmd.c,5691,클릭 분기,주 클릭 방향,move,move,인접·방향 변환,click_to_cmd
+src/cmd.c,5693,클릭 분기,보조 클릭 방향,run,run,인접·방향 변환,click_to_cmd
+src/cmd.c,402,확장 목록 하위키,a,list,list,#?,자동완성 대상 필터
+src/cmd.c,412,확장 목록 하위키,: / s,list,list,#?,목록 검색
+src/cmd.c,424,확장 목록 하위키,s / :,list,list,#?,"검색 해제, 일반 메뉴 : 우선 가능"
+src/cmd.c,429,확장 목록 하위키,z,list,list,wizard,wizard 명령 구획 전환
+src/pager.c,2022,도움말 메뉴,hmenu_doextversion,version,version,?,도움말 하위 경로
+src/pager.c,2023,도움말 메뉴,dispfile_help,help,help,?,도움말 하위 경로
+src/pager.c,2024,도움말 메뉴,dispfile_shelp,help,help,?,도움말 하위 경로
+src/pager.c,2025,도움말 메뉴,hmenu_dohistory,history,history,?,도움말 하위 경로
+src/pager.c,2026,도움말 메뉴,hmenu_dowhatis,whatis,whatis,?,도움말 하위 경로
+src/pager.c,2027,도움말 메뉴,hmenu_dowhatdoes,whatdoes,whatdoes,?,도움말 하위 경로
+src/pager.c,2028,도움말 메뉴,option_help,help,help,?,도움말 하위 경로
+src/pager.c,2029,도움말 메뉴,dispfile_optionfile,help,help,?,도움말 하위 경로
+src/pager.c,2030,도움말 메뉴,dokeylist,bindings,bindings,?,도움말 하위 경로
+src/pager.c,2031,도움말 메뉴,hmenu_doextlist,list,list,?,도움말 하위 경로
+src/pager.c,2032,도움말 메뉴,domenucontrols,select,select,?,도움말 하위 경로
+src/pager.c,2033,도움말 메뉴,dispfile_license,help,help,?,도움말 하위 경로
+src/pager.c,2034,도움말 메뉴,docontact,help,help,?,도움말 하위 경로
+src/pager.c,2036,도움말 메뉴,port_help,help,help,PORT_HELP,도움말 하위 경로
+src/pager.c,2038,도움말 메뉴,dispfile_debughelp,help,help,wizard,도움말 하위 경로
+Guidebook.html,1917,교차 선택,P,puton,puton,기본 추천 외 문자,방어구도 허용
+Guidebook.html,1958,교차 선택,R,remove,remove,기본 추천 외 문자,방어구 해제도 허용
+Guidebook.html,2011,교차 선택,T,takeoff,takeoff,기본 추천 외 문자,장신구 해제도 허용
+Guidebook.html,2045,교차 선택,W,wear,wear,기본 추천 외 문자,장신구도 허용
+dat/cmdhelp,2,키 도움말,&,whatdoes,whatdoes,일반,보조 키 도움말
+dat/cmdhelp,3,키 도움말,^,seetrap,seetrap,일반,보조 키 도움말
+dat/cmdhelp,4,키 도움말,^[,escape,escape,일반,보조 키 도움말
+dat/cmdhelp,6,키 도움말,^E,wizdetect,wizdetect,wizard,보조 키 도움말
+dat/cmdhelp,7,키 도움말,^F,wizmap,wizmap,wizard,보조 키 도움말
+dat/cmdhelp,8,키 도움말,^G,wizgenesis,wizgenesis,wizard,보조 키 도움말
+dat/cmdhelp,9,키 도움말,^I,wizidentify,wizidentify,wizard,보조 키 도움말
+dat/cmdhelp,10,키 도움말,^O,overview,overview,wizard,"도움말은 특수 층. 기본 ^O는 cmd.c:3425 overview, wizwhere는 별도"
+dat/cmdhelp,11,키 도움말,^V,wizlevelport,wizlevelport,wizard,보조 키 도움말
+dat/cmdhelp,12,키 도움말,^W,wizwish,wizwish,wizard,보조 키 도움말
+dat/cmdhelp,14,키 도움말,^E,wizdetect,wizdetect,일반 모드 · 사용 불가,보조 키 도움말
+dat/cmdhelp,15,키 도움말,^F,wizmap,wizmap,일반 모드 · 사용 불가,보조 키 도움말
+dat/cmdhelp,16,키 도움말,^G,wizgenesis,wizgenesis,일반 모드 · 사용 불가,보조 키 도움말
+dat/cmdhelp,17,키 도움말,^I,wizidentify,wizidentify,일반 모드 · 사용 불가,보조 키 도움말
+dat/cmdhelp,18,키 도움말,^O,overview,overview,일반 모드,보조 키 도움말
+dat/cmdhelp,19,키 도움말,^V,wizlevelport,wizlevelport,일반 모드 · 사용 불가,보조 키 도움말
+dat/cmdhelp,20,키 도움말,^W,wizwish,wizwish,일반 모드 · 사용 불가,보조 키 도움말
+dat/cmdhelp,23,키 도움말,b,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,24,키 도움말,B,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,25,키 도움말,h,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,26,키 도움말,H,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,27,키 도움말,j,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,28,키 도움말,J,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,29,키 도움말,k,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,30,키 도움말,K,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,31,키 도움말,l,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,32,키 도움말,L,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,33,키 도움말,n,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,34,키 도움말,N,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,35,키 도움말,u,move,move,0·-1,보조 키 도움말
+dat/cmdhelp,36,키 도움말,U,run,run,0·-1,보조 키 도움말
+dat/cmdhelp,39,키 도움말,h,help,help,패드,보조 키 도움말
+dat/cmdhelp,40,키 도움말,j,jump,jump,패드,보조 키 도움말
+dat/cmdhelp,41,키 도움말,k,kick,kick,패드,보조 키 도움말
+dat/cmdhelp,42,키 도움말,l,loot,loot,패드,보조 키 도움말
+dat/cmdhelp,43,키 도움말,n,count,count,패드,보조 키 도움말
+dat/cmdhelp,44,키 도움말,N,name,call,패드,보조 키 도움말
+dat/cmdhelp,45,키 도움말,u,untrap,untrap,패드,보조 키 도움말
+dat/cmdhelp,47,키 도움말,a,apply,apply,일반,보조 키 도움말
+dat/cmdhelp,48,키 도움말,A,takeoffall,takeoffall,일반,보조 키 도움말
+dat/cmdhelp,49,키 도움말,^A,redo,redo,일반,보조 키 도움말
+dat/cmdhelp,50,키 도움말,^B,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,51,키 도움말,c,close,close,일반,보조 키 도움말
+dat/cmdhelp,52,키 도움말,C,call,call,일반,보조 키 도움말
+dat/cmdhelp,53,키 도움말,^C,quit,quit,일반,보조 키 도움말
+dat/cmdhelp,54,키 도움말,d,drop,drop,일반,보조 키 도움말
+dat/cmdhelp,55,키 도움말,D,droptype,droptype,일반,보조 키 도움말
+dat/cmdhelp,56,키 도움말,^D,kick,kick,일반,보조 키 도움말
+dat/cmdhelp,57,키 도움말,e,eat,eat,일반,보조 키 도움말
+dat/cmdhelp,58,키 도움말,E,engrave,engrave,일반,보조 키 도움말
+dat/cmdhelp,59,키 도움말,f,fire,fire,일반,보조 키 도움말
+dat/cmdhelp,60,키 도움말,F,fight,fight,일반,보조 키 도움말
+dat/cmdhelp,61,키 도움말,g,rush,rush,일반,보조 키 도움말
+dat/cmdhelp,62,키 도움말,G,go,go,일반,보조 키 도움말
+dat/cmdhelp,63,키 도움말,^H,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,64,키 도움말,i,inventory,inventory,일반,보조 키 도움말
+dat/cmdhelp,65,키 도움말,I,inventtype,inventtype,일반,보조 키 도움말
+dat/cmdhelp,66,키 도움말,^J,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,67,키 도움말,^K,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,68,키 도움말,^L,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,69,키 도움말,m,nopickup,nopickup,일반,보조 키 도움말
+dat/cmdhelp,70,키 도움말,M,runquiet,runquiet,일반,보조 키 도움말
+dat/cmdhelp,71,키 도움말,^N,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,72,키 도움말,o,open,open,일반,보조 키 도움말
+dat/cmdhelp,73,키 도움말,O,options,options,일반,보조 키 도움말
+dat/cmdhelp,74,키 도움말,p,pay,pay,일반,보조 키 도움말
+dat/cmdhelp,75,키 도움말,P,puton,puton,일반,보조 키 도움말
+dat/cmdhelp,76,키 도움말,^P,prevmsg,prevmsg,일반,보조 키 도움말
+dat/cmdhelp,77,키 도움말,q,quaff,quaff,일반,보조 키 도움말
+dat/cmdhelp,78,키 도움말,Q,quiver,quiver,일반,보조 키 도움말
+dat/cmdhelp,79,키 도움말,r,read,read,일반,보조 키 도움말
+dat/cmdhelp,80,키 도움말,R,remove,remove,일반,보조 키 도움말
+dat/cmdhelp,81,키 도움말,^R,redraw,redraw,일반,보조 키 도움말
+dat/cmdhelp,82,키 도움말,s,search,search,일반,보조 키 도움말
+dat/cmdhelp,83,키 도움말,S,save,save,일반,보조 키 도움말
+dat/cmdhelp,84,키 도움말,t,throw,throw,일반,보조 키 도움말
+dat/cmdhelp,85,키 도움말,T,takeoff,takeoff,일반,보조 키 도움말
+dat/cmdhelp,86,키 도움말,^T,teleport,teleport,일반,보조 키 도움말
+dat/cmdhelp,87,키 도움말,^U,go,go,"문자 방향일 때, 패드 전환 시 덮임 주의",보조 키 도움말
+dat/cmdhelp,88,키 도움말,v,versionshort,versionshort,일반,보조 키 도움말
+dat/cmdhelp,89,키 도움말,V,history,history,일반,보조 키 도움말
+dat/cmdhelp,90,키 도움말,w,wield,wield,일반,보조 키 도움말
+dat/cmdhelp,91,키 도움말,W,wear,wear,일반,보조 키 도움말
+dat/cmdhelp,92,키 도움말,x,swap,swap,일반,보조 키 도움말
+dat/cmdhelp,93,키 도움말,X,twoweapon,twoweapon,일반,보조 키 도움말
+dat/cmdhelp,94,키 도움말,^X,attributes,attributes,일반,보조 키 도움말
+dat/cmdhelp,97,키 도움말,y,move,move,"0 (y·Y), 0~4 (z·Z)",보조 키 도움말
+dat/cmdhelp,98,키 도움말,Y,run,run,"0 (y·Y), 0~4 (z·Z)",보조 키 도움말
+dat/cmdhelp,100,키 도움말,^Y,go,go,"0 (y·Y), 0~4 (z·Z)",보조 키 도움말
+dat/cmdhelp,101,키 도움말,z,zap,zap,"0 (y·Y), 0~4 (z·Z)",보조 키 도움말
+dat/cmdhelp,102,키 도움말,Z,cast,cast,"0 (y·Y), 0~4 (z·Z)",보조 키 도움말
+dat/cmdhelp,104,키 도움말,^Z,suspend,suspend,"0 (y·Y), 0~4 (z·Z) · 지원 시",보조 키 도움말
+dat/cmdhelp,106,키 도움말,^Z,suspend,suspend,"0 (y·Y), 0~4 (z·Z) · 사용 불가",보조 키 도움말
+dat/cmdhelp,109,키 도움말,y,zap,zap,-1,보조 키 도움말
+dat/cmdhelp,110,키 도움말,Y,cast,cast,-1,보조 키 도움말
+dat/cmdhelp,112,키 도움말,^Y,suspend,suspend,-1 · 지원 시,보조 키 도움말
+dat/cmdhelp,114,키 도움말,^Y,suspend,suspend,-1 · 사용 불가,보조 키 도움말
+dat/cmdhelp,116,키 도움말,z,move,move,-1,보조 키 도움말
+dat/cmdhelp,117,키 도움말,Z,run,run,-1,보조 키 도움말
+dat/cmdhelp,118,키 도움말,^Z,go,go,-1,보조 키 도움말
+dat/cmdhelp,120,키 도움말,<,up,up,일반,보조 키 도움말
+dat/cmdhelp,121,키 도움말,>,down,down,일반,보조 키 도움말
+dat/cmdhelp,122,키 도움말,/,whatis,whatis,일반,보조 키 도움말
+dat/cmdhelp,123,키 도움말,?,help,help,일반,보조 키 도움말
+dat/cmdhelp,125,키 도움말,!,shell,shell,일반 · 지원 시,보조 키 도움말
+dat/cmdhelp,127,키 도움말,!,shell,shell,일반 · 사용 불가,보조 키 도움말
+dat/cmdhelp,129,키 도움말,\,known,known,일반,보조 키 도움말
+dat/cmdhelp,130,키 도움말,`,knownclass,knownclass,일반,보조 키 도움말
+dat/cmdhelp,131,키 도움말,_,travel,travel,일반,보조 키 도움말
+dat/cmdhelp,132,키 도움말,.,wait,wait,일반,보조 키 도움말
+dat/cmdhelp,134,키 도움말,Space,wait,wait,rest_on_space,보조 키 도움말
+dat/cmdhelp,136,키 도움말,:,look,look,일반,보조 키 도움말
+dat/cmdhelp,137,키 도움말,;,glance,glance,일반,보조 키 도움말
+dat/cmdhelp,138,키 도움말,",",pickup,pickup,일반,보조 키 도움말
+dat/cmdhelp,139,키 도움말,@,autopickup,autopickup,일반,보조 키 도움말
+dat/cmdhelp,140,키 도움말,),seeweapon,seeweapon,일반,보조 키 도움말
+dat/cmdhelp,141,키 도움말,[,seearmor,seearmor,일반,보조 키 도움말
+dat/cmdhelp,142,키 도움말,=,seerings,seerings,일반,보조 키 도움말
+dat/cmdhelp,143,키 도움말,"""",seeamulet,seeamulet,일반,보조 키 도움말
+dat/cmdhelp,144,키 도움말,(,seetools,seetools,일반,보조 키 도움말
+dat/cmdhelp,145,키 도움말,*,seeall,seeall,일반,보조 키 도움말
+dat/cmdhelp,146,키 도움말,$,seegold,seegold,일반,보조 키 도움말
+dat/cmdhelp,147,키 도움말,+,seespells,seespells,일반,보조 키 도움말
+dat/cmdhelp,148,키 도움말,#,#,extended,일반,보조 키 도움말
+dat/cmdhelp,157,키 도움말,0,inventory,inventory,패드,보조 키 도움말
+dat/cmdhelp,158,키 도움말,4,move,move,패드,보조 키 도움말
+dat/cmdhelp,159,키 도움말,6,move,move,패드,보조 키 도움말
+dat/cmdhelp,160,키 도움말,-,fight,fight,패드,보조 키 도움말
+dat/cmdhelp,162,키 도움말,0,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,163,키 도움말,4,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,164,키 도움말,6,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,167,키 도움말,7,move,move,1·2,보조 키 도움말
+dat/cmdhelp,168,키 도움말,8,move,move,1·2,보조 키 도움말
+dat/cmdhelp,169,키 도움말,9,move,move,1·2,보조 키 도움말
+dat/cmdhelp,170,키 도움말,1,move,move,1·2,보조 키 도움말
+dat/cmdhelp,171,키 도움말,2,move,move,1·2,보조 키 도움말
+dat/cmdhelp,172,키 도움말,3,move,move,1·2,보조 키 도움말
+dat/cmdhelp,174,키 도움말,1,move,move,3·4,보조 키 도움말
+dat/cmdhelp,175,키 도움말,2,move,move,3·4,보조 키 도움말
+dat/cmdhelp,176,키 도움말,3,move,move,3·4,보조 키 도움말
+dat/cmdhelp,177,키 도움말,7,move,move,3·4,보조 키 도움말
+dat/cmdhelp,178,키 도움말,8,move,move,3·4,보조 키 도움말
+dat/cmdhelp,179,키 도움말,9,move,move,3·4,보조 키 도움말
+dat/cmdhelp,181,키 도움말,1,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,182,키 도움말,2,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,183,키 도움말,3,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,184,키 도움말,7,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,185,키 도움말,8,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,186,키 도움말,9,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,189,키 도움말,5,go,go,1·3,"도움말 g, 실제 G"
+dat/cmdhelp,190,키 도움말,M-5,go,go,1·3,"도움말 G, 기본 M-5는 명시 매핑 미확인. 바인딩을 전제하지 않음"
+dat/cmdhelp,192,키 도움말,5,rush,rush,2·4,"도움말 G, 실제 g"
+dat/cmdhelp,193,키 도움말,M-5,go,go,2·4,"도움말 g, 실제 G"
+dat/cmdhelp,194,키 도움말,M-0,inventory,inventory,2·4,"도움말 I, parse에서 0으로 재해석"
+dat/cmdhelp,196,키 도움말,5,count,count,문자 모드,보조 키 도움말
+dat/cmdhelp,197,키 도움말,M-2,twoweapon,twoweapon,문자 모드,보조 키 도움말
+dat/cmdhelp,199,키 도움말,M-?,?,list,일반,보조 키 도움말
+dat/cmdhelp,200,키 도움말,M-a,adjust,adjust,일반,보조 키 도움말
+dat/cmdhelp,201,키 도움말,M-A,annotate,annotate,일반,보조 키 도움말
+dat/cmdhelp,202,키 도움말,M-c,chat,chat,일반,보조 키 도움말
+dat/cmdhelp,203,키 도움말,M-C,conduct,conduct,일반,보조 키 도움말
+dat/cmdhelp,204,키 도움말,M-d,dip,dip,일반,보조 키 도움말
+dat/cmdhelp,205,키 도움말,M-e,enhance,enhance,일반,보조 키 도움말
+dat/cmdhelp,206,키 도움말,M-f,force,force,일반,보조 키 도움말
+dat/cmdhelp,207,키 도움말,M-i,invoke,invoke,일반,보조 키 도움말
+dat/cmdhelp,208,키 도움말,M-j,jump,jump,일반,보조 키 도움말
+dat/cmdhelp,209,키 도움말,M-l,loot,loot,일반,보조 키 도움말
+dat/cmdhelp,210,키 도움말,M-m,monster,monster,일반,보조 키 도움말
+dat/cmdhelp,211,키 도움말,M-n,name,call,일반,보조 키 도움말
+dat/cmdhelp,212,키 도움말,M-N,name,call,일반,보조 키 도움말
+dat/cmdhelp,213,키 도움말,M-o,offer,offer,일반,보조 키 도움말
+dat/cmdhelp,214,키 도움말,M-O,overview,overview,일반,보조 키 도움말
+dat/cmdhelp,215,키 도움말,M-p,pray,pray,일반,보조 키 도움말
+dat/cmdhelp,216,키 도움말,M-q,quit,quit,일반,보조 키 도움말
+dat/cmdhelp,217,키 도움말,M-r,rub,rub,일반,보조 키 도움말
+dat/cmdhelp,218,키 도움말,M-R,ride,ride,일반,보조 키 도움말
+dat/cmdhelp,219,키 도움말,M-s,sit,sit,일반,보조 키 도움말
+dat/cmdhelp,220,키 도움말,M-t,turn,turn,일반,보조 키 도움말
+dat/cmdhelp,221,키 도움말,M-T,tip,tip,일반,보조 키 도움말
+dat/cmdhelp,222,키 도움말,M-u,untrap,untrap,일반,보조 키 도움말
+dat/cmdhelp,223,키 도움말,M-v,version,version,일반,보조 키 도움말
+dat/cmdhelp,224,키 도움말,M-w,wipe,wipe,일반,보조 키 도움말

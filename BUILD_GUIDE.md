@@ -21,7 +21,7 @@ cargo test --workspace --all-targets --locked
 
 [P10 실행 절차와 검사 경계](docs/V04_P10_RELEASE.md)를 따른다. Windows 루트에서 python -B scripts/test_products.py → python -B scripts/package_products.py --preview → python -B scripts/check_portable.py 생성경로 순으로 검증한다.
 
-정식 후보는 동일 커밋의 Classic ZIP(콘텐츠 내장 aihack.exe), Desktop ZIP(WebView2 사용, UI 내장 앱 EXE 목표), 대응 소스 ZIP과 SHA256SUMS다. 각 사용자 ZIP에 LICENSE·NOTICE·MODIFICATIONS.md·승인 및 RELEASE-METADATA·의존성 고지를 포함한다. 기존 검증용 Headless는 별도 유지한다. [출처](PROVENANCE.md)와 NGPL complete corresponding source, 신규 lock·빌드 스크립트·의존성 조건을 점검한다. legacy_nethack_port_reference는 제외한다. 루트와 Desktop의 Cargo.lock을 각각 cargo audit과 cargo audit --no-fetch -f apps/aihack-desktop/src-tauri/Cargo.lock으로 검사한다. 0.4.0 및 2026-12-14 변경 ID와 날짜·소스 검사 표본을 함께 적용했다. 게시 자동 실행은 제외한다.
+정식 후보는 동일 커밋의 Classic ZIP(콘텐츠 내장 aihack.exe), Desktop ZIP(WebView2 사용, UI 내장 앱 EXE 목표), 대응 소스 ZIP과 SHA256SUMS다. 각 사용자 ZIP에 LICENSE·NOTICE·MODIFICATIONS.md·승인 및 RELEASE-METADATA·의존성 고지를 포함한다. 기존 검증용 Headless는 별도 유지한다. [출처](PROVENANCE.md)와 NGPL complete corresponding source, 신규 lock·빌드 스크립트·의존성 조건을 점검한다. legacy_nethack_port_reference는 제외한다. 루트와 Desktop의 Cargo.lock을 각각 cargo audit과 cargo audit --no-fetch -f apps/aihack-desktop/src-tauri/Cargo.lock으로 검사한다. 0.4.0 및 2026-12-17 변경 ID와 날짜·소스 검사 표본을 함께 적용했다. 게시 자동 실행은 제외한다.
 
 ## P9 저장 교환 재현
 
@@ -576,3 +576,22 @@ Report 31 summary lifecycle/FIN-F012는 successor `8c042d48/32741917348`와 Repo
 현재 authority는 `docs/audit/audit_report_32.md`다. R32-DBG-F001/FIN-F015에 따라 final commit `%cs`가 `AIHACK-MODIFICATIONS-2026-12-06-01`의 `2025-05-20..2026-12-06` period 안인지 test와 양 verifier에서 확인한다. final same-SHA 양 OS evidence, 후속 독립 PASS와 별도 사용자 게시 승인이 모두 충족되기 전까지 외부 게시는 수행하지 않는다.
 
 </details>
+
+## GP-6 생성 및 재생 확인
+
+두 Cargo.lock은 공통 이름 처리의 unicode-normalization, unicode-segmentation, unicode-width 버전을 일치시킨다. 런타임 버전 비교는 scripts/check-p9.ps1에 있다. 루트에서 cargo test --locked -p aihack --test gp6 및 cargo test --locked -p aihack-headless --test target_exit_contract를 실행한다. Desktop은 기존 빌드 후 apps/aihack-desktop에서 node --test tests/gp6.mjs로 확인한다.
+
+아래 명령은 실행 위치의 runtime 안에 새 파일을 만든다. 빈 시험 폴더에서 빌드한 실행파일을 PATH로 찾아 실행한다.
+
+~~~powershell
+aihack-headless --role scout --race elf --alignment neutral --seed 17 --turns 3 --replay-out scout.jsonl --save scout.json
+aihack-headless --policy replay-file --replay-in scout.jsonl --turns 3 --save played.json
+~~~
+
+시작 헤더가 있으면 원래 시드와 기본·상세 생성 명령을 읽는다. 재개 기록은 원래 --load 파일이 필요하다. 버전·시드·조합·시작 해시 충돌은 실행 전에 거부한다. 헤더가 없는 이전 기록은 당시 --role, --race, --alignment, --seed 또는 --load 조건을 다시 지정한다. UI에서 구판 캠페인 키를 재생할 때만 생성창에서 이름을 비운 채 F3를 한 번 누른다. 0은 별개의 2층 Legacy다.
+
+### Headless 파일 분리
+
+--report를 생략하면 실제로 복원하거나 재생하는 시드에 따라 `runtime/reports/long-run-<seed>.json`을 사용한다. 이 경로도 출력이다. --load, --save, --replay-in, --replay-out, --report는 서로 다른 파일을 지정한다. 명시적으로 같은 저장 파일을 --load와 --save에 지정하여 갱신할 수 있다. 원본을 남겨야 하면 --save에 다른 파일을 지정한다.
+
+입력과 출력, 출력끼리 겹치거나 파일이 다른 경로의 상위 폴더여야 하면 실행 전에 코드 2로 종료한다. 이때는 실패 보고서도 남기지 않는다. 기본 경로가 입력과 겹치면 --report에 별도 파일을 지정한다. 정상적으로 분리한 실행에서 재생이 조기에 끝나는 등의 실패는 지정한 보고서에 기록된다.

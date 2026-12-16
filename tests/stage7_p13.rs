@@ -964,7 +964,7 @@ fn p13_5_local_llm_deep_summary_compaction_masking_loopback_and_hash_invariance(
 fn p13_6_catalog_95_monsters_legacy_v1_isolation_and_tui_rendering() {
     let reg = registry().unwrap();
     assert_eq!(reg.monsters().count(), 95);
-    assert_eq!(reg.items().count(), 130);
+    assert_eq!(reg.items().count(), 133);
     assert_eq!(BranchGraph::campaign_v3().active_level_ids().len(), 24);
 
     for mk in [

@@ -200,6 +200,8 @@ fn compatibility_cases() {
     );
     let mut landing = serde_json::to_value(original("landing")).unwrap();
     landing.as_object_mut().unwrap().remove("seen_landings");
+    // 재생성한 입력도 당시 저장과 같이 사건 이름이 없는 형식으로 시험한다.
+    landing.as_object_mut().unwrap().remove("item_notes");
     case("landing", serde_json::to_vec(&landing).unwrap(), true);
     for name in [
         "terminal",

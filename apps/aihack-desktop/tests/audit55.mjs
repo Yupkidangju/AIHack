@@ -1,3 +1,4 @@
+import { assertNewSave } from "./save-contract.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -105,11 +106,13 @@ scenario("full-click", "both", async ({ page: p, intact, shot }) => {
   const title = await view(p);
   await button(p, "New game").click();
   await p.getByLabel("Class").selectOption({ label: "Scout" });
+  await p.getByLabel("Hero name").fill("하늘");
   await p.getByLabel("World seed").fill("1234");
   const begin = p.getByRole("button", { name: /Begin adventure/ });
   await begin.click();
   await warning(p);
   await button(p, "Cancel").click();
+  assert.equal(await p.getByLabel("Hero name").inputValue(), "하늘");
   assert.equal(await p.getByLabel("World seed").inputValue(), "1234");
   assert.equal(await p.getByLabel("Class").inputValue(), "1");
   assert.deepEqual(await view(p), title);
@@ -118,6 +121,7 @@ scenario("full-click", "both", async ({ page: p, intact, shot }) => {
   await button(p, "Play without saving").click();
   await p.locator("canvas").waitFor();
   await ready(p, 0);
+  assert.equal((await view(p)).heroName, "하늘");
   assert.equal((await view(p)).view.hud.campaign.role, "Scout");
   for (let i = 1; i <= 3; i++) {
     await p.keyboard.press(".");
@@ -151,6 +155,7 @@ scenario("full-click", "both", async ({ page: p, intact, shot }) => {
 scenario("one-empty", "alternate", async ({ page: p, saved }) => {
   await p.keyboard.press("Enter");
   await p.getByLabel("Class").waitFor();
+  await p.keyboard.press("F3");
   await p.keyboard.press("1");
   await p.locator("canvas").waitFor();
   await ready(p, 0);
@@ -158,7 +163,7 @@ scenario("one-empty", "alternate", async ({ page: p, saved }) => {
   await ready(p, 1);
   await p.keyboard.press("Shift+S");
   await p.getByText("Saved to quick slot.").waitFor();
-  assert.equal(hash(saved), quick);
+  assertNewSave(readFileSync(saved), "manual");
   assert.deepEqual(
     (await view(p)).slots.map((s) => s.writeProtected),
     [false, true],
@@ -177,6 +182,8 @@ scenario("late-change", "alternate", async ({ page: p, saved, run }) => {
 
 scenario("empty-alternate", "quick", async ({ page: p, run }) => {
   await button(p, "New game").click();
+  await p.getByLabel("Class").waitFor();
+  await p.keyboard.press("F3");
   await p.getByRole("button", { name: /Begin adventure/ }).click();
   await p.locator("canvas").waitFor();
   await p.keyboard.press(".");
@@ -186,7 +193,7 @@ scenario("empty-alternate", "quick", async ({ page: p, run }) => {
     .getByRole("button", { name: /Alternate/ })
     .click();
   await p.getByText("Saved to alternate slot.").waitFor();
-  assert.equal(hash(join(run, "alternate-save.json")), quick);
+  assertNewSave(readFileSync(join(run, "alternate-save.json")), "manual");
   assert.deepEqual(
     (await view(p)).slots.map((s) => s.writeProtected),
     [true, false],

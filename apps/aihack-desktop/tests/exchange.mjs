@@ -143,6 +143,8 @@ async function journey(order) {
         else {
           await p.keyboard.press("Enter");
           await p.getByLabel("Class").waitFor();
+          await p.locator(".creation h1").click();
+          await p.keyboard.press("F3");
           await p.keyboard.press("1");
         }
         await p.locator("canvas:focus").waitFor();

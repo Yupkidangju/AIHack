@@ -31,6 +31,21 @@ pub(crate) fn merge_target(
     aihack_core::domain::inventory::InventoryLetter,
     u16,
 )> {
+    merge_amount(
+        world,
+        incoming,
+        world.entities.get(incoming)?.item_quantity()?,
+    )
+}
+pub(crate) fn merge_amount(
+    world: &GameWorld,
+    incoming: EntityId,
+    amount: u16,
+) -> Option<(
+    EntityId,
+    aihack_core::domain::inventory::InventoryLetter,
+    u16,
+)> {
     let source = world.entities.get(incoming)?;
     let kind = source.item()?.0;
     if !kind.is_stackable()
@@ -41,9 +56,7 @@ pub(crate) fn merge_target(
     }
     world.inventory.entries.iter().find_map(|entry| {
         let existing = world.entities.get(entry.item)?;
-        let total = existing
-            .item_quantity()?
-            .checked_add(source.item_quantity()?)?;
+        let total = existing.item_quantity()?.checked_add(amount)?;
         (entry.item != incoming
             && existing.item()?.0 == kind
             && total <= MAX_ITEM_STACK
@@ -80,6 +93,17 @@ pub fn pickup(world: &mut GameWorld) -> Result<GameEvent, String> {
         .entities
         .item_at(world.current_level(), pos)
         .ok_or_else(|| "no item at player position".to_string())?;
+    pickup_item(world, item)
+}
+
+pub(crate) fn pickup_item(world: &mut GameWorld, item: EntityId) -> Result<GameEvent, String> {
+    if !world
+        .entities
+        .items_at(world.current_level(), world.player_pos())
+        .contains(&item)
+    {
+        return Err("item is not underfoot".into());
+    }
     let player_id = world.player_id;
     if world.campaign.is_some() {
         if let Some((target, letter, quantity)) = merge_target(world, item) {
@@ -170,6 +194,15 @@ pub fn wield(world: &mut GameWorld, item: EntityId) -> Result<Option<GameEvent>,
     if data.class != ItemClass::Weapon {
         return Err("item is not a weapon".to_string());
     }
+    if world.inventory.dual
+        || world.inventory.secondary == Some(item)
+        || world.inventory.quiver == Some(item)
+    {
+        return Err("Clear the reserved slot or use Swap.".into());
+    }
+    if crate::gear::requires_both(data.kind) && world.inventory.equipped_shield.is_some() {
+        return Err("Remove the shield first.".into());
+    }
     if let Some(previous) = world.inventory.equipped_melee {
         if world.entities.get(previous).and_then(|e| e.item_buc()) == Some(BucStatus::Cursed) {
             return Err("equipped weapon is cursed and cannot be unwielded".to_string());
@@ -197,6 +230,14 @@ pub fn wear(world: &mut GameWorld, item: EntityId) -> Result<Option<GameEvent>, 
     let slot = data
         .effective_armor_slot()
         .ok_or_else(|| "item is not armor".to_string())?;
+    if slot == EquipmentSlot::Shield
+        && (world.inventory.dual || crate::gear::two_handed(world, world.inventory.equipped_melee))
+    {
+        return Err("Both hands are in use.".into());
+    }
+    if slot == EquipmentSlot::Body && world.inventory.equipped_cloak.is_some() {
+        return Err("Remove the cloak first.".into());
+    }
     if world.inventory.equipped_in(slot) == Some(item) {
         return Ok(None);
     }
@@ -240,6 +281,9 @@ pub fn drop(world: &mut GameWorld, item: EntityId) -> Result<GameEvent, String> 
         }
     }
     remove_inventory_item(world, item)?;
+    place_drop(world, item)
+}
+pub(crate) fn place_drop(world: &mut GameWorld, item: EntityId) -> Result<GameEvent, String> {
     let level = world.current_level();
     let pos = world.player_pos();
     let was_unpaid = world.entities.get(item).and_then(|e| e.item_unpaid()) == Some(true);
@@ -558,6 +602,9 @@ pub fn quaff(
             if world.campaign.is_some() {
                 world.identify_item_kind(data.kind);
             }
+            if world.abilities.modern {
+                world.state_mut().abilities.wolf = 11;
+            }
             let heal = roll_die(rng, 6);
             let (amount, hp_after) = {
                 let stats = world
@@ -581,7 +628,12 @@ pub fn quaff(
                 },
                 GameEvent::Message {
                     priority: MessagePriority::Warning,
-                    text: "You undergo a brief physical transformation!".to_string(),
+                    text: if world.abilities.modern {
+                        "You become a wolf for 10 turns. Use Monster to howl."
+                    } else {
+                        "You undergo a brief physical transformation!"
+                    }
+                    .to_string(),
                 },
             ]);
         }
@@ -626,7 +678,15 @@ pub fn eat(
     rng: &mut GameRng,
     item: EntityId,
 ) -> Result<Vec<GameEvent>, String> {
-    if !world.inventory.contains(item) {
+    eat_from(world, rng, item, false)
+}
+pub(crate) fn eat_from(
+    world: &mut GameWorld,
+    rng: &mut GameRng,
+    item: EntityId,
+    floor: bool,
+) -> Result<Vec<GameEvent>, String> {
+    if !floor && !world.inventory.contains(item) {
         return Err("item is not in player inventory".to_string());
     }
     let data = *world
@@ -655,7 +715,7 @@ pub fn eat(
         .ok_or_else(|| "edible item has no positive nutrition".to_string())?;
 
     world.state_mut().nutrition = world.nutrition.saturating_add(nutrition);
-    consume_one_from_inventory(world, item)?;
+    consume_source(world, item, floor)?;
 
     let mut events = vec![GameEvent::ItemConsumed {
         entity: world.player_id,
@@ -1257,6 +1317,8 @@ pub(crate) fn uncurse_equipped_items(world: &mut GameWorld) -> usize {
         .equipped_slots()
         .into_iter()
         .filter_map(|(_, item)| item)
+        // 보관 중인 무기와 준비 묶음은 장착 효과 대상이 아니다.
+        .chain(world.inventory.secondary.filter(|_| world.inventory.dual))
         .filter(|id| {
             world.entities.get(*id).and_then(|entity| entity.item_buc()) == Some(BucStatus::Cursed)
         })
@@ -1291,6 +1353,7 @@ pub(crate) fn identify_inventory_target(world: &mut GameWorld, target: EntityId)
 }
 
 pub(crate) fn remove_inventory_item(world: &mut GameWorld, item: EntityId) -> Result<(), String> {
+    check_detachable(world, item)?;
     if let Some(slot) = world.inventory.slot_of(item) {
         unequip_slot(world, slot, item)?;
     }
@@ -1303,6 +1366,21 @@ pub(crate) fn remove_inventory_item(world: &mut GameWorld, item: EntityId) -> Re
 }
 
 pub fn put_on(world: &mut GameWorld, item: EntityId) -> Result<Option<GameEvent>, String> {
+    put_on_at(world, item, None)
+}
+pub(crate) fn put_on_at(
+    world: &mut GameWorld,
+    item: EntityId,
+    hand: Option<EquipmentSlot>,
+) -> Result<Option<GameEvent>, String> {
+    if hand.is_some()
+        && !world
+            .entities
+            .item_data(item)
+            .is_some_and(|d| d.class == ItemClass::Ring)
+    {
+        return Err("Choose a ring.".into());
+    }
     if !world.inventory.contains(item) {
         return Err("item is not in player inventory".to_string());
     }
@@ -1315,7 +1393,9 @@ pub fn put_on(world: &mut GameWorld, item: EntityId) -> Result<Option<GameEvent>
             if world.inventory.slot_of(item).is_some() {
                 return Ok(None);
             }
-            if world.campaign.is_none() || world.inventory.equipped_ring.is_none() {
+            if let Some(slot) = hand {
+                slot
+            } else if world.campaign.is_none() || world.inventory.equipped_ring.is_none() {
                 EquipmentSlot::LeftRing
             } else if world.inventory.equipped_right_ring.is_none() {
                 EquipmentSlot::RightRing
@@ -1397,6 +1477,14 @@ pub fn take_off(world: &mut GameWorld, slot: EquipmentSlot) -> Result<GameEvent,
 
 // 묶음 일부를 처분할 때는 장착을 유지하지만 같은 저주 제한을 적용한다.
 pub(crate) fn check_detachable(world: &GameWorld, item: EntityId) -> Result<(), String> {
+    if world.inventory.dual
+        && (world.inventory.secondary == Some(item) || world.inventory.equipped_melee == Some(item))
+    {
+        return Err("End two-weapon combat first.".into());
+    }
+    if world.inventory.equipped_body == Some(item) && world.inventory.equipped_cloak.is_some() {
+        return Err("Remove the cloak first.".into());
+    }
     let Some(slot) = world.inventory.slot_of(item) else {
         return Ok(());
     };
@@ -1489,4 +1577,63 @@ pub(crate) fn has_fire_resistance(world: &GameWorld) -> bool {
     world
         .effective_player_resistances()
         .contains(Resistances::FIRE)
+}
+
+pub(crate) fn consume_source(
+    world: &mut GameWorld,
+    item: EntityId,
+    floor: bool,
+) -> Result<(), String> {
+    if !floor {
+        return consume_one_from_inventory(world, item).map(|_| ());
+    }
+    let entity = world.entities.get(item).ok_or("missing floor item")?;
+    if !world
+        .entities
+        .items_at(world.current_level(), world.player_pos())
+        .contains(&item)
+        || entity.item_unpaid() == Some(true)
+    {
+        return Err("unavailable floor item".into());
+    }
+    let qty = entity.item_quantity().ok_or("missing quantity")?;
+    if qty > 1 {
+        world.state_mut().entities.set_item_quantity(item, qty - 1);
+    } else {
+        mark_item_consumed(&mut world.state_mut().entities, item);
+    }
+    Ok(())
+}
+
+/// 호출자가 새 부분의 위치와 소유 관계를 같은 트랜잭션 안에서 완성한다.
+pub(crate) fn split_stack(
+    world: &mut GameWorld,
+    item: EntityId,
+    amount: u16,
+) -> Result<EntityId, String> {
+    let src = world.entities.get(item).ok_or("missing item")?;
+    let (kind, data, location, ..) = src.item().ok_or("not an item")?;
+    let qty = src.item_quantity().ok_or("missing quantity")?;
+    if amount == 0
+        || amount >= qty
+        || !kind.is_stackable()
+        || src.item_artifact_id().is_some()
+        || data.container_capacity.is_some()
+    {
+        return Err("invalid stack split".into());
+    }
+    let (data, payload) = (*data, src.payload.clone());
+    let entities = &mut world.state_mut().entities;
+    let id = entities
+        .spawn_item_with_data(kind, data, location)
+        .map_err(|e| e.to_string())?;
+    entities
+        .inner_mut()
+        .get_mut(id)
+        .ok_or("allocation failed")?
+        .payload = payload;
+    entities.clear_item_letter(id);
+    entities.set_item_quantity(id, amount);
+    entities.set_item_quantity(item, qty - amount);
+    Ok(id)
 }

@@ -93,8 +93,24 @@ pub fn run_replay_to_turn<C: GameClient + Clone>(
     target_turn: u64,
     replay: &[ReplayLineV1],
 ) -> Result<HeadlessRunReport, HeadlessRunError> {
+    replay_checked(session, Some(target_turn), replay)
+}
+
+/// 마지막 무턴 명령까지 확인한다. requested_turns는 검증을 끝낸 절대 턴이다.
+pub fn run_replay_all<C: GameClient + Clone>(
+    session: &mut C,
+    replay: &[ReplayLineV1],
+) -> Result<HeadlessRunReport, HeadlessRunError> {
+    replay_checked(session, None, replay)
+}
+
+fn replay_checked<C: GameClient + Clone>(
+    session: &mut C,
+    target: Option<u64>,
+    replay: &[ReplayLineV1],
+) -> Result<HeadlessRunReport, HeadlessRunError> {
     let start_turn = session.revision().turn;
-    if target_turn < start_turn {
+    if let Some(target_turn) = target.filter(|&t| t < start_turn) {
         return Err(HeadlessRunError::TargetBeforeCurrent {
             turn: start_turn,
             target: target_turn,
@@ -102,14 +118,16 @@ pub fn run_replay_to_turn<C: GameClient + Clone>(
     }
     let mut working = session.clone();
     let mut submitted_commands = 0;
-    if start_turn < target_turn && matches!(working.run_state(), RunState::Victory { .. }) {
+    let needs_more =
+        |turn: u64, consumed: usize| target.map_or(consumed < replay.len(), |goal| turn < goal);
+    if needs_more(start_turn, 0) && matches!(working.run_state(), RunState::Victory { .. }) {
         return Err(HeadlessRunError::VictoryBeforeTarget {
             turn: start_turn,
             submitted_commands,
         });
     }
     for (line_index, line) in replay.iter().enumerate() {
-        if working.revision().turn >= target_turn {
+        if !needs_more(working.revision().turn, line_index) {
             break;
         }
         let line_number = line_index + 1;
@@ -152,7 +170,7 @@ pub fn run_replay_to_turn<C: GameClient + Clone>(
                 return Err(replay_mismatch(line_number, field, submitted_commands));
             }
         }
-        if working.revision().turn < target_turn
+        if needs_more(working.revision().turn, line_number)
             && matches!(working.run_state(), RunState::Victory { .. })
         {
             return Err(HeadlessRunError::VictoryBeforeTarget {
@@ -167,7 +185,7 @@ pub fn run_replay_to_turn<C: GameClient + Clone>(
             });
         }
     }
-    if working.revision().turn < target_turn {
+    if needs_more(working.revision().turn, replay.len()) {
         return Err(HeadlessRunError::ReplayExhausted {
             turn: working.revision().turn,
             submitted_commands,
@@ -178,7 +196,7 @@ pub fn run_replay_to_turn<C: GameClient + Clone>(
     let report = HeadlessRunReport {
         seed: observation.seed,
         policy: HeadlessPolicy::ReplayFile,
-        requested_turns: target_turn,
+        requested_turns: target.unwrap_or(revision.turn),
         accepted_turns: revision.turn - start_turn,
         submitted_commands,
         final_state: working.run_state(),

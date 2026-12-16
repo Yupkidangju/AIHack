@@ -139,7 +139,13 @@ impl Status {
         }
     }
     pub fn hunger_state(&self) -> HungerState {
-        match self.nutrition {
+        HungerState::from_nutrition(self.nutrition)
+    }
+}
+
+impl HungerState {
+    pub fn from_nutrition(nutrition: i16) -> Self {
+        match nutrition {
             i16::MIN..=0 => HungerState::Fainting,
             1..=50 => HungerState::Weak,
             51..=150 => HungerState::Hungry,

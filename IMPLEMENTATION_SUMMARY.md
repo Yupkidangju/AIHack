@@ -4,9 +4,41 @@ R8/R9 [Audit 32](docs/audit/audit_report_32.md) · v0.3.0 [Audit 39](docs/audit/
 
 [P0 · 2026-12-12](docs/V04_BASELINE.md) · [V04-P0~P10](IMPLEMENTATION_ROADMAP.md)
 
+**후속 계획 보완** · [감사 76](docs/audit/audit_report_76.md)에서 A75-IMP-01·DBG-01·DBG-02를 계획 수준으로 종결했다. CAT-04·16의 시험 조건을 분리하고 기존 판정은 유지했다. [GP-8](docs/gameplay/GP-8.md)에서 일반 물건의 공개 상태를 사전 행에 연결하고 작은 화면 기도 직후 두 결과의 표시 영역을 확보했다. [감사 77](docs/audit/audit_report_77.md)에서 물품 검색과 CAT 기준은 종결했다. [감사 78](docs/audit/audit_report_78.md)에서 사전 기도와 직접 키 모두 종결됐다.
+
+두 UI는 SessionAdapter의 단일 행동 실행기를 사용한다. 예약과 재실행은 메모리에만 남고 자동 획득 토글은 저장에 남는다.
+
+공개 관측과 탐험 기억으로 경로를 만들고 한 번에 Step 한 건을 확정한다. Fight는 제자리 단발이다. UI의 접두 선택과 미확정 경로는 복원하지 않는다.
+
+명령 사전이 공통 Rust의 장비 명령과 개체 참조를 사용한다. 기존 콘텐츠와 추가 한 쌍은 따로 관리하고 규칙 해시에는 사용 중인 보조·준비·이도류를 포함한다. 겹친 장비와 순차 해제에서 실행하지 않은 명령은 재개하지 않는다.
+
+[GP-14 구현](docs/gameplay/GP-14.md) · session/ability.rs에서 7개 능력의 공개 선택과 실행을 관리한다. 새 장비 캠페인 원점 equipped-v3에서만 후반 자동 조우와 지속 변신을 활성화한다. 안장 정의를 포함한 [133종 전수표](docs/gameplay/GP-14_items.csv)를 갱신했다.
+
+[GP-13 구현](docs/gameplay/GP-13.md) · 공통 journal 모듈이 개인 편집과 도전 집계, 지도 키 해석을 담당한다. 두 UI가 같은 사전 편집 토큰을 사용한다. 별칭과 설정은 판별 저장으로 교환하고 확정 행동만 재생한다.
+
+**GP-11 종결 · [감사 86](docs/audit/audit_report_86.md) GP-12 종결 · A85-IMP-01·02 종결 · [감사 88](docs/audit/audit_report_88.md) GP-13 종결 · A87 네 건 종결 · [GP-14](docs/gameplay/GP-14.md) 감사 90 종결 · GP-1~14 완료 · 통합 재감사 대기** · [GP-8~14 후속 로드맵](docs/GAMEPLAY_EXPANSION_ROADMAP.md)에서 A70·A74 → F → G → E → H → J → I 순으로 진행한다. [기능 53개](docs/gameplay/GP-8_14_scope.csv)의 단계별 진행 상태를 따르며, GP-10의 방향 클릭은 키와 동일한 의도로 처리한다. GP-12의 [공급 대조표](docs/gameplay/GP-12_supply.csv)에서 상점 주문 22종과 조합 1종을 확인했다. [A50-CAT-01 추적표](docs/gameplay/A50_CAT_01.csv)에서 N·F·연동 각 24/24로 A50-CAT-01을 종결했다. GP-14의 세 지적은 감사 90에서 종결됐다. [통합 시정](docs/audit/audit_report_91_remediation.md)은 별도다. 단계별 독립 감사와 제품 승인 후에만 다음 단계에 진입한다. 배포 판정은 별도다.
+
+[게임플레이 감사 60 시정](docs/audit/audit_report_60_remediation.md)은 게시 후 작업이다. 이전 배포 판정과 별개다. 공통 Rust의 공개 투영·획득·이력 경계와 두 UI를 정비한다. 당시 별도 설계 대상이었던 시작 경험과 명령 확장의 승인 범위는 GP-6·7에서 완료했다.
+
+[감사 61 후속](docs/audit/audit_report_61_remediation.md)은 공통 floor_label, 구매 전후 수량 차, 기도 시점의 선택 이력 prayer_luck과 Classic의 동시 경고를 다룬다. 시정 후의 개별 판정은 [로드맵 §4](docs/GAMEPLAY_REWORK_ROADMAP.md)에 모았다.
+
+[GP-1](docs/gameplay/GP-1.md)은 별도 재작업이다. aihack-runtime/src/public_move.rs의 MoveFacts가 후보와 차단 안내를 함께 판정한다. session.rs가 교환 시점의 관측 여부를 보존하고 Desktop main.tsx가 지도에서 시작한 키 반복만 허용한다. [감사 62](docs/audit/audit_report_62.md) 시정으로 실제 canvas 표시 여부를 확인하고, 숨김과 탭 전환에서 반복 자격을 지우며 좁은 화면의 Filter 종료 후 Map이 표시된 시점에 초점을 복구한다. Classic은 기존 입력과 공통 조언을 그대로 사용한다. tests/gp1.rs, Desktop tests/gp1.mjs 및 두 실행 파일의 저장 대조를 검증 근거로 삼는다. [감사 63](docs/audit/audit_report_63.md)에서 A62 두 건을 종결하고 GP-1을 완료했다. 단계별 판정은 [게임플레이 로드맵](docs/GAMEPLAY_REWORK_ROADMAP.md)에서 관리한다.
+
+[GP-2](docs/gameplay/GP-2.md)에서 [130종 원장](docs/gameplay/GP-2_items.csv)을 대조했다. 공통 Rust session/item_history.rs에서 행동 당시 공개 정보와 처리 수량을 보존한다. 변환과 소원은 결과 개체를 직접 연결하고 도구는 몬스터 처리 전 반환된 행동 메시지를 기존 item_notes에 연결한다. [감사 64 시정](docs/gameplay/GP-2.md)에서 지형·문 변경이 앞선 도구 결과를 검증하고, 침지는 처리부의 실제 대상 수량을 사용한다. Classic M은 긴 항목을 여러 행에 표시한다. 이전 저장을 불러올 수 있지만 개발 중인 GP-1 실행 파일은 새 메시지 주석을 거절할 수 있다. 두 UI를 같은 빌드로 사용한다.
+
+[감사 65](docs/audit/audit_report_65.md)로 GP-2를 종결했다. [GP-3](docs/gameplay/GP-3.md)는 공통 [후보](crates/aihack-runtime/src/adapter/view.rs)의 주문 키와 대상 단서를 [Classic](apps/aihack-tui/src/tui/play_menu.rs) 및 [Desktop](apps/aihack-desktop/src/selection.ts)의 해당 단계에서 사용한다. [Classic 회귀](tests/v04_p4/gp3.rs)가 만든 동일 입력과 행동별 대조 저장을 [실창 검사](apps/aihack-desktop/tests/gp3.mjs)에 연결할 수 있다. [감사 66](docs/audit/audit_report_66.md) 시정으로 Classic 도구 진입점은 같은 공개 후보를 검사하며 Desktop 모달은 원래 행으로 초점을 돌려줄 수 없으면 지도나 활성 탭을 사용한다. [감사 67](docs/audit/audit_report_67.md)에서 A66-IMP-01·A66-DBG-01을 종결하고 GP-3을 완료했다.
+
+[GP-4](docs/gameplay/GP-4.md)는 공통 Rust의 공개 발밑 순번과 용기 표시를 Classic·Desktop의 같은 대상에 연결한다. 공개 후보는 바로 보이는 내용물의 무게만 계산하고 실제 수납은 기존 재귀 검사로 결정한다. 이전 저장 규격과 단일 Pickup을 유지한다. [감사 68](docs/audit/audit_report_68.md)에서 GP-4와 A61-IMP-01을 종결했다. 당시 비차단이던 A68-IMP-01은 GP-7에서 시정되어 [감사 73](docs/audit/audit_report_73.md)에서 종결됐다.
+
+[GP-5](docs/gameplay/GP-5.md)는 공통 Rust HUD의 우선순위와 남은 시간 표시, 기도 직후 공개 결과 보존, 장비 효과가 남은 상태의 만료 안내를 다룬다. [감사 69](docs/audit/audit_report_69.md)에서 A61-IMP-02·03이 종결됐다. Desktop은 상태 목록 방향 입력을 독립 처리하며, 공개 기도 행을 기준으로 기본 메시지를 배치한다. [감사 70](docs/audit/audit_report_70.md)에서 A69-DBG-01·A69-IMP-01이 종결됐다. A70-IMP-01은 비차단 후속이다.
+
+[GP-6 시작 경험](docs/gameplay/GP-6.md)은 승인된 D1~D5를 반영했다. 공통 creation 모듈에서 시작 무게와 장착을 계산한다. Classic과 Desktop은 equipped-v2를 기본으로 사용하고 F3로 이전 키 기록의 manual-v1을 선택한다. 이름은 선택적 저장 메타데이터이며 게임 관측과 분리한다. Headless는 신규 캠페인·재개 기록의 시작 해시와 생성 방식을 검증한다. [감사 71 시정](docs/audit/audit_report_71_remediation.md)으로 기본 보고서까지 파일 충돌 검사에 포함했다. 변형 선택자는 생성·복원에서 거절하고 Desktop은 검증된 슬롯의 직업을 표시한다. [재감사 72](docs/audit/audit_report_72.md)에서 A71-DBG-01·A71-IMP-01·A71-IMP-02가 종결됐다.
+
+[GP-7 조사](docs/gameplay/GP-7.md)는 원작 기능 129개, 조사 당시 엔진 44종과 양 UI의 화면 작업 28개를 연결했다. GP7-01은 Classic에서 조합키가 일반 행동으로 실행되는 문제다. [승인된 Z·A·B·C·D 구현](docs/gameplay/GP-7_implementation.md)에서 조합키와 마법 가방 후보를 시정했다. 현재 의도는 45종이다. 공통 Rust의 공개 사전과 Manage를 두 UI가 사용하며 선택 중인 행은 세션 저장에서 제외한다. [감사 73 시정](docs/audit/audit_report_73_remediation.md)에서 공개 대상 상태에 따른 BUC 검색, 용기 내용물 속성 표시, 사전 전용 선결제 검사를 추가했다. GP7-01과 A68-IMP-01 종결에 이어 [재감사 74](docs/audit/audit_report_74.md)에서 A73-IMP-01·02·03을 종결했다. GP-1~7 단계별 감사가 완료됐다. [비차단 후속](docs/GAMEPLAY_REWORK_ROADMAP.md#비차단-known-issue)은 A70-IMP-01과 A74-IMP-01이다. 릴리즈·배포와 미채택 기능 구현은 별도 지시까지 보류한다.
+
 [현행 근거](docs/V04_BASELINE.md)와 [실행 계획](IMPLEMENTATION_ROADMAP.md)을 먼저 읽는다. 현재 apps/aihack-tui와 apps/aihack-headless는 Rust 클라이언트다. crates/aihack-core는 상태·명령·규칙, aihack-content는 TOML 생성·레지스트리, aihack-runtime은 세션·관측·저장, aihack-ai-contract와 aihack-llm은 관측 계약과 로컬 정책을 담당한다.
 
-[재감사 41](docs/audit/audit_report_41.md)에서 P1을 종결했다. 실기는 비차단 후속이다. [재감사 43](docs/audit/audit_report_43.md)에서 A42-IMP-01·02가 종결돼 P2를 마쳤다. [재감사 45](docs/audit/audit_report_45.md)에서 P3 A44-IMP-01·02가 종결됐다. A44-DBG-01은 P9에서 모순 검사와 이력 신뢰 한계를 기록했다. P4의 [명령 검증 대장](docs/V04_P4_COMMANDS.md)은 43개 유형을 포함한다. [감사 46](docs/audit/audit_report_46.md)으로 A41-IMP-01은 종결했다. [재감사 47](docs/audit/audit_report_47.md)에서 A46-IMP-01·02를 종결해 P4를 마쳤다. P5는 [130종 원장과 검증](docs/V04_P5_ITEMS.md)을 작성하고 공통 ItemFacts, 충전·감정, 장비·가격 표시와 스택 처리를 수정했다. [세 건 시정](docs/audit/audit_report_48_remediation.md) 후 [재감사 49](docs/audit/audit_report_49.md)에서 A48-IMP-01·02·03을 종결해 P5를 마쳤다. [P6](docs/V04_P6_PROGRESS.md)는 새 게임의 키 입력으로 2,135턴 승천과 692턴 사망, 분기 보상과 복구를 검증했다. [공급원](docs/V04_P6_CATALOG.md) 중 Sunsword 획득으로 BroadSword 경로를 확인했다. [감사 50](docs/audit/audit_report_50.md)에서 진행 경로가 검증됐다. [A50-DBG-01 시정](docs/audit/audit_report_50_remediation.md) 후 [재감사 51](docs/audit/audit_report_51.md)에서 P6를 종결하고 P7에 진입했다. A50-CAT-01의 23종과 DemiLich는 별도 공급 미확인으로 유지한다. 이관 항목은 [로드맵](IMPLEMENTATION_ROADMAP.md)에 있다.
+[재감사 41](docs/audit/audit_report_41.md)에서 P1을 종결했다. 실기는 비차단 후속이다. [재감사 43](docs/audit/audit_report_43.md)에서 A42-IMP-01·02가 종결돼 P2를 마쳤다. [재감사 45](docs/audit/audit_report_45.md)에서 P3 A44-IMP-01·02가 종결됐다. A44-DBG-01은 P9에서 모순 검사와 이력 신뢰 한계를 기록했다. P4의 [명령 검증 대장](docs/V04_P4_COMMANDS.md)은 43개 유형을 포함한다. [감사 46](docs/audit/audit_report_46.md)으로 A41-IMP-01은 종결했다. [재감사 47](docs/audit/audit_report_47.md)에서 A46-IMP-01·02를 종결해 P4를 마쳤다. P5는 [130종 원장과 검증](docs/V04_P5_ITEMS.md)을 작성하고 공통 ItemFacts, 충전·감정, 장비·가격 표시와 스택 처리를 수정했다. [세 건 시정](docs/audit/audit_report_48_remediation.md) 후 [재감사 49](docs/audit/audit_report_49.md)에서 A48-IMP-01·02·03을 종결해 P5를 마쳤다. [P6](docs/V04_P6_PROGRESS.md)는 새 게임의 키 입력으로 2,135턴 승천과 692턴 사망, 분기 보상과 복구를 검증했다. [공급원](docs/V04_P6_CATALOG.md) 중 Sunsword 획득으로 BroadSword 경로를 확인했다. [감사 50](docs/audit/audit_report_50.md)에서 진행 경로가 검증됐다. [A50-DBG-01 시정](docs/audit/audit_report_50_remediation.md) 후 [재감사 51](docs/audit/audit_report_51.md)에서 P6를 종결하고 P7에 진입했다. 당시 별도 미확인으로 남긴 A50-CAT-01의 23종과 DemiLich는 감사 89에서 종결했다. 이관 항목은 [로드맵](IMPLEMENTATION_ROADMAP.md)에 있다.
 
 V04-P4는 [선택 목록](apps/aihack-tui/src/tui/play_menu.rs)의 현재 페이지를 표시·클릭·키 검색에서 공유한다. [TUI](apps/aihack-tui/src/tui/mod.rs)의 submit_ui_command가 일반 명령·인벤토리 선택·검증된 AI 제안의 제출 결과를 반영한다. 모달 안에서만 서로 다른 후속 키를 빠르게 처리한다. 종료 확인과 생성 화면 보호는 유지한다.
 

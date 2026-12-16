@@ -1,0 +1,12 @@
+[[item]]
+id="item.tool.saddle"
+kind="tool"
+glyph="("
+weight=8
+tool_action="ride"
+base_price=20
+name="saddle"
+color="brown"
+material="leather"
+stackable=false
+tags=["tool"]

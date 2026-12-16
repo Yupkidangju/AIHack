@@ -753,13 +753,7 @@ pub fn cast_at(
             let mut candidate = from;
             for _step in 1..=2 {
                 candidate = candidate.offset(dir.delta());
-                let passable = world.map(level).tile(candidate).is_ok_and(|t| {
-                    t.is_movement_passable()
-                        && !matches!(t, TileKind::Water | TileKind::Lava)
-                        && !crate::systems::movement::sokoban_unplugged_pit_at(
-                            world, level, candidate,
-                        )
-                });
+                let passable = jump_passable(world, level, candidate);
                 if !passable {
                     break;
                 }
@@ -1048,7 +1042,7 @@ fn apply_elemental_blast(
     Ok(events)
 }
 
-fn pick_safe_floor_far(
+pub(crate) fn pick_safe_floor_far(
     world: &GameWorld,
     rng: &mut GameRng,
     level: aihack_core::ids::LevelId,
@@ -1072,4 +1066,15 @@ fn pick_safe_floor_far(
     }
     let idx = (rng.next_u64() as usize) % candidates.len();
     Some(candidates[idx])
+}
+pub(crate) fn jump_passable(
+    world: &GameWorld,
+    level: aihack_core::ids::LevelId,
+    candidate: Pos,
+) -> bool {
+    world.map(level).tile(candidate).is_ok_and(|t| {
+        t.is_movement_passable()
+            && !matches!(t, TileKind::Water | TileKind::Lava)
+            && !crate::systems::movement::sokoban_unplugged_pit_at(world, level, candidate)
+    })
 }

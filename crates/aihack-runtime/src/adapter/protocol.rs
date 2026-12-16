@@ -18,6 +18,15 @@ pub struct Header {
 #[derive(Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Build {
+    #[serde(rename = "equipped-v2")]
+    Equipped {
+        seed: String,
+        role: Role,
+        race: Option<Race>,
+        alignment: Option<Alignment>,
+        #[serde(default, rename = "heroName")]
+        hero_name: String,
+    },
     Legacy {
         seed: String,
     },
@@ -66,7 +75,20 @@ pub struct Close {
 pub struct View {
     pub v: u8,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DirectoryRequest {
+    pub header: Header,
+    pub picks: Vec<super::field::Pick>,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Submission {
+    Standard(Submit),
+    Directory(DirectoryRequest),
+}
 pub enum Request {
+    Directory(DirectoryRequest),
     View(View),
     New(New),
     Submit(Submit),
@@ -78,6 +100,14 @@ pub enum Request {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reply {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<super::flow::Progress>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directory: Option<super::field::Book>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completed: Option<super::field::ResultInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hero_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub builds: Option<Vec<BuildOptions>>,
     pub v: u8,
@@ -102,6 +132,7 @@ pub struct Reply {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildOptions {
+    loads: Vec<Option<(i16, i16)>>,
     role: Role,
     races: &'static [Race],
     alignments: &'static [Alignment],
@@ -150,6 +181,14 @@ impl Host {
             Some(_) => "rejected",
         };
         Reply {
+            progress: {
+                let p = self.game.progress();
+                (p.enabled || p.next.is_some() || !p.message.is_empty() || !p.shortcuts.is_empty())
+                    .then_some(p)
+            },
+            hero_name: self.game.hero_name().map(str::to_owned),
+            directory: None,
+            completed: None,
             builds: None,
             v: 1,
             session_id: self.id.clone(),
@@ -211,6 +250,11 @@ impl Host {
                     Role::ALL
                         .into_iter()
                         .map(|role| BuildOptions {
+                            loads: role
+                                .allowed_races()
+                                .iter()
+                                .map(|&race| crate::creation::starting_load(role, race))
+                                .collect(),
                             role,
                             races: role.allowed_races(),
                             alignments: role.allowed_alignments(),
@@ -222,6 +266,7 @@ impl Host {
                 return reply;
             }
             Request::New(r) => &r.header,
+            Request::Directory(r) => &r.header,
             Request::Submit(r) => &r.header,
             Request::Save(r) | Request::Load(r) => &r.header,
             Request::Close(r) => &r.header,
@@ -230,13 +275,44 @@ impl Host {
         if let Err(code) = self.authorize(header) {
             return self.reply(id, Some(code));
         }
+        if !matches!(&request, Request::Submit(r) if r.action_id.starts_with("flow:")) {
+            self.game.interrupt();
+        }
         let previous_revision = self.game.generation();
+        let mut directory = None;
+        let mut completed = None;
         let mut advanced = false;
         let mut slot_version = None;
         let result = (|| -> Result<(), &'static str> {
             match request {
                 Request::New(r) => {
+                    let mut equipped = None;
                     let (seed, cmd) = match r.build {
+                        Build::Equipped {
+                            seed,
+                            role,
+                            race,
+                            alignment,
+                            hero_name,
+                        } => {
+                            let cmd = match (race, alignment) {
+                                (None, None) => C::StartCampaign { role },
+                                (Some(race), Some(alignment))
+                                    if role.is_valid_combo(race, alignment) =>
+                                {
+                                    C::StartCampaignWithBuild {
+                                        role,
+                                        race,
+                                        alignment,
+                                    }
+                                }
+                                _ => return Err("InvalidBuild"),
+                            };
+                            equipped = Some(
+                                crate::creation::normalize_name(&hero_name)?.unwrap_or_default(),
+                            );
+                            (seed, cmd)
+                        }
                         Build::Legacy { seed } => (seed, C::Wait),
                         Build::Role { seed, role } => (seed, C::StartCampaign { role }),
                         Build::Campaign {
@@ -256,14 +332,41 @@ impl Host {
                     };
                     let mut game = SessionAdapter::new(number(&seed).ok_or("InvalidSeed")?)
                         .map_err(|_| "Unavailable")?;
-                    if !game.submit(C::Wait).accepted || !game.submit(cmd).accepted {
+                    if !game.submit(C::Wait).accepted {
+                        return Err("InvalidBuild");
+                    }
+                    let out = match equipped {
+                        Some(name) => game.start_equipped(cmd, &name),
+                        None => game.submit(cmd),
+                    };
+                    if !out.accepted {
                         return Err("InvalidBuild");
                     }
                     self.replace(game)?;
                 }
+                Request::Directory(r) => {
+                    if self.game.run_state() != RunState::Playing {
+                        return Err("InvalidChoice");
+                    }
+                    if r.picks.is_empty() {
+                        directory = Some(self.game.directory(&self.id))
+                    } else {
+                        let info = self.game.execute_directory(&self.id, &r.picks)?;
+                        advanced = info.turns > 0;
+                        completed = Some(info);
+                    }
+                }
                 Request::Submit(r) => {
+                    if let Some(edit) = r.action_id.strip_prefix("journal:") {
+                        self.game.edit_journal(&self.id, edit)?;
+                        return Ok(());
+                    }
                     if r.action_id.len() > 80 || self.game.run_state() == RunState::Title {
                         return Err("InvalidChoice");
+                    }
+                    if let Some(cmd) = r.action_id.strip_prefix("flow:") {
+                        advanced = self.game.control(cmd)?;
+                        return Ok(());
                     }
                     let out = self
                         .game
@@ -304,6 +407,8 @@ impl Host {
         {
             reply.view = Some(self.game.view(&self.id));
         }
+        reply.directory = directory;
+        reply.completed = completed;
         reply.turn_advanced = advanced;
         reply.slot_version = slot_version;
         reply

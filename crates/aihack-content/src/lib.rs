@@ -409,6 +409,7 @@ pub fn item_data_from_registry(
         Some("music") => Some(ToolAction::Music),
         Some("magic") => Some(ToolAction::Magic),
         Some("blindfold") => Some(ToolAction::Blindfold),
+        Some("ride") => Some(ToolAction::Ride),
         None => None,
         Some(other) => {
             return Err(ContentError::UnknownReference {
@@ -535,6 +536,10 @@ pub fn item_extrinsic_resistances(kind: ItemKind, registry: &ContentRegistry) ->
 
 pub fn item_display_name(kind: ItemKind, registry: &ContentRegistry) -> String {
     if let Some(name) = registry.item(item_id(kind)).and_then(|d| d.name.as_ref()) {
+        // 기존 레지스트리의 일반 이름과 저장 규칙 해시를 유지하면서 식별된 완드를 구분한다.
+        if kind == ItemKind::WandMagicMissile && name == "wand" {
+            return "wand of magic missile".to_owned();
+        }
         return name.clone();
     }
     format!("{kind:?}")

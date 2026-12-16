@@ -29,6 +29,10 @@ pub enum SlotError {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SlotInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hero_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<aihack_ai_contract::Role>,
     pub slot_id: SlotId,
     pub version: Option<String>,
     pub error: Option<SlotError>,
@@ -113,14 +117,24 @@ impl Slots {
     }
     pub fn refresh(&self) -> [SlotInfo; 2] {
         [SlotId::Quick, SlotId::Alternate].map(|id| {
-            let result = self
-                .lock(id)
-                .and_then(|_lock| self.read(id).map(|s| self.version(id, s.as_deref())));
+            let mut hero_name = None;
+            let mut role = None;
+            let result = self.lock(id).and_then(|_lock| {
+                self.read(id).map(|s| {
+                    if let Some(game) = s.as_deref().and_then(|text| Self::decode(text).ok()) {
+                        role = game.world().campaign.map(|c| c.role);
+                        hero_name = game.hero_name().map(str::to_owned);
+                    }
+                    self.version(id, s.as_deref())
+                })
+            });
             // version은 Load에 필요한 디스크 관측이다. Busy는 충돌을 의미하지 않는다.
             let write_protected = result
                 .as_ref()
                 .is_ok_and(|version| version != &self.known.borrow()[id as usize]);
             SlotInfo {
+                hero_name,
+                role,
                 slot_id: id,
                 version: result.clone().ok().flatten(),
                 error: result.err(),

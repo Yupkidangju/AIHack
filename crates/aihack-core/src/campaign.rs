@@ -192,7 +192,9 @@ impl SkillCategory {
             ItemKind::BattleAxe => Some(Self::Axe),
             ItemKind::Mace | ItemKind::WarHammer => Some(Self::Blunt),
             ItemKind::Quarterstaff => Some(Self::Staff),
-            ItemKind::Rock | ItemKind::Spear => Some(Self::Thrown),
+            ItemKind::Rock | ItemKind::Spear | ItemKind::RuneBow | ItemKind::RuneArrow => {
+                Some(Self::Thrown)
+            }
             _ => None,
         }
     }

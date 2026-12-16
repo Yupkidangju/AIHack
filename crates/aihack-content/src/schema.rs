@@ -206,7 +206,13 @@ impl ContentRegistry {
                 message: format!("unsupported schema_version: {schema_version}"),
             });
         }
-        let items = parse::<ItemsToml>("items.toml", items_toml)?.item;
+        let mut items = parse::<ItemsToml>("items.toml", items_toml)?.item;
+        items.extend(
+            parse::<ItemsToml>("items_gp11.toml", include_str!("data/items_gp11.toml"))?.item,
+        );
+        items.extend(
+            parse::<ItemsToml>("items_gp14.toml", include_str!("data/items_gp14.toml"))?.item,
+        );
         let monsters = parse::<MonstersToml>("monsters.toml", monsters_toml)?.monster;
         let levels = level_sources
             .iter()
@@ -466,7 +472,7 @@ fn validate_item_metadata(item: &ItemData) -> Result<(), ContentError> {
     if let Some(tool) = &item.tool_action {
         if !matches!(
             tool.as_str(),
-            "light" | "unlock" | "dig" | "container" | "music" | "magic" | "blindfold"
+            "light" | "unlock" | "dig" | "container" | "music" | "magic" | "blindfold" | "ride"
         ) {
             return item_contract_error(item, "has unsupported tool_action");
         }

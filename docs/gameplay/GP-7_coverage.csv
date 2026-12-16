@@ -1,0 +1,42 @@
+조사 ID,기능ID,승인 묶음,공통 사전 주제,구현 경계,검증 수준
+NH001,extended,A,Help,"명령·키·별칭·지원 여부 검색, 선택과 취소",실창 대표 경로
+NH002,list,A,Help,"명령·키·별칭·지원 여부 검색, 선택과 취소",실창 대표 경로
+NH003,adjust,C,Split Merge Letter,개수 분리·호환 묶음 합산·가방 문자 교환,Rust 통제 표본
+NH006,attributes,B,Status,능력치·기술·효과·금액,코드 대조
+NH015,drop,C,Drop,한 묶음의 일부 또는 검색 결과 여러 행 버리기,Rust 통제 표본
+NH016,droptype,C,Drop,한 묶음의 일부 또는 검색 결과 여러 행 버리기,코드 대조
+NH017,eat,D,Eat,소지품 또는 발밑에서 한 개 소비,Rust 통제 표본
+NH023,glance,B,Nearby,공개된 인접 칸·함정·행동 조회,코드 대조
+NH024,help,A,Help,"명령·키·별칭·지원 여부 검색, 선택과 취소",코드 대조
+NH025,herecmdmenu,B,Underfoot,발밑 지형·각인·물건과 행동,실창 대표 경로
+NH028,inventtype,B,Inventory,분류·문자·BUC·미결제 검색,코드 대조
+NH032,known,B,Discoveries,기존 식별 목록과 외형·분류 검색,코드 대조
+NH033,knownclass,B,Discoveries,기존 식별 목록과 외형·분류 검색,코드 대조
+NH036,look,B,Underfoot,발밑 지형·각인·물건과 행동,실창 대표 경로
+NH037,loot,D,Put Take,용기·물품·수량과 A68 경계,Rust 통제 표본
+NH040,offer,D,Offer,"제단과 가방·발밑 제물 선택, 승천은 소지 조건 유지",Rust 통제 표본
+NH043,overview,B,Overview,실제 탐험 정보가 남은 층과 현재 층,코드 대조
+NH045,pay,C,Pay Settle,전체 정산 또는 물품별 개수 지정 결제,실창 대표 경로
+NH046,pickup,C,Pickup,발밑에서 물건과 수량 선택,실창 대표 경로
+NH049,prevmsg,Z,Messages,M·공개 기록. 미배정 Ctrl+P 차단,실창 대표 경로
+NH061,seeall,B,Equipment,"현재 착용 및 활성 도구·슬롯·공개 보정 검색, 보조 칸 제외",코드 대조
+NH062,seeamulet,B,Equipment,"현재 착용 및 활성 도구·슬롯·공개 보정 검색, 보조 칸 제외",코드 대조
+NH063,seearmor,B,Equipment,"현재 착용 및 활성 도구·슬롯·공개 보정 검색, 보조 칸 제외",코드 대조
+NH066,seerings,B,Equipment,"현재 착용 및 활성 도구·슬롯·공개 보정 검색, 보조 칸 제외",코드 대조
+NH067,seespells,B,Spells Cast,배운 주문·실패율 조회와 별도 시전,코드 대조
+NH068,seetools,B,Equipment,"현재 착용 및 활성 도구·슬롯·공개 보정 검색, 보조 칸 제외",코드 대조
+NH069,seetrap,B,Nearby,공개된 인접 칸·함정·행동 조회,코드 대조
+NH070,seeweapon,B,Equipment,"현재 착용 및 활성 도구·슬롯·공개 보정 검색, 보조 칸 제외",코드 대조
+NH079,terrain,B,Terrain Nearby,"기호·타일 이름·좌표·기억 위치 검색, 기존 지도 조사 유지",코드 대조
+NH080,therecmdmenu,B,Nearby,공개된 인접 칸·함정·행동 조회,코드 대조
+NH081,throw,C,Throw,"단발 한 개와 방향 선택, 연사 제외",기존 명령 회귀
+NH083,tip,D,Tip,선택한 내용물을 바닥에 쏟기,Rust 통제 표본
+NH095,whatdoes,A,Help,"명령·키·별칭·지원 여부 검색, 선택과 취소",코드 대조
+NH096,whatis,B,Terrain Nearby,"기호·타일 이름·좌표·기억 위치 검색, 기존 지도 조사 유지",코드 대조
+NH122,quantity,C,Pickup Drop Put Take Tip Settle Split,행별 수량 검증·소유·채무 보존,실창 대표 경로
+NH123,reqmenu,D,Put Take Tip Eat Offer,"메뉴에서 출처 지정, m 접두 재배정 제외",Rust 통제 표본
+NH124,escape,A,Help,"명령·키·별칭·지원 여부 검색, 선택과 취소",실창 대표 경로
+NH125,direction,A,Nearby Move,완성된 방향 행 또는 기존 방향 질문,기존 명령 회귀
+NH126,position,B,Terrain Nearby,"기호·타일 이름·좌표·기억 위치 검색, 기존 지도 조사 유지",코드 대조
+NH127,select,C,Pickup Drop Put Take Tip Settle,필터·역순·복수 선택·반전·확정,실창 대표 경로
+NH129,pointer,B,Underfoot Nearby,현행 지도 클릭과 사전의 위치·대상 행 클릭,코드 대조

@@ -550,6 +550,11 @@ pub fn chat(
     let Some(target_id) = world.entities.alive_actor_at(world.current_level(), pos) else {
         return Err("there is no one there to chat with".to_string());
     };
+    if !can_chat_in_direction(world, direction)
+        || !crate::systems::vision::can_see_actor(world, target_id)
+    {
+        return Err("there is no one there to chat with".to_string());
+    }
     let Some(entity) = world.entities.get(target_id) else {
         return Err("there is no one there to chat with".to_string());
     };

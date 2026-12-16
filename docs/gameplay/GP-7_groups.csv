@@ -1,0 +1,15 @@
+묶음,우선순위,권고,범위,의존·위험,인일,기능 수,기능ID
+Z,P0,채택,조합키 오작동 차단,"입력 정규화·포커스·반복 차단, 저장 불변, 신규 키 배정은 별도",1~2,1,prevmsg
+A,P1,채택,공개 명령 사전·키 검색,"공개 설명·별칭 조회, 저장 불변, 활성 시만 현행 선택 ID 사용",5~8,6,extended list help whatdoes escape direction
+B,P1,채택,발밑·공개 정보 조회,"공개 투영 재사용, 기억/지식의 저장 범위 감사, 새 정보는 숨김",5~9,21,attributes glance herecmdmenu inventtype known knownclass look overview seeall seeamulet seearmor seerings seespells seetools seetrap seeweapon terrain therecmdmenu whatis position pointer
+C,P1,채택,수량·복수 선택,"선택 ID와 수량 재검증, 합산·부분 채무·재생 버전·중단 후 복원",10~16,8,adjust drop droptype pay pickup throw quantity select
+D,P1,채택,용기·바닥 출처,"기존 소유·용량 경계 재사용, 비공개 내용·채무와 동일 명칭 구별",6~10,5,eat loot offer tip reqmenu
+E,P2,보류,장비 운용,보조·탄약 슬롯 신설 시 저장·장착·공격·행동열 동시 변경,10~18,11,enhance fire puton quiver remove swap takeoff takeoffall twoweapon wear wield
+F,P2,보류,반복·자동 획득,"큐·설정·중단 시점, 과적·외상·RNG·재생 대조 필요",7~12,3,autopickup redo count
+G,P2,보류,이동 접두·자동 경로,"기억 기반 계획, 중단 조건, 이동 의도 직렬화·화면 초점",10~18,8,travel move run nopickup fight runquiet rush go
+H,P2,보류,도구·상태·상호작용,행동별 전제·실패 비용과 기술·주문·아이템 저장 회귀,15~28,16,apply cast chat close dip force invoke kick open pray quaff read rub search untrap zap
+I,P3,보류,신규 능력과 장기 행동,종족·형태·동료 및 지속 상태 저장과 월드 규칙 확장,18~35,7,jump monster ride sit teleport turn wipe
+J,P3,보류,지속 기록·설정·버전,"메타데이터와 규칙 분리, 이름 입력·플랫폼·이전 저장 검증",7~14,8,annotate call conduct history options version versionshort bindings
+K,유지,제외,현재 계약 유지,별도 신규 기능 없음. 현재 비용과 회귀를 보존,0,9,down engrave inventory quit redraw save seegold up wait
+X,범위 밖,제외,플랫폼과 모드,플랫폼 권한·점수 규칙의 변경을 이번 소비자용 범위에서 제외,0,3,exploremode shell suspend
+W,범위 밖,제외,개발자 명령,공개 경계·검증판 무결성 유지. 진단을 일반 플레이에 연결하지 않음,0,23,levelchange lightsources migratemons panic polyself seenv stats timeout vanquished vision wizbury wizdetect wizgenesis wizidentify wizintrinsic wizlevelport wizmakemap wizmap wizrumorcheck wizsmell wizwhere wizwish wmode

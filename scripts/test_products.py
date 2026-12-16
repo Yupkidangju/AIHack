@@ -59,7 +59,7 @@ class Products(unittest.TestCase):
                     pkg.check_guide_links({**files, "README.md": guide + f"[bad]({broken})".encode()})
 
     def test_substituted_sources_require_independent_expected_values(self):
-        day, sha, preview = "2026-12-14", "a"*40, "WORKTREE-" + "b"*64
+        day, sha, preview = "2026-12-17", "a"*40, "WORKTREE-" + "b"*64
         files = {k: (pkg.ROOT/k).read_bytes() for k in (*pkg.LEGAL, pkg.META)}
         template = files[pkg.META]
         for mode, identity in [("--export", sha), ("--preview", preview)]:

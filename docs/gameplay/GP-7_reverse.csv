@@ -1,0 +1,73 @@
+AIHack ID,원작 기능ID,연결 기능의 판정 집합,Classic,Desktop,전제·대상·효과·제한,정상 비용(턴),근거,관찰 경계,Classic 후보 enum
+Wait,wait,일치,점·5·현재 칸,점·5·현재 칸,"플레이 중 대기 → 위치 유지, 허기·상태·적 단계 진행",1,action.rs:92 → session.rs:381 / GP-3.md:20,paths.log:695 / 시작 투영 13행,Command
+Move,move,부분 지원,방향·인접 클릭,방향·인접 클릭,"8방향 한 칸 → 지형 통과·충돌 공격·펫 교환 분기, 과적·벽 거절",1,action.rs:94 → session.rs:383 / GP-3.md:22,paths.log:700 / 시작 투영 104행,Command
+Search,search,부분 지원,s,s,"주변 숨은 요소 탐색, 발견 없이도 1턴",1,action.rs:95 → session.rs:384 / GP-3.md:23,paths.log:696 / 시작 투영 13행,Command
+Kick,kick,부분 지원,K → 방향,K → 방향,"인접 방향 → 문·대상 반응, 지형·상태에 따른 실패",1,action.rs:96 → session.rs:385 / GP-3.md:24,paths.log:703 / 시작 투영 0행,Command
+Open,open,부분 지원,o → 방향,o → 방향,"인접 문 → 열림 시 통행 변경, 잠금 제한",1,action.rs:97 → session.rs:386 / GP-3.md:25,paths.log:701 / 시작 투영 0행,Command
+Close,close,부분 지원,c → 방향,c → 방향,"인접 열린 문 닫기, 점유·지형 확인",1,action.rs:98 → session.rs:387 / GP-3.md:26,paths.log:702 / 시작 투영 0행,Command
+Descend,down,의도적 차이,>,>,내려가는 계단 → 다음 층·추적 처리,1,action.rs:189 → session.rs:409 / GP-3.md:58,paths.log:672 / 시작 투영 0행,Command
+Ascend,up,의도적 차이,<,<,올라가는 계단 → 상층·목표에 따른 종반 이동,1,action.rs:190 → session.rs:410 / GP-3.md:59,paths.log:673 / 시작 투영 0행,Command
+EnterBranch,up down,의도적 차이,B,B,분기 진입점·포털 → 해당 층 생성 또는 복귀,1,action.rs:91 → session.rs:361 / GP-3.md:19,paths.log:674 / 시작 투영 0행,Command
+Pickup,pickup,부분 지원,쉼표 → 복수면 번호,쉼표 → 복수면 번호,발밑 첫 행 전체 → 합산·무게·상점 채무 반영,1,action.rs:99 → session.rs:388 / GP-3.md:27,paths.log:680 / 시작 투영 0행,Command
+PickupItem,pickup,부분 지원,쉼표 → 추가 번호,쉼표 → 추가 번호,"발밑 추가 대상 ID → 해당 묶음 획득, 다른 칸·소멸 거부",1,action.rs:101 → session.rs:389 / GP-3.md:28,paths.log:649 / 시작 투영 0행,Command
+Drop,drop,부분 지원,d → 물건,d → 물건,"소지 ID 전체를 발밑으로, 분리 가능한 장비·채무 확인",1,action.rs:104 → session.rs:390 / GP-3.md:29,paths.log:660 / 시작 투영 77행,Command
+Throw,throw,부분 지원,t → 물건 → 방향,t → 물건 → 방향,"소지 ID·방향 → 한 개 분리, 명중·착지·소멸, 묶인 장비 제한",1,action.rs:107 → session.rs:391 / GP-3.md:30,"paths.log:603,661 / 시작 투영 256행",Command
+ShowInventory,inventory,일치,i → 문자 → 행동,"i는 로컬 Pack, ? → Inventory는 엔진","엔진 무턴 승인, Classic 가방 표시. Desktop Pack은 로컬",0,action.rs:111 → session.rs:392 / GP-3.md:31,paths.log:699 / 시작 투영 13행,Command
+Wield,wield,부분 지원,w → 물건,w → 물건,"소지 무기 → 근접 칸 교체, 저주·적대 유물 검사, 동일 대상 0",1 / 같은 장비 0,action.rs:112 → session.rs:393 / GP-3.md:32,paths.log:659 / 시작 투영 17행,Command
+Wear,wear,부분 지원,e → 물건,e → 물건,"방어구 → 부위와 AC 갱신, 교체 제한, 같은 장비 0",1 / 같은 장비 0,action.rs:115 → session.rs:394 / GP-3.md:33,"paths.log:605,663 / 시작 투영 15행",Command
+PutOn,puton,부분 지원,P → 장신구,P → 장신구,장신구 → 유효 슬롯 및 지속 효과 반영,1,action.rs:118 → session.rs:395 / GP-3.md:34,paths.log:665 / 시작 투영 1행,Command
+RemoveRing,remove,부분 지원,T,T,"오른쪽 우선 후 왼쪽 하나, 저주 해제 제한",1,action.rs:121 → session.rs:396 / GP-3.md:35,paths.log:666 / 시작 투영 0행,Command
+TakeOff,takeoff remove,부분 지원,x → 칸 번호,x → 장착 문자,"점유 칸 지정 해제 → 효과·AC 갱신, 저주 시 제한 (공개 후보에서 근접 칸 제외)",1,action.rs:122 → session.rs:397 / GP-3.md:36,"paths.log:606,664 / 시작 투영 15행",Command
+Buy,pickup pay,부분 지원,$ → 상품 번호,목록 → 상품,"상점 종류·가격·소지금·칸 검사 후 획득, 바닥 외상과 별개",1,action.rs:125 → session.rs:398 / GP-3.md:37,paths.log:678 / 시작 투영 0행,Command
+Sell,drop,부분 지원,$ → 소지 문자,목록·행,상점에서 판매 가능한 소지품 ID → 물품 이전 및 금액 증가,1,action.rs:128 → session.rs:399 / GP-3.md:38,paths.log:679 / 시작 투영 0행,Command
+Pay,pay,부분 지원,D 또는 $ → 지불,목록,"현재 층 채무·평화 상인·금액 검사 후 지불, 별도 기부 분기",1,action.rs:184 → session.rs:424 / GP-3.md:56,paths.log:681 / 시작 투영 0행,Command
+Chat,chat,부분 지원,m → 방향,목록 → 방향,공개 인접 상대와 방향 → 대사·관계별 반응,1,action.rs:183 → session.rs:423 / GP-3.md:55,paths.log:698 / 시작 투영 13행,Command
+Quaff,quaff,부분 지원,q → 물약,q → 물약,소지 물약 한 개 → 효과와 식별 변화,1,action.rs:131 → session.rs:400 / GP-3.md:39,paths.log:668 / 시작 투영 10행,Command
+Drink,quaff,부분 지원,g 또는 q → 0,g,"현재 분수·싱크대 → 지형별 결과, 물약 미소비",1,action.rs:176 → session.rs:420 / GP-3.md:52,paths.log:676 / 시작 투영 0행,Command
+Eat,eat,부분 지원,f → 음식,f → 음식,소지 식품·시체 한 개 → 영양·부작용,1,action.rs:134 → session.rs:401 / GP-3.md:40,paths.log:667 / 시작 투영 13행,Command
+Zap,zap,부분 지원,z → 완드 → 방향,z → 완드 → 방향,"완드·방향 → 잔량·효과, 공개 정보에 따른 선택",1,action.rs:137 → session.rs:402 / GP-3.md:41,"paths.log:604,662 / 시작 투영 24행",Command
+Read,read,부분 지원,r → 읽을 물건,r → 읽을 물건,"소지 두루마리·마법서 → 효과·학습, 감정은 별도 대상",1,action.rs:141 → session.rs:403 / GP-3.md:42,paths.log:669 / 시작 투영 10행,Command
+Identify,read,부분 지원,r → 감정 두루마리 → 대상,r → 감정 두루마리 → 대상,감정 두루마리와 대상 ID → 지식 갱신 및 소비,1,action.rs:144 → session.rs:404 / GP-3.md:43,"paths.log:597,688 / 시작 투영 0행",Command
+Cast,cast,부분 지원,Z → 주문 → 필요 시 방향,Z → 주문 → 필요 시 방향,배운 주문·필요 방향 → 성공·실패와 MP 처리,1,action.rs:151 → session.rs:406 / GP-3.md:45,"paths.log:600,684 / 시작 투영 29행",Command
+Apply,apply,부분 지원,a → 도구 → 필요 시 방향 또는 현재 위치,a → 도구 → 필요 시 방향 또는 현재 위치,도구와 선택 방향 또는 현재 칸 → 조명·잠금·굴착 등,1,action.rs:156 → session.rs:411 / GP-3.md:47,"paths.log:601,670 / 시작 투영 2행",Command
+ContainerPut,loot apply,결함 / 부분 지원,C → 용기 → 물건,목록·넣을 물건 행,"접근 가능한 용기·소지품 → 수납, 잠금·용량·중첩·폭발",1,action.rs:160 → session.rs:412 / GP-3.md:48,paths.log:582 / 시작 투영 8행,Command
+ContainerTake,loot apply,결함 / 부분 지원,C → 용기 → 번호,C → 내용물 행,용기·내용물 ID → 꺼내기·합산·소유·무게,1,action.rs:164 → session.rs:415 / GP-3.md:49,paths.log:583 / 시작 투영 0행,Command
+Dip,dip,부분 지원,v → 원본 → 대상 문자 또는 0,v → 원본 → 대상 문자 또는 0,소지품과 물약 또는 지형 → 변환·소비·상태 변화,1,action.rs:168 → session.rs:418 / GP-3.md:50,"paths.log:598,677 / 시작 투영 7행",Command
+Engrave,engrave,의도적 차이,E → 도구 또는 0 → 문구,E → 도구 또는 0 → 문구,손가락·도구와 네 문구 중 하나 → 각인,1,action.rs:172 → session.rs:419 / GP-3.md:51,"paths.log:602,687 / 시작 투영 124행",Command
+Wish,zap,부분 지원,z → 확인한 소원 완드 → 선택,z → 확인한 소원 완드 → 선택,"공개된 소원 완드와 선택지 → 잔량·지급 처리, 디버그 소원과 구별",1,action.rs:185 → session.rs:407 / GP-3.md:57,"paths.log:599,683 / 시작 투영 0행",Command
+Offer,offer,부분 지원,O → 물건,O → 물건,제단과 소지품 → 감정·봉헌·승천 조건 판정,1,action.rs:148 → session.rs:405 / GP-3.md:44,paths.log:675 / 시작 투영 0행,Command
+Pray,pray,부분 지원,p,p,"재사용·위험 검사 후 회복 또는 징벌, 재사용 거절 0",1,action.rs:155 → session.rs:408 / GP-3.md:46,paths.log:697 / 시작 투영 13행,Command
+Invoke,invoke,부분 지원,V → 유물,V → 유물,유물 ID → 고유 효과·재사용 제한,1,action.rs:177 → session.rs:421 / GP-3.md:53,paths.log:685 / 시작 투영 0행,Command
+Enhance,enhance,부분 지원,X → 기술,X → 기술,"숙련 조건 충족 기술 → 등급 상승, 미충족 안내만",1,action.rs:180 → session.rs:422 / GP-3.md:54,paths.log:686 / 시작 투영 0행,Command
+Quit,quit,의도적 차이,Q → 확인,Q → 타이틀 확인,엔진은 GameOver 전환. 일반 UI 종료는 이 명령을 보내지 않음,0,action.rs:93 → session.rs:382 / GP-3.md:21,paths.log:584 / 시작 투영 0행,Command
+AcknowledgeMore,-,제품 고유,더보기 확인·복원 질문 취소,Continue·Cancel,MorePrompt 진행·복원된 질문 취소. 지도 이동과 구별,0,action.rs:191 → session.rs:495 / GP-3.md:60,paths.log:704 / 시작 투영 0행,Command
+StartCampaign,-,제품 고유,"Enter·1~9·b/g/m/k, F3 호환",생성 → Enter·1~9 또는 Class → 시작,기본 직업 생성 → equipped-v2 기본. F3는 수동 호환,0,action.rs:83 → session.rs:274 / GP-3.md:17,paths.log:693 / 시작 투영 0행,Command
+StartCampaignWithBuild,-,제품 고유,Tab/역Tab·R·A → Enter,선택폼 → 시작,"허용 직업·종족·성향 생성, 불허 조합은 기존 세션 보존",0,action.rs:86 → session.rs:296 / GP-3.md:18,paths.log:694 / 시작 투영 0행,Command
+UI.inspect,glance whatis seetrap,부분 지원,지도 호버·원거리 클릭,I·Inspect → 방향·클릭,관측된 위치 정보만 조회,0,TUI mod.rs:2597 / Desktop main.tsx:444,코드·기존 화면 증거,Inspect
+UI.foot,look herecmdmenu,부분 지원,발밑 안내·쉼표 목록,Underfoot·행,"조회 0, 선택 시 획득 명령",0,TUI mod.rs:1835 / Desktop main.tsx:999,코드·기존 화면 증거,-
+UI.pack,inventory inventtype seeall seearmor seeweapon seerings seeamulet seetools,일치 / 부분 지원,i·옆 패널·문자,i·C·Pack·장비·내용물 행,패널과 행에서 엔진으로 넘기는 시점 구별,0,TUI play_menu.rs:794 / Desktop Panels.tsx:311,코드·기존 화면 증거,InventoryLetter
+UI.spells,seespells,부분 지원,Z 선택 목록,Spells·시전 행,조회 후 별도 Cast,0,TUI play_menu.rs:907 / Desktop Panels.tsx:465,코드·기존 화면 증거,ChooseSpell
+UI.catalog,extended list herecmdmenu therecmdmenu whatdoes,부분 지원,?·All·단축키,?·Actions·Commands,"현재 후보와 로컬 항목, 이름 직접 입력은 없음",0,TUI play_menu.rs:907 / Desktop main.tsx:254,코드·기존 화면 증거,OpenCommands
+UI.filter,select inventtype list,부분 지원,문자·페이지,Pack 정렬·Filter·명령 검색,표시 순서만 바뀌고 ID 유지,0,TUI play_menu.rs:18 / Desktop Panels.tsx:300,코드·기존 화면 증거,-
+UI.pages,select,부분 지원,PgUp/PgDn·휠·이전/다음,스크롤·Tab,페이지·초점 이동만,0,TUI mod.rs:2298 / Desktop Panels.tsx:311,코드·기존 화면 증거,MenuPage
+UI.focus,-,제품 고유,Tab·역Tab·패널,Map·Character·Kit·패널 전환,"입력 소유권 변경, 이전 반복 차단",0,TUI mod.rs:959 / Desktop main.tsx:115,코드·기존 화면 증거,Focus FocusNext FocusPrevious
+UI.cancel,escape,부분 지원,모달 Esc·닫기,Esc·Dismiss·호출자 복귀,"로컬 취소, 서버 질문은 별도 응답",0,TUI mod.rs:2298 / Desktop Panels.tsx:31,코드·기존 화면 증거,CloseOverlay
+UI.target,direction position,부분 지원,방향·현재 칸·메뉴 클릭,선택 행·방향·지도 클릭,대상 확정 전 무턴,0,TUI input.rs:260 / Desktop selection.ts:89,코드·기존 화면 증거,BeginAction ChooseItem ChooseWish ChooseIdentifyTarget ChooseContainer ChooseDipSource ChooseEngraveMethod Command
+UI.pointer,pointer,부분 지원,마우스 호버·클릭,Canvas 클릭·포인터,"현재 칸 대기, 인접 이동 또는 조사, 패널 선택",0,TUI input.rs:347 / Desktop Dungeon.tsx:55,코드·기존 화면 증거,-
+UI.zoom,-,제품 고유,창 크기 자동 대응,휠·+/−·Reset,카메라만 변경,0,TUI mod.rs:1799 / Desktop Dungeon.tsx:55,코드·기존 화면 증거,-
+UI.history,prevmsg,결함,M·페이지,M·History,당시 공개된 사건 재열람,0,TUI play_menu.rs:1026 / Desktop main.tsx:648,코드·기존 화면 증거,ShowMessages
+UI.guide,help whatdoes,부분 지원,하단 키·?,Field guide·범례,안내 읽기,0,TUI play_menu.rs:907 / Desktop Panels.tsx:98,코드·기존 화면 증거,-
+UI.status,attributes seegold,부분 지원 / 일치,HUD·상태·경고,Character·상태 목록 탐색,"기본 정보와 효과 조회, 스크롤 무턴",0,TUI mod.rs:1835 / Desktop Panels.tsx:163,코드·기존 화면 증거,-
+UI.save,save,의도적 차이,S·빠른 저장,S·Save·두 슬롯·덮어쓰기 확인,"파일 쓰기, 계속 플레이",0,TUI mod.rs:619 / Desktop main.tsx:459,코드·기존 화면 증거,Save
+UI.load,-,제품 고유,L·빠른 복원,L·Load·슬롯 확인,"세션 교체, 기존 후보 무효화",0,TUI mod.rs:627 / Desktop main.tsx:438,코드·기존 화면 증거,Load
+UI.protection,-,제품 고유,저장·로드 오류창,슬롯 갱신·보호 경고·취소·저장 없이 시작,권한과 조회 분리,0,TUI mod.rs:1039 / Desktop client.ts:159,코드·기존 화면 증거,-
+UI.exit,quit,의도적 차이,Q → 확인·취소,Q·Return to title·창 닫기,"호스트 종료·타이틀 이동, 사망 명령과 구별",0,TUI mod.rs:1039 / Desktop main.tsx:434,코드·기존 화면 증거,Quit ConfirmQuit BackToTitle
+UI.new,-,제품 고유,타이틀 Enter·종료 후 새 판,New game·종료 후 타이틀,생성 화면·재시작,0,TUI mod.rs:1738 / Desktop main.tsx:404,코드·기존 화면 증거,NewRun
+UI.build,-,제품 고유,1~9·b/g/m/k·Tab·R/A·Enter,1~9·Class·Race·Alignment·시드·무작위,"선택·미리보기, 확정은 생성 요청",0,TUI input.rs:97 / Desktop main.tsx:777,코드·기존 화면 증거,CreationCycleRole CreationCycleRace CreationCycleAlignment
+UI.hero,-,제품 고유,F2·편집·삭제·Enter·Esc,이름 입력·확정·취소,"표시용 이름, 원작 사물 명명과 다름",0,TUI mod.rs:2304 / Desktop main.tsx:825,코드·기존 화면 증거,-
+UI.legacy,-,제품 고유,생성 0·F3,Legacy·0·F3,구형 2층 또는 수동 장착 모드,0,TUI mod.rs:2346 / Desktop main.tsx:409,코드·기존 화면 증거,-
+UI.debug,-,제품 고유,F9·? 안 F,없음,"공개 관측 진단, 원작 wizard 권한 없음",0,TUI mod.rs:2298 / Desktop Panels.tsx:298,코드·기존 화면 증거,ToggleDebug
+UI.ai,-,제품 고유,"활성 시 G·A·J, 질문 입력, Y·N·R·취소",AI 비활성 안내,서술·제안·판정·재시도. 제안 실행은 별도 명령 비용,0,TUI input.rs:291 / Desktop Panels.tsx:298,코드·기존 화면 증거,DismissLlmResult LlmNarrative LlmSuggest LlmJudge LlmApply LlmRetry LlmInput LlmBackspace LlmSubmitInput LlmCancelInput
+UI.repeat,-,제품 고유,이동·대기 키 반복,지도 초점 이동·대기 반복,"각 승인별 시간, 자동 실행 예약 없음",회당 본 행동,TUI mod.rs:2298 / Desktop main.tsx:303,코드·기존 화면 증거,-
+UI.redraw,redraw,의도적 차이,터미널 프레임,React·Canvas 재렌더,"자동 갱신, 전용 키 없음",0,TUI mod.rs:1738 / Desktop Dungeon.tsx:80,코드·기존 화면 증거,-
+UI.modifiers,prevmsg,결함,Ctrl+P → Pray / Ctrl+L → Move(East),Ctrl+P·Ctrl+L 모두 게임 전송 없음,GP7-01 · Classic에서 Ctrl/Alt가 일반 문자로 흘러감. 원작 단축키 이식과 별개,Classic 1 / Desktop 0,TUI mod.rs:2508 / Desktop main.tsx:362,ctrl.log·ctrlweb.log·mods.log,-

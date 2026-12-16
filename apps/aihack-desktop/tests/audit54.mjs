@@ -1,3 +1,4 @@
+import { assertNewSave } from "./save-contract.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -49,6 +50,8 @@ const run = (name, fn) =>
 async function fresh(p) {
   await p.keyboard.press("Enter");
   await p.getByLabel("Class").waitFor();
+  await p.locator(".creation h1").click();
+  await p.keyboard.press("F3");
   await p.keyboard.press("1");
   await p.locator("canvas").waitFor();
   await turn(p, 0);
@@ -92,10 +95,7 @@ for (const id of ["quick", "alternate"]) {
     await savedNotice(p, id);
     const local = readFileSync(path),
       before = await snapshot(p);
-    assert.equal(
-      hash(local),
-      "44394052fd1706ad7186d17c9e406530faa935ec97492e542c36c9e899649735",
-    );
+    assertNewSave(local, "manual");
     writeFileSync(path, foreign);
     await save(p, id);
     await p.getByText(/save changed/i).waitFor();

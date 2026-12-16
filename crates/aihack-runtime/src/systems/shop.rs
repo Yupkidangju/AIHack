@@ -11,7 +11,33 @@ use aihack_core::{
 
 use crate::{appearance, systems::items, world::GameWorld};
 
-pub const SHOP_CATALOG: [ItemKind; 9] = [
+/// 일반 상점의 키와 생성 순서를 유지하는 사전 전용 주문 목록. 환각은 조합 전용이다.
+pub(crate) const ORDERS: [ItemKind; 22] = [
+    ItemKind::ScrollLevelTeleport,
+    ItemKind::PotionBlindness,
+    ItemKind::PotionConfusion,
+    ItemKind::PotionLevitation,
+    ItemKind::RingColdResistance,
+    ItemKind::RingShockResistance,
+    ItemKind::RingSleepResistance,
+    ItemKind::RingInvisibility,
+    ItemKind::RingLevitation,
+    ItemKind::RingConflict,
+    ItemKind::RingTeleportControl,
+    ItemKind::RingSeeInvisible,
+    ItemKind::AmuletMagicalBreathing,
+    ItemKind::AmuletPoisonResistance,
+    ItemKind::AmuletUnchanging,
+    ItemKind::TwoHandedSword,
+    ItemKind::WarHammer,
+    ItemKind::ArmorShieldReflection,
+    ItemKind::ArmorCloakMagicResistance,
+    ItemKind::PotionGainLevel,
+    ItemKind::PotionPolymorph,
+    ItemKind::ScrollMagicMapping,
+];
+
+pub const SHOP_CATALOG: [ItemKind; 11] = [
     ItemKind::FoodRation,
     ItemKind::PotionHealing,
     ItemKind::PotionCure,
@@ -21,6 +47,8 @@ pub const SHOP_CATALOG: [ItemKind; 9] = [
     ItemKind::RingProtection,
     ItemKind::RingPoisonResistance,
     ItemKind::RingFireResistance,
+    ItemKind::RuneBow,
+    ItemKind::RuneArrow,
 ];
 
 pub fn is_on_shop(world: &GameWorld) -> bool {
@@ -30,7 +58,7 @@ pub fn is_on_shop(world: &GameWorld) -> bool {
 }
 
 pub fn buy_price(kind: ItemKind, registry: &ContentRegistry) -> Result<u32, String> {
-    if !SHOP_CATALOG.contains(&kind) {
+    if kind != ItemKind::Saddle && !SHOP_CATALOG.contains(&kind) && !ORDERS.contains(&kind) {
         return Err("item is not sold in this shop".to_string());
     }
     let data = crate::domain::item::try_item_data_from_registry(kind, registry)

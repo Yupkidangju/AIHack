@@ -1,5 +1,7 @@
 # V04-P8 Desktop 화면과 선택 검증
 
+[게임플레이 후속](audit/audit_report_60_remediation.md)은 공개 응답에 blockedMoves, overload, prayer, underfoot을 추가한다. 아이템 선택과 방향 선택을 분리하고 TakeOff의 letter를 해당 슬롯의 물건과 연결한다. 행동은 현재 actionId로만 실행한다.
+
 2026-12-13 KST · Windows x64 · [재감사 53](audit/audit_report_53.md) · [공통 세션](V04_P7_SESSION.md) · [빌드](../BUILD_GUIDE.md) · [행동표](V04_BEHAVIOR.md)
 
 P7 차단 항목 A52-IMP-01·02와 A52-DBG-01은 감사 53에서 해소됐다. A52-IMP-03은 이 단계에서 시정했다. A50-CAT-01의 [미확인 아이템 23종과 DemiLich](V04_P6_CATALOG.md)는 별도 HOLD다. 실물 키보드는 비차단 후속, A44-DBG-01은 P9, A41-DBG-01은 P0 유지보수로 유지한다.
@@ -27,6 +29,8 @@ P7 차단 항목 A52-IMP-01·02와 A52-DBG-01은 감사 53에서 해소됐다. A
 - [데스크톱 앱](../apps/aihack-desktop/src/main.tsx)은 로컬 WebView2 main 창에 영문 Classic 용어를 사용한다. 타이틀에서 Enter, 다음 화면에서 Enter 또는 1은 기본 기사, 0은 Legacy다. Class에서 13직업을 선택한다. 종족·성향의 허용 조합과 기본값은 엔진이 제공한다. 기본 시드는 42이고 주사위 버튼 또는 직접 입력으로 바꿀 수 있다. u64 정밀도를 유지하도록 문자열로 전송한다.
 - [지도](../apps/aihack-desktop/src/Dungeon.tsx)는 CSS 픽셀과 장치 배율을 구분한다. 현재 칸을 기준으로 관측 지형과 마지막 기억, 바닥 물건, 행위자, 플레이어 순으로 그린다. 미관측 지형은 그리지 않는다. 방향키·숫자패드·yuhjklbn이나 인접 칸 클릭으로 이동한다. 5·점·현재 칸 클릭은 대기다. I와 방향키로 조사하고 Esc로 돌아온다. 먼 칸은 클릭해 조사할 수 있다. 휠과 +/−로 50~200% 확대하고 배율 버튼으로 초기화한다.
 - [패널](../apps/aihack-desktop/src/Panels.tsx)에서 상태·장비·숙련, 가방 검색·정렬, 용기 내용물, 명령과 주문을 확인한다. ?는 명령 목록, i는 가방, C는 내용물이 포함된 가방, Z는 주문, M은 기록이다. w → a는 첫 장비를 선택한다. 방향과 대상은 Rust가 허용한 현재 actionId만 사용한다. AI는 비활성이고 모델 연결이나 제안 수락 기능은 제공하지 않는다.
+
+- [GP-3](gameplay/GP-3.md)에서 Z는 주문을 고르는 모달을 연다. [단계 구성](../apps/aihack-desktop/src/selection.ts)은 대상·방향별 공개 후보에만 의존한다. 가방 행은 현재 물건을 고정한다. 전체 목록과 Actions의 일반 Read·Zap도 지정 감정·소원 후보가 있으면 해당 선택을 먼저 연다. 키와 클릭은 같은 행을 선택하며 검색 중 문자 입력은 검색창이 처리한다.
 - 1,024 CSS px 미만은 Map·Character·Kit 탭으로 전환한다. 현재 조사 칸과 로그는 DOM으로 제공한다. 키보드 포커스 표시, 기본 대화상자 Tab 순환과 닫은 뒤 포커스 복귀, 동작 감소 설정을 적용한다. 전체 스크린 리더 인증은 수행하지 않았다.
 - 새 게임 확정 직전에 두 슬롯을 다시 조회한다. 모두 보호된 경우 No writable save slot에서 Cancel 또는 Esc를 누르면 설정을 그대로 유지한다. Load existing game은 불러올 파일을 직접 선택한다. Play without saving은 새 게임을 시작하지만 보호를 해제하지 않는다. 저장하지 못한 진행은 종료·타이틀 복귀·불러오기 때 사라진다. 재조회만으로 보호가 해제되지 않는다. 한 슬롯이 비어 있으면 정상 시작 후 Save에서 빈 슬롯에 저장할 수 있다.
 - S는 빠른 저장, L은 불러오기, Q는 타이틀 복귀 확인이다. 상단 Save에서 quick 또는 alternate를 선택한다. Desktop에서 기존 파일을 먼저 불러오지 않았거나 마지막으로 승인한 버전과 파일이 다르면 저장을 막는다. 새로고침만으로 보호를 풀지 않는다. 잠금만 있었다면 해제 후 Refresh session 또는 Refresh slots로 조회하고 다시 저장할 수 있다. 충돌 시 자동 재시도하지 않는다. Refresh session으로 조회하고 다른 슬롯에 보관하거나 기존 저장을 명시적으로 불러온다. 불러오기는 현재 진행을 교체한다. 창 종료와 타이틀 복귀는 자동 저장하지 않는다.

@@ -139,6 +139,7 @@ play("journey", undefined, async ({ page: p, shot }) => {
   await p.getByLabel("Class").waitFor();
   assert.equal(await p.getByLabel("Class").locator("option").count(), 13);
   await shot("creation");
+  await press(p, "F3");
   await press(p, "Enter");
   await waitTurn(p, 0);
   await p.locator("canvas").waitFor();
@@ -305,6 +306,7 @@ play("discovery", undefined, async ({ page: p, shot }) => {
   await button(p, "New game").waitFor();
   await press(p, "Enter");
   await p.getByLabel("Class").waitFor();
+  await press(p, "F3");
   await press(p, "1");
   await waitTurn(p, 0);
   const steps = readFileSync(

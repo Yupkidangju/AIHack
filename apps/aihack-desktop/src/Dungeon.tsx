@@ -41,6 +41,7 @@ function description(map: MapData, pos: Pos) {
 type Props = {
   map: MapData;
   level: Level;
+  motionClick: (pos: Pos | null, dir?: string) => boolean;
   move: (direction: string) => void;
   looking: boolean;
   setLooking: (b: boolean) => void;
@@ -49,6 +50,7 @@ export default function Dungeon({
   map,
   level,
   move,
+  motionClick,
   looking,
   setLooking,
 }: Props) {
@@ -196,17 +198,18 @@ export default function Dungeon({
     if (marked && valid(marked)) outline(marked, "#fff3d6");
   }, [map, cell, w, h, dpr, left, top, marked]);
   function choose(p: Pos) {
-    if (!valid(p)) return;
+    const dx = p.x - map.player.x,
+      dy = p.y - map.player.y;
+    const dir = Object.keys(steps).find(
+      (k) => steps[k][0] === dx && steps[k][1] === dy,
+    );
+    if (motionClick(valid(p) ? p : null, dir) || !valid(p)) return;
     if (looking) {
       inspect(p);
       return;
     }
-    const dx = p.x - map.player.x,
-      dy = p.y - map.player.y;
     if (!dx && !dy) return move("Wait");
-    const dir = Object.keys(steps).find(
-      (k) => steps[k][0] === dx && steps[k][1] === dy,
-    );
+
     if (dir) move(dir);
     else {
       setLooking(true);

@@ -12,6 +12,41 @@ use aihack_core::{
 
 use crate::{systems::movement, world::GameWorld};
 
+const DIG: &str = "You dig through the rock.";
+
+const LOCK: &str = "You lock the door.";
+
+const UNLOCK: &str = "You unlock the door.";
+pub(crate) const FORCE: &str = "The lock gives way.";
+
+// 저장에는 명령 자체가 없다. 일반 문 열기나 나중 메시지에 주석을 허용하지 않는다.
+pub(crate) fn is_tool_feedback(change: &GameEvent, message: &GameEvent) -> bool {
+    use DoorState::{Closed, Locked};
+    let expected = match change {
+        GameEvent::TileRevealed {
+            tile: TileKind::Floor,
+            ..
+        } => DIG,
+        GameEvent::DoorChanged {
+            from: Closed,
+            to: Locked,
+            ..
+        } => LOCK,
+        GameEvent::DoorChanged {
+            from: Locked,
+            to: Closed,
+            ..
+        } => UNLOCK,
+        GameEvent::DoorChanged {
+            from: Locked,
+            to: DoorState::Open,
+            ..
+        } => FORCE,
+        _ => return false,
+    };
+    matches!(message,GameEvent::Message{priority:MessagePriority::Info,text} if text==expected)
+}
+
 pub fn has_active_light_source(world: &GameWorld) -> bool {
     let level = world.current_level();
     let pos = world.player_pos();
@@ -133,6 +168,7 @@ pub fn apply(
         .unwrap_or(false);
 
     match action {
+        ToolAction::Ride => Err("Use Ride with a tame pony.".into()),
         ToolAction::Container => {
             Err("use container actions (#loot) for bags and chests".to_string())
         }
@@ -171,7 +207,7 @@ fn apply_unlock(
                     },
                     GameEvent::Message {
                         priority: MessagePriority::Info,
-                        text: "You unlock the door.".to_string(),
+                        text: UNLOCK.to_string(),
                     },
                 ])
             }
@@ -188,7 +224,7 @@ fn apply_unlock(
                     },
                     GameEvent::Message {
                         priority: MessagePriority::Info,
-                        text: "You lock the door.".to_string(),
+                        text: LOCK.to_string(),
                     },
                 ])
             }
@@ -302,7 +338,7 @@ fn apply_dig(
         },
         GameEvent::Message {
             priority: MessagePriority::Info,
-            text: "You dig through the rock.".to_string(),
+            text: DIG.to_string(),
         },
     ])
 }

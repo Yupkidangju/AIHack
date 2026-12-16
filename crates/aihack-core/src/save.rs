@@ -56,6 +56,8 @@ pub struct SavedWorldV1<E> {
     pub intrinsic_resistances: Resistances,
     #[serde(default, skip_serializing_if = "StatusTimers::is_empty")]
     pub status_timers: StatusTimers,
+    #[serde(default, skip_serializing_if = "crate::world::Abilities::empty")]
+    pub abilities: crate::world::Abilities,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weapon_skills: BTreeMap<String, u8>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -97,6 +99,7 @@ impl<E: Clone> From<&WorldState<E>> for SavedWorldV1<E> {
             ascension_pursuit_stage: world.ascension_pursuit_stage,
             intrinsic_resistances: world.intrinsic_resistances,
             status_timers: world.status_timers,
+            abilities: world.abilities,
             weapon_skills: world.weapon_skills.clone(),
             spell_skill: world.spell_skill.clone(),
             skill_practice: world.skill_practice.clone(),
@@ -132,6 +135,7 @@ impl<E> From<SavedWorldV1<E>> for WorldState<E> {
             ascension_pursuit_stage: saved.ascension_pursuit_stage,
             intrinsic_resistances: saved.intrinsic_resistances,
             status_timers: saved.status_timers,
+            abilities: saved.abilities,
             weapon_skills: saved.weapon_skills,
             spell_skill: saved.spell_skill,
             skill_practice: saved.skill_practice,
@@ -142,6 +146,32 @@ impl<E> From<SavedWorldV1<E>> for WorldState<E> {
             shop_debts: saved.shop_debts,
             last_death_cause: None,
         }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Conduct {
+    pub known: bool,
+    pub meals: u64,
+    pub kills: u64,
+}
+
+/// 화면 편집 정보는 규칙 상태 및 AI 관측에 포함하지 않는다.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Journal {
+    pub conduct: Option<Conduct>,
+    pub bindings: BTreeMap<String, char>,
+    pub notes: Vec<(LevelId, String)>,
+    pub objects: BTreeMap<u32, String>,
+    pub pets: BTreeMap<u32, String>,
+    pub appearances: BTreeMap<String, String>,
+    pub hide_aliases: bool,
+}
+impl Journal {
+    pub fn empty(&self) -> bool {
+        self == &Self::default()
     }
 }
 
@@ -161,6 +191,18 @@ pub struct SaveDataV1<E> {
     /// 투척 시점에 착지를 직접 본 공개 이벤트만 좌표를 복원한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seen_landings: Vec<usize>,
+    /// 공개 이벤트의 당시 물품 설명. 원시 이벤트와 규칙 해시에서 분리한다.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub item_notes: BTreeMap<usize, String>,
+    /// 공개 기도 사건에 한정한 운 변화량.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub prayer_luck: BTreeMap<usize, i16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hero_name: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_pickup: bool,
+    #[serde(default, skip_serializing_if = "Journal::empty")]
+    pub journal: Journal,
 }
 
 /// replay JSONL line schema다.

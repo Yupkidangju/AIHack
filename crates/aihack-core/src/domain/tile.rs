@@ -42,6 +42,7 @@ pub enum TileKind {
     Lava,
     Boulder,
     MagicPortal,
+    Disarmed(TrapKind),
 }
 
 impl TileKind {
@@ -52,6 +53,7 @@ impl TileKind {
                 | Self::Door(DoorState::Open)
                 | Self::Trap(_)
                 | Self::HiddenTrap(_)
+                | Self::Disarmed(_)
                 | Self::StairsDown
                 | Self::StairsUp
                 | Self::Shop
@@ -77,7 +79,7 @@ impl TileKind {
     pub fn observation_equivalent(self) -> Self {
         match self {
             Self::HiddenDoor => Self::Wall,
-            Self::HiddenTrap(_) => Self::Floor,
+            Self::HiddenTrap(_) | Self::Disarmed(_) => Self::Floor,
             other => other,
         }
     }

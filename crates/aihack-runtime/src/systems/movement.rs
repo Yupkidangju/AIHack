@@ -233,7 +233,7 @@ fn actor_origin(world: &GameWorld, actor: EntityId) -> Result<(LevelId, Pos), Ga
         .ok_or_else(|| GameError::CommandRejected(format!("actor {actor:?} has no map position")))
 }
 
-fn is_walkable_or_attackable_destination(
+pub(crate) fn is_walkable_or_attackable_destination(
     world: &GameWorld,
     actor: EntityId,
     level: LevelId,
