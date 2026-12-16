@@ -150,7 +150,7 @@ python -B scripts/check_candidate.py --commit (git rev-parse HEAD)
 
 ## 9. 증거 보존
 
-감사 실행 경로는 `target/v04/integration/audit91`이다. [보존 ZIP](../../.antigravity/archive/20261217-eec04391f8bb-Integration-Audit91/evidence.zip) 95개 항목의 재개봉·CRC·원본 바이트 대조를 마쳤다. ZIP SHA-256은 `46385a1da23f1f3cc011fa2f98da44e46f550968111493d5ea02f359359c92c9`다. 브라우저 프로필·실행 파일·대형 빌드 디렉터리는 넣지 않았다.
+감사 실행 경로는 `target/v04/integration/audit91`이다. 로컬 보존 ZIP `../../.antigravity/archive/20261217-eec04391f8bb-Integration-Audit91/evidence.zip` 95개 항목의 재개봉·CRC·원본 바이트 대조를 마쳤다. ZIP SHA-256은 `46385a1da23f1f3cc011fa2f98da44e46f550968111493d5ea02f359359c92c9`다. 브라우저 프로필·실행 파일·대형 빌드 디렉터리는 넣지 않았다.
 
 - `before.txt`, `baseline.json`, `proof.log`, `stats.log`에 입력과 비교 결과가 있다. stats의 전체 로그 단순 합계 885통과에는 v04_p7 자식 검사 1건이 포함된다. 최상위 129개 실행 기준 884통과를 사용한다.
 - `workspace.log`는 최초 실패, `full.log`는 전체 실행이다. `rust_control.py`·`control.rs`·`rust_control2.log`는 직렬화 대조다. Windows 빌드의 LIB에 Cargo 캐시의 windows_x86_64_msvc 0.52.6·0.53.1 lib 폴더를 추가한 뒤 성공했다. `registry.rs`는 같은 테스트 빌드의 aihack_content·serde_json rlib로 독립 컴파일했다. `registry.log`, `clippy-all.log`에 추가 증거가 있다.
